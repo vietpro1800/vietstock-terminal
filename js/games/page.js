@@ -8,7 +8,11 @@ window.VST = window.VST || {};
     { id: 'ph', name: 'Phỏm', sub: '2–4 người, ăn bài, hạ phỏm, gửi, móm, ù', art: ['7s', '7d', '7c'], sizes: [2, 3, 4] },
     { id: 'cp', name: 'Cờ tỷ phú xuyên Việt', sub: 'Bàn 3D 40 ô: mua đất, xây nhà, khách sạn, đấu giá, đổi đất, ra đảo', sizes: [2, 3, 4], rounds: VST.estate.ROUNDS, old: 'ty' },
     { id: 'ty', name: 'Cờ tỷ phú chứng khoán', sub: '2–4 người, mua công ty, thu cổ tức', sizes: [2, 3, 4], rounds: VST.tycoon.ROUNDS }, // bản cũ, chỉ còn để chơi chung cho tới khi máy chủ có luật mới (config.games.estate)
+    { id: 'cv', duel: true, name: 'Cờ vua', sub: 'Bàn 3D, đủ luật, ba mức máy', sides: ['Trắng', 'Đen'] },
+    { id: 'ct', duel: true, name: 'Cờ tướng', sub: 'Quân gỗ khắc chữ Hán hoặc chữ Việt, ba mức máy', sides: ['Đỏ', 'Đen'] },
+    { id: 'vy', duel: true, name: 'Cờ vây', sub: 'Bàn 9, 13 và 19 đường, tự tính điểm', sides: ['Đen', 'Trắng'], bo: [9, 13, 19] },
   ];
+  const isDuel = function (r) { return !!(GS.ENGINES[r.game] || {}).duel; };
   const RULES = {
     tl: ['<b>Mục tiêu:</b> đánh hết 13 lá trước. Thứ tự: 3 thấp nhất, 2 cao nhất; cùng số thì ♠ < ♣ < ♦ < ♥.',
       '<b>Bộ:</b> lá lẻ, đôi, ba lá, sảnh từ 3 lá (không có 2), tứ quý, từ 3 đôi thông. Đè bằng bộ cùng loại, cùng số lá, lá cao nhất lớn hơn.',
@@ -41,14 +45,15 @@ window.VST = window.VST || {};
       '<b>Điểm xếp hạng:</b> 4 người +4, +1, −1, −4; 3 người +3, 0, −3; 2 người +2, −2.'],
   };
 
+  Object.assign(RULES, VST.duelRules);
   // o: { local, online (null = chưa bật), code (mã phòng mở sẵn) }
   function GamesPage(root, o) {
     const nets = { local: o.local, online: o.online || null };
     let net = null, id = null, me = -1, room = null, hand = null, table = null, unwatch = null, unlobby = null;
-    let queue = [], running = false, lastN = 0, gen = 0, asked = 0, sayAt = 0;
+    let queue = [], running = false, lastN = 0, gen = 0, asked = 0, sayAt = 0, skew = 0;
     const PREF = 'vst.games.pref.v1', LEVELS = ['', 'Dễ', 'Vừa', 'Khó'];
-    const pref = { size: { ph: 4, ty: 4, cp: 4 }, rounds: 40, level: 2 };
-    try { const x = JSON.parse(localStorage.getItem(PREF) || '{}'); if (x.size) Object.assign(pref.size, x.size); if (VST.estate.ROUNDS.indexOf(x.rounds) >= 0) pref.rounds = x.rounds; if (LEVELS[x.level]) pref.level = x.level; } catch (e) { /* dùng mặc định */ }
+    const pref = { size: { ph: 4, ty: 4, cp: 4 }, rounds: 40, level: 2, min: 10, bo: 9, side: -1 };
+    try { const x = JSON.parse(localStorage.getItem(PREF) || '{}'); if (x.size) Object.assign(pref.size, x.size); if (VST.estate.ROUNDS.indexOf(x.rounds) >= 0) pref.rounds = x.rounds; if (LEVELS[x.level]) pref.level = x.level; ['min', 'bo', 'side'].forEach(function (k) { if (typeof x[k] === 'number') pref[k] = x[k]; }); } catch (e) { /* dùng mặc định */ }
     root.classList.add('gm');
 
     // ---------- Chữ báo ngắn ----------
@@ -59,6 +64,7 @@ window.VST = window.VST || {};
 
     // ---------- Sảnh ----------
     function art(g) {
+      if (g.duel) return '<canvas class="gm-art du-thumb" data-g="' + g.id + '" aria-hidden="true"></canvas>';
       if (g.id === 'cp') return '<svg class="gm-art cp" viewBox="0 0 78 62" aria-hidden="true"><path d="M39 20 74 38 39 57 4 38z" fill="#7fc25f"/><path d="M4 38 39 57 74 38v4L39 61 4 42z" fill="#8a5a30"/><path d="M39 20 74 38l-7 3.6L32 23.7z" fill="#e23b3b"/><path d="M39 20 4 38l7 3.6 35-17.9z" fill="#f4cf2f"/><path d="M34 14h13v24l-6.500 3.400L34 38z" fill="#fff6e3"/><path d="M47 14v24l-6.500 3.400V17z" fill="#e4d5b5"/><path d="m34 14 6.500-3.500L47 14l-6.500 3.400z" fill="#3b82f6"/><path d="M35.500 19.500h3.200v3h-3.200zm0 6h3.200v3h-3.200zm0 6h3.200v3h-3.200z" fill="#7cc3ea"/><path d="M18 32h9v8l-4.500 2.300L18 40z" fill="#fff6e3"/><path d="m16.500 32.500 6-5.500 6 5.500-6 3z" fill="#e2483d"/></svg>';
       const R = { A: 11, K: 10, Q: 9, 7: 4 }, S = { s: 0, c: 1, d: 2, h: 3 };
       return '<span class="gm-art">' + g.art.map(function (x) { return VST.gameCard(R[x[0]] * 4 + S[x[1]]); }).join('') + '</span>';
@@ -72,9 +78,9 @@ window.VST = window.VST || {};
       root.innerHTML = '<div class="gm-lobby"><section class="gm-games">' + GAMES.filter(function (g) { return g.id !== ((VST.config.games || {}).board3d ? 'ty' : 'cp'); }).map(function (g) {
         const wait = g.old && !(VST.config.games || {}).estate; // máy chủ chưa có luật mới: chơi chung tạm dùng bản cũ
         return '<article class="panel gm-game" data-g="' + g.id + '">' + art(g) + '<div class="gm-gt"><h2>' + g.name + '</h2><p>' + g.sub + '</p></div>' +
-          '<div class="gm-opts">' + (g.sizes ? seg('size', g.id, g.sizes, pref.size[g.id], function (v) { return v + ' người'; }) : '') + (g.rounds ? seg('rounds', g.id, g.rounds, pref.rounds, function (v) { return v ? v + ' vòng' : 'Tới cùng'; }) : '') + '<span class="gm-lv"><small>Máy</small>' + seg('level', g.id, [1, 2, 3], pref.level, function (v) { return LEVELS[v]; }) + '</span></div>' +
+          '<div class="gm-opts">' + (g.sizes ? seg('size', g.id, g.sizes, pref.size[g.id], function (v) { return v + ' người'; }) : '') + (g.rounds ? seg('rounds', g.id, g.rounds, pref.rounds, function (v) { return v ? v + ' vòng' : 'Tới cùng'; }) : '') + (g.duel ? (g.bo ? seg('bo', g.id, g.bo, pref.bo, function (v) { return v + '×' + v; }) : '') + '<span class="gm-lv"><small>Giờ</small>' + seg('min', g.id, [0, 5, 10, 30], pref.min, function (v) { return v ? v + "'" : 'Không'; }) + '</span><span class="gm-lv"><small>Bạn cầm</small>' + seg('side', g.id, [0, 1, -1], pref.side, function (v) { return v < 0 ? 'Ngẫu nhiên' : g.sides[v]; }) + '</span>' : '') + '<span class="gm-lv"><small>Máy</small>' + seg('level', g.id, [1, 2, 3], pref.level, function (v) { return LEVELS[v]; }) + '</span></div>' +
           '<div class="gm-btns"><button type="button" class="btn btn-primary" data-do="solo" data-g="' + g.id + '">Chơi với máy</button>' +
-          (nets.online ? '<button type="button" class="btn" data-do="create" data-g="' + (wait ? g.old : g.id) + '">' + (wait ? 'Tạo phòng (bàn cũ)' : 'Tạo phòng') + '</button>' : '') +
+          (nets.online && (!g.duel || nets.online.duel) ? '<button type="button" class="btn" data-do="create" data-g="' + (wait ? g.old : g.id) + '">' + (wait ? 'Tạo phòng (bàn cũ)' : 'Tạo phòng') + '</button>' : '') +
           '<button type="button" class="btn gm-ghost" data-do="rules" data-g="' + g.id + '">Luật chơi</button></div></article>';
       }).join('') + '</section><div id="gm-more-games"><article class="panel gm-game gm-dn"><div class="gm-gt"><h2>Dựng Nước</h2><p>Dàn trận thời cổ: khai thác, xây làng, lên 4 đời từ đồ đá tới đồ sắt, đánh trận với 1 đến 3 máy. Mở kín màn hình.</p></div><div class="gm-btns"><a class="btn btn-primary" href="dungnuoc.html" target="_top">Vào chơi</a></div></article></div><section class="gm-lists"><div class="panel gm-online"><h2>Phòng đang mở</h2>' +
         (nets.online ? '<form class="gm-code"><input class="input" name="code" maxlength="5" placeholder="Mã phòng, ví dụ K7M2P" aria-label="Mã phòng" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Vào phòng</button></form>' : '') +
@@ -82,6 +88,7 @@ window.VST = window.VST || {};
         (nets.online ? '<div class="panel gm-board"><h2>Thành tích</h2><div class="gm-scores"><p class="state-msg is-loading">Đang tải…</p></div></div>' : '') + '</section></div>';
       root.appendChild(toastEl);
       if (msg) toast(msg);
+      VST.duelThumbs(root);
       refresh();
       if (nets.online) { let t = 0; unlobby = nets.online.watchLobby(function () { clearTimeout(t); t = setTimeout(refresh, 400); }); }
       if (o.onLobby) o.onLobby(root);
@@ -132,7 +139,7 @@ window.VST = window.VST || {};
       leaveView();
       net = nets[k]; id = r.room.id;
       unwatch = net.watch(id, remote);
-      room = r.room; me = r.me; hand = r.hand; lastN = room.view.seq;
+      room = r.room; me = r.me; hand = r.hand; lastN = room.view.seq; if (r.now) skew = r.now - Date.now();
       if (room.status === 'wait') waiting(); else { play(); syncNow(); }
       return true;
     }
@@ -151,8 +158,8 @@ window.VST = window.VST || {};
       const host = net.user.uid === room.host, free = room.opts.size - room.seats.length;
       root.innerHTML = '<div class="gm-room">' + top() + '<section class="panel gm-wait"><p>Mã phòng</p><strong class="gm-bigcode">' + esc(room.code) + '</strong><button type="button" class="btn" data-do="copy">Chép link gửi mọi người</button>' +
         '<ul>' + room.seats.map(function (s) { return '<li><span class="gm-av">' + esc(s.name.charAt(0).toUpperCase()) + '</span>' + esc(s.name) + (s.uid === room.host ? ' <small>chủ phòng</small>' : '') + '</li>'; }).join('') +
-        Array.from({ length: free }, function () { return '<li class="free"><span class="gm-av">+</span>Chỗ trống, máy sẽ ngồi nếu không có ai</li>'; }).join('') + '</ul>' +
-        (host ? '<button type="button" class="btn btn-primary" data-do="start">Bắt đầu' + (free ? ' (thêm ' + free + ' máy)' : '') + '</button>' : '<p class="gm-who">Chờ chủ phòng bắt đầu…</p>') + '<p class="gm-who">Máy ngồi thay ở mức ' + LEVELS[room.opts.level || 3].toLowerCase() + '</p></section></div>';
+        Array.from({ length: free }, function () { return '<li class="free"><span class="gm-av">+</span>' + (isDuel(room) ? 'Chờ đối thủ vào phòng' : 'Chỗ trống, máy sẽ ngồi nếu không có ai') + '</li>'; }).join('') + '</ul>' +
+        (host ? '<button type="button" class="btn btn-primary" data-do="start"' + (free && isDuel(room) ? ' disabled' : '') + '>Bắt đầu' + (free && !isDuel(room) ? ' (thêm ' + free + ' máy)' : '') + '</button>' : '<p class="gm-who">Chờ chủ phòng bắt đầu…</p>') + (isDuel(room) ? '' : '<p class="gm-who">Máy ngồi thay ở mức ' + LEVELS[room.opts.level || 3].toLowerCase() + '</p>') + '</section></div>';
       root.appendChild(toastEl);
     }
     const name = function (i) { const s = room && room.seats[i]; return !s ? '' : i === me ? 'Bạn' : s.name; };
@@ -164,14 +171,15 @@ window.VST = window.VST || {};
         '<span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + (s.away ? 'máy đi thay' : room.game === 'ty' ? (s.score ? 'xếp hạng ' + (s.score > 0 ? '+' : '') + s.score : '&nbsp;') : (s.score > 0 ? '+' : '') + (s.score || 0) + ' điểm') + '</small></span><span class="gm-st">' + (x.tags || '') + '</span>' + say + (x.extra ? '<div class="gm-ex">' + x.extra + '</div>' : '') + '</div>';
     }
     function play() {
+      if (table && table.destroy) table.destroy();
       root.dataset.view = 'play';
       root.innerHTML = '<div class="gm-room g-' + room.game + '">' + top('<span class="gm-clock" role="timer"></span>') + '<div class="gm-away" hidden></div><div class="gm-table"></div>' +
         (net.kind === 'online' ? '<div class="gm-says" role="group" aria-label="Nói nhanh">' + GS.SAY.map(function (t, k) { return '<button type="button" data-say="' + k + '">' + t + '</button>'; }).join('') + '</div>' : '') + '<div class="gm-over" hidden></div></div>';
       root.appendChild(toastEl);
-      const ctx = { flat: o.flat, sayOf: sayOf, me: me, game: room.game, room: function () { return room; }, name: name, seatHtml: seatHtml, toast: toast,
+      const ctx = { flat: o.flat, sayOf: sayOf, me: me, game: room.game, room: function () { return room; }, name: name, seatHtml: seatHtml, toast: toast, now: function () { return Date.now() + skew; },
         send: async function (mv) { const my = gen, r = await net.call({ a: 'act', id: id, move: mv }); if (my !== gen) return { gone: true }; if (r.err) toast(r.err); else receive(r, true); return r; } };
       if (table && table.destroy) table.destroy();
-      table = room.game === 'cp' ? VST.EstateTable(root.querySelector('.gm-table'), ctx) : room.game === 'ty' ? VST.TycoonTable(root.querySelector('.gm-table'), ctx) : VST.CardTable(root.querySelector('.gm-table'), ctx);
+      table = isDuel(room) ? VST.DuelTable(root.querySelector('.gm-table'), ctx) : room.game === 'cp' ? VST.EstateTable(root.querySelector('.gm-table'), ctx) : room.game === 'ty' ? VST.TycoonTable(root.querySelector('.gm-table'), ctx) : VST.CardTable(root.querySelector('.gm-table'), ctx);
     }
 
     // ---------- Nhận trạng thái mới ----------
@@ -180,6 +188,7 @@ window.VST = window.VST || {};
       if (!r || !r.room || r.room.id !== id) return;
       if (room && r.room.version < room.version) return;
       const was = room.status, meWas = me;
+      if (r.now) skew = r.now - Date.now();
       room = r.room; me = r.me; if (r.hand) hand = r.hand;
       if (room.status === 'wait') { waiting(); return; }
       if (was === 'wait' || !table || meWas !== me) { play(); if (was === 'wait') lastN = 0; }
@@ -195,7 +204,7 @@ window.VST = window.VST || {};
       if (r.gone) { lobby('Phòng đã đóng.'); return; }
       if (r.version <= room.version) return;
       const uid = net.user.uid, seat = r.seats.findIndex(function (s) { return s.uid === uid; });
-      const need = r.status === 'play' && seat >= 0 && r.game !== 'ty' && r.game !== 'cp' && (seat !== me || r.view.ev.some(function (e) { return e.n > lastN && (e.t === 'deal' || e.s === me && /play|draw|eat|discard|lay|send/.test(e.t)); }) || !hand);
+      const need = r.status === 'play' && seat >= 0 && r.game !== 'ty' && r.game !== 'cp' && !isDuel(r) && (seat !== me || r.view.ev.some(function (e) { return e.n > lastN && (e.t === 'deal' || e.s === me && /play|draw|eat|discard|lay|send/.test(e.t)); }) || !hand);
       if (need) {
         const my = gen, x = await net.call({ a: 'get', id: id });
         if (my !== gen) return;
@@ -234,12 +243,13 @@ window.VST = window.VST || {};
       const el = root.querySelector('.gm-away');
       if (!el) return;
       const s = me >= 0 && room.seats[me], free = me < 0 && room.seats.some(function (x) { return x.bot; });
-      el.hidden = !(s && s.away) && !free;
+      el.hidden = isDuel(room) || !(s && s.away) && !free;
       if (!el.hidden) el.innerHTML = free ? '<span>Bạn đang xem ván này.</span><button type="button" class="btn btn-sm btn-primary" data-do="sit">Ngồi vào chỗ của máy</button>' : '<span>Máy đang đi thay bạn.</span><button type="button" class="btn btn-sm btn-primary" data-do="back">Tôi quay lại</button>';
       if (room.view.say && room.view.say.at !== flags.at) { flags.at = room.view.say.at; sayAt = Date.now(); if (!running) table.redraw(); setTimeout(function () { if (table && !running) table.redraw(); }, 4100); }
     }
     function openOver() {
       const el = root.querySelector('.gm-over'), g = room.view.g;
+      if (el && table.over) { const k = room.view.deal + '.' + (room.view.again || []).length; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = table.over(); el.hidden = false; } return; }
       if (!el || !el.hidden) return;
       const ord = g.order || g.out, w = ord[0];
       el.innerHTML = '<div class="panel gm-res"><h2>' + (w === me ? 'Bạn thắng!' : esc(name(w)) + ' thắng') + (g.win ? ' · ' + esc(g.win) : '') + '</h2><ol>' + ord.map(function (i) {
@@ -249,14 +259,14 @@ window.VST = window.VST || {};
       }).join('') + '</ol><div class="gm-btns">' + (me >= 0 ? '<button type="button" class="btn btn-primary" data-do="next">Ván mới</button>' : '') + '<button type="button" class="btn" data-do="hideover">Xem bàn</button></div><p class="gm-who gm-auto"></p></div>';
       el.hidden = false;
     }
-    function closeOver() { const el = root.querySelector('.gm-over'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+    function closeOver() { const el = root.querySelector('.gm-over'); if (el) { el.hidden = true; el.innerHTML = ''; el.dataset.k = ''; } }
 
     // ---------- Đồng hồ lượt ----------
     const timer = setInterval(function () {
       if (!root.isConnected) { clearInterval(timer); leaveView(); return; }
       if (!room || room.status !== 'play' || !room.deadline || document.hidden) { const c = root.querySelector('.gm-clock'); if (c) c.textContent = ''; return; }
       const left = room.deadline - Date.now(), over = room.view.g && room.view.g.over, el = root.querySelector('.gm-clock'), auto = root.querySelector('.gm-auto');
-      if (el) { el.textContent = running || over ? '' : Math.max(0, Math.ceil(left / 1000)) + 's'; el.classList.toggle('low', left < 8000); }
+      if (el) { el.textContent = running || over || table && table.own ? '' : Math.max(0, Math.ceil(left / 1000)) + 's'; el.classList.toggle('low', left < 8000); }
       if (auto) auto.textContent = left > 0 ? 'Tự chia ván mới sau ' + Math.ceil(left / 1000) + ' giây.' : 'Đang chia bài…';
       if (me >= 0 && left < -700 - me * 700 && Date.now() - asked > 4000) {
         asked = Date.now();
@@ -268,7 +278,7 @@ window.VST = window.VST || {};
     // ---------- Nút ----------
     root.addEventListener('click', async function (e) {
       const st = e.target.closest('[data-set]');
-      if (st) { const v = +st.dataset.v; if (st.dataset.set === 'size') pref.size[st.dataset.g] = v; else pref[st.dataset.set] = v; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (x) { /* chỉ không nhớ lần sau */ } (st.dataset.set === 'level' ? root.querySelectorAll('[data-set="level"]') : st.parentNode.querySelectorAll('button')).forEach(function (b) { const on = b.dataset.v === st.dataset.v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); return; }
+      if (st) { const v = +st.dataset.v; if (st.dataset.set === 'size') pref.size[st.dataset.g] = v; else pref[st.dataset.set] = v; try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (x) { /* chỉ không nhớ lần sau */ } (/^(level|min|side)$/.test(st.dataset.set) ? root.querySelectorAll('[data-set="' + st.dataset.set + '"]') : st.parentNode.querySelectorAll('button')).forEach(function (b) { const on = b.dataset.v === st.dataset.v; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); return; }
       const sy = e.target.closest('[data-say]');
       if (sy) { const my = gen, r = await net.call({ a: 'say', id: id, k: +sy.dataset.say }); if (my === gen && !r.err) receive(r); return; }
       const b = e.target.closest('[data-do]');
@@ -278,25 +288,25 @@ window.VST = window.VST || {};
       else if (k === 'solo') busyCall(b, async function () {
         const n = nets.local;
         for (const r of (await n.list()).rooms) await n.store.remove(r.id); // chỉ giữ một ván với máy
-        const c = await n.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level });
+        const c = await n.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level, min: pref.min, bo: pref.bo, side: pref.side });
         const r = c.err ? c : await n.call({ a: 'start', id: c.room.id });
         if (enter('local', r) && !r.err) { closeOver(); queue = room.view.ev.slice(); run(); }
       });
-      else if (k === 'create') busyCall(b, async function () { enter('online', await nets.online.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level })); });
+      else if (k === 'create') busyCall(b, async function () { enter('online', await nets.online.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level, min: pref.min, bo: pref.bo, side: pref.side })); });
       else if (k === 'enter') busyCall(b, async function () { const n = b.dataset.net; enter(n, await nets[n].call({ a: b.dataset.watch ? 'get' : 'join', id: b.dataset.id })); });
       else if (k === 'start') busyCall(b, async function () { const my = gen, r = await net.call({ a: 'start', id: id }); if (my !== gen) return; if (r.err) toast(r.err); else receive(r); });
       else if (k === 'next') busyCall(b, async function () { const my = gen, r = await net.call({ a: 'next', id: id }); if (my !== gen) return; if (r.err) toast(r.err); else receive(r); });
       else if (k === 'sit') busyCall(b, async function () { const my = gen, r = await net.call({ a: 'join', id: id }); if (my !== gen) return; if (r.err) toast(r.err); else { receive(r); syncNow(); } });
       else if (k === 'back') busyCall(b, async function () { const my = gen, r = await net.call({ a: 'back', id: id }); if (my !== gen) return; if (r.err) toast(r.err); else { receive(r); flags(); } });
-      else if (k === 'hideover') { const el = root.querySelector('.gm-over'); el.hidden = true; const x = root.querySelector('.gm-acts, .ty-acts'); if (x) x.innerHTML = '<button type="button" class="btn btn-primary" data-do="next">Ván mới</button>'; }
+      else if (k === 'hideover') { const el = root.querySelector('.gm-over'); el.hidden = true; const x = root.querySelector('.gm-acts, .ty-acts'); if (table && table.redraw) table.redraw(); if (x) x.innerHTML = '<button type="button" class="btn btn-primary" data-do="next">Ván mới</button>'; }
       else if (k === 'copy') {
         const link = new URL('index.html', location.href).href.split('?')[0].split('#')[0] + '#games?room=' + room.code;
         try { await navigator.clipboard.writeText(link); toast('Đã chép link vào phòng.'); } catch (x) { toast('Mã phòng: ' + room.code); }
       } else if (k === 'leave') {
         const n = net, rid = id, seated = me >= 0;
         // Chơi với máy: giữ ván để chơi tiếp, không cần rời phòng.
-        if (n.kind === 'online' && seated) n.call({ a: 'leave', id: rid }).then(function () { refresh(); });
-        lobby(n.kind === 'online' && seated && room && room.status === 'play' && !room.view.g.over ? 'Máy đi thay bạn, vào lại lúc nào cũng được.' : '');
+        if ((n.kind === 'online' || room && isDuel(room)) && seated) n.call({ a: 'leave', id: rid }).then(function () { refresh(); });
+        lobby(n.kind === 'online' && seated && room && room.status === 'play' && !room.view.g.over ? (isDuel(room) ? 'Đồng hồ của bạn vẫn chạy, vào lại để đánh tiếp.' : 'Máy đi thay bạn, vào lại lúc nào cũng được.') : '');
       }
     });
     root.addEventListener('submit', async function (e) {

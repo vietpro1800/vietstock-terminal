@@ -12,7 +12,7 @@ window.VST = window.VST || {};
     const key = o.key === undefined ? KEY : o.key;
     const subs = o.subs || new Set();
     const store = o.store || VST.gameServer.memoryStore({ onSave: function (room) { subs.forEach((f) => f(room)); persist(room); } });
-    const srv = o.srv || VST.gameServer.make({ store: store, rng: o.rng || cryptoRng, uuid: uuid, timed: !!o.timed });
+    const srv = o.srv || VST.gameServer.make({ store: store, rng: o.rng || cryptoRng, uuid: uuid, timed: !!o.timed, solo: true });
     const user = o.user || { uid: 'me', name: 'Bạn' };
     function persist(room) {
       if (!key) return;
@@ -21,10 +21,11 @@ window.VST = window.VST || {};
         localStorage.setItem(key, JSON.stringify({ v: 1, room: room, state: store.states.get(room.id) }));
       } catch (e) { /* hết chỗ lưu: chơi tiếp, chỉ không nhớ khi tải lại */ }
     }
+    const bot = VST.duelBot && !o.store ? VST.duelBot.attach(store, srv, subs) : null; // máy của các môn cờ nghĩ trong Web Worker
     if (key) {
       try {
         const x = JSON.parse(localStorage.getItem(key) || 'null');
-        if (x && x.v === 1 && x.room && x.state && VST.gameServer.ENGINES[x.room.game]) { store.rooms.set(x.room.id, x.room); store.states.set(x.room.id, x.state); }
+        if (x && x.v === 1 && x.room && x.state && VST.gameServer.ENGINES[x.room.game]) { store.rooms.set(x.room.id, x.room); store.states.set(x.room.id, x.state); if (bot) bot.restore(x.room.id); }
       } catch (e) { /* bản lưu hỏng: bỏ */ }
     }
     return {
@@ -104,7 +105,7 @@ window.VST = window.VST || {};
         }).subscribe();
       return function () { client.removeChannel(ch); };
     }
-    return { kind: 'online', user: user, call: call, list: list, watch: watch, watchLobby: watchLobby };
+    return { kind: 'online', duel: !!(VST.config.games || {}).duel, user: user, call: call, list: list, watch: watch, watchLobby: watchLobby };
   }
 
   VST.gameNet = { local: local, online: online };
