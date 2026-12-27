@@ -42,7 +42,7 @@ html[data-theme="light"] {
 .gm-dlg { width: min(560px, 92vw); max-height: 86vh; overflow: auto; background: var(--bg-panel); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 18px; }
 .gm-dlg::backdrop { background: var(--overlay); } .gm-dlg ul { padding-left: 18px; line-height: 1.55; } .gm-dlg li { margin: 6px 0; } .gm-dlg .btn { margin-top: 12px; }
 
-.gm-dc .gm-art { display: grid; place-items: center; } .gm-dc .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.gm-dc .gm-art { display: grid; place-items: center; } .gm-dc .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; flex: 1 1 auto; }
 
 /* Thanh trên, phòng chờ */
 .gm-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -128,7 +128,7 @@ html[data-theme="light"] {
   .ty-sq span { display: block; } .ty-sq svg { width: 34%; } .ty-players { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ty-idx { grid-template-columns: repeat(6, 1fr); } .ty-mineco > div { grid-template-columns: repeat(2, 1fr); } .ty-die { width: 52px; height: 52px; padding: 7px; } .ty-die i { width: 10px; height: 10px; }
   .gm-felt { padding: 12px; grid-template-rows: auto minmax(200px, 1fr) auto; } .gm-seat { padding: 8px; }
 }
-@media (min-width: 820px) { .gm-hc .gm-card { --cw: min(66px, calc((100vw - 2 * var(--gutter) - 20px) / 13)); } .gm-hand.two { display: flex; justify-content: center; gap: 0; } .gm-games { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gm-lists { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 820px) { .gm-hc .gm-card { --cw: min(66px, calc((100vw - 2 * var(--gutter) - 20px) / 13)); } .gm-hand.two { display: flex; justify-content: center; gap: 0; } .gm-games { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gm-lists { grid-template-columns: 1fr 1fr; } .gm-lobby { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .gm-games { display: contents; } .gm-lists { grid-column: span 2; margin: 0; align-items: start; } .gm-lists > :only-child { grid-column: 1 / -1; } .gm-lists .gm-code { flex-wrap: wrap; } .gm-lists .gm-code .input { flex: 1 1 130px; } }
 @media (min-width: 1000px) {
   .g-ty .gm-table { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 14px; align-items: start; } .ty-side { margin-top: 0; } .ty-players { grid-template-columns: 1fr 1fr; } .ty-idx { grid-template-columns: repeat(3, 1fr); } .ty-mineco > div { grid-template-columns: 1fr; }
 }
