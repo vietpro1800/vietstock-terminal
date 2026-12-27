@@ -42,12 +42,12 @@ globalThis.VST = globalThis.VST || {};
     { s: 'Giá dầu lao dốc, ngành năng lượng hạ nhiệt.', x: [4, -20] },
     { s: 'Tín dụng tăng tốc, ngân hàng báo lãi đậm.', x: [5, 20] },
     { s: 'Nợ xấu tăng, ngành ngân hàng bị bán tháo.', x: [5, -20] },
-    { s: 'Bạn chốt lời đúng đỉnh.', cash: 100 },
-    { s: 'Bạn mua đuổi giá trần rồi kẹt hàng.', cash: -80 },
-    { s: 'Kiểm toán đột xuất: nộp 25 điểm cho mỗi công ty đang giữ.', per: 25 },
-    { s: 'Sinh nhật nhà đầu tư: mỗi người chơi khác mừng bạn 30 điểm.', each: 30 },
-    { s: 'Được mời dự đại hội cổ đông.', go: 7 },
-    { s: 'Về vạch mở cửa phiên, nhận lương mới.', go: 0 },
+    { s: '{p} chốt lời đúng đỉnh.', cash: 100 },
+    { s: '{p} mua đuổi giá trần rồi kẹt hàng.', cash: -80 },
+    { s: 'Kiểm toán đột xuất: {p} nộp 25 điểm cho mỗi công ty đang giữ.', per: 25 },
+    { s: 'Sinh nhật {p}: mỗi người chơi khác mừng 30 điểm.', each: 30 },
+    { s: '{p} được mời dự đại hội cổ đông.', go: 7 },
+    { s: '{p} về vạch mở cửa phiên, nhận lương mới.', go: 0 },
   ];
 
   const fill = (n, f) => Array.from({ length: n }, f);

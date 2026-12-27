@@ -143,7 +143,7 @@ globalThis.VST = globalThis.VST || {};
         if (!E) fail('Không có game này.');
         const size = Math.max(E.min, Math.min(E.max, Math.floor(+a.size) || E.max));
         const rounds = a.game === 'ty' && E.ROUNDS.indexOf(+a.rounds) >= 0 ? +a.rounds : a.game === 'ty' ? 15 : undefined;
-        await store.tidy(user.uid);
+        if ((await store.tidy(user.uid)) === false) fail('Đang có quá nhiều phòng, chờ bớt rồi tạo lại.');
         for (let k = 0; k < 8; k++) {
           let code = '';
           for (let i = 0; i < 5; i++) code += CODE[Math.floor(rng() * CODE.length)];

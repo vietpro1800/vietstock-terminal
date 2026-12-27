@@ -149,7 +149,7 @@ window.VST = window.VST || {};
       const say = room.view.say && room.view.say.s === i && Date.now() - sayAt < 4000 ? '<span class="gm-say">' + esc(GS.SAY[room.view.say.k]) + '</span>' : '';
       return '<div class="gm-seat' + (x.on ? ' on' : '') + (s.away ? ' away' : '') + (i === me ? ' me' : '') + (x.cls ? ' ' + x.cls : '') + '" data-p="' + i + '">' +
         '<span class="gm-av">' + esc((s.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + (x.on ? '<svg class="gm-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg>' : '') + '</span>' +
-        '<span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + (s.away ? 'máy đi thay' : (s.score > 0 ? '+' : '') + (s.score || 0) + ' điểm') + '</small></span><span class="gm-st">' + (x.tags || '') + '</span>' + say + (x.extra ? '<div class="gm-ex">' + x.extra + '</div>' : '') + '</div>';
+        '<span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + (s.away ? 'máy đi thay' : room.game === 'ty' ? (s.score ? 'xếp hạng ' + (s.score > 0 ? '+' : '') + s.score : '&nbsp;') : (s.score > 0 ? '+' : '') + (s.score || 0) + ' điểm') + '</small></span><span class="gm-st">' + (x.tags || '') + '</span>' + say + (x.extra ? '<div class="gm-ex">' + x.extra + '</div>' : '') + '</div>';
     }
     function play() {
       root.dataset.view = 'play';
