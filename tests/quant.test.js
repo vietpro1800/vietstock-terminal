@@ -689,6 +689,56 @@
     ok(b.stop < b.price, 'cắt lỗ ATR dưới giá');
   });
 
+  // ---------- Mua bán từng phần ----------
+  const FREE = { buyFee: 0, sellFee: 0, sellTax: 0 };
+  function flat(list) { return list.map(function (c, i) { return { time: T0 + i * DAY, open: c, close: c, high: c, low: c, volume: 1e6 }; }); }
+  function partRun(list, entry, exit, o) {
+    return q.portfolio({ symbols: ['AAA'], bars: { AAA: flat(list) } }, Object.assign({ signals: { AAA: { entry: flags(list.length, entry), exit: flags(list.length, exit) } },
+      capital: 1e8, costs: FREE, start: T0, maxPositions: 1, positionPct: 1 }, o));
+  }
+  test('Từng phần: mua phần kế khi giá tăng, giá vốn bình quân, một vị thế là một giao dịch', function () {
+    const r = partRun([10, 10, 10.2, 10.6, 10.6, 11, 11, 12, 12], [0], [7], { inParts: 2, inStep: 0.05 });
+    eq(r.trades.length, 1); const t = r.trades[0];
+    eq(t.fills.map(function (f) { return f.side[0] + f.shares; }).join(' '), 'b5000 b4700 s9700');
+    ok(Math.abs(t.entryPrice - (5000 * 10 + 4700 * 10.6) / 9700) < 1e-9, 'giá vốn ' + t.entryPrice);
+    eq(t.pnl, 9700 * 12000 - 5000 * 10000 - 4700 * 10600);
+    eq(r.equity[r.equity.length - 1].value, 1e8 + t.pnl);
+  });
+  test('Từng phần: giá không đi đủ bước thì không mua thêm; bước âm mua khi giảm', function () {
+    eq(partRun([10, 10, 10.2, 10.3, 10.3, 10.3], [0], [], { inParts: 3, inStep: 0.05 }).trades[0].fills.length, 1);
+    const t = partRun([10, 10, 9.6, 9.6, 9.2, 9.2, 9.2, 9.2], [0], [], { inParts: 3, inStep: -0.04 }).trades[0];
+    eq(t.fills.length, 3); ok(t.entryPrice < 9.7, 'bình quân xuống');
+  });
+  test('Từng phần: phần mua thêm chưa về (T+2) thì bán sau, không bán cả lô', function () {
+    const t = partRun([10, 10, 10.6, 10.6, 10.6, 10.6, 10.6], [0], [3], { inParts: 2, inStep: 0.05 }).trades[0];
+    eq(t.fills.map(function (f) { return f.side[0] + (f.t - T0) / DAY; }).join(' '), 'b1 b3 s4 s5');
+    eq(t.open, false); eq(t.shares, t.fills[0].shares + t.fills[1].shares);
+  });
+  test('Từng phần: bán bớt theo mốc lãi, tròn lô, về giá vốn thì bán hết', function () {
+    const o = { outAt: 0.1, outPct: 0.33, outTimes: 2, outEven: true };
+    const t = partRun([10, 10, 10, 11, 11, 12, 12, 10, 10, 10], [0], [], o).trades[0];
+    eq(t.fills.map(function (f) { return f.side[0] + f.shares + '@' + f.px; }).join(' '), 'b10000@10 s3300@11 s3300@12 s3400@10');
+    eq(t.reason, 'even'); eq(t.pnl, 3300 * 1000 + 3300 * 2000);
+    const h = partRun([10, 10, 10, 11, 11, 11], [0], [], o).trades[0];
+    eq(h.open, true); eq(h.shares, 6700); eq(h.pnl, 10000 * 1000); eq(h.stop, 10);
+  });
+  test('Từng phần: tiền không tự sinh ra, tắt thì giống hệt cách cũ', function () {
+    const bars = { AAA: mk(walk(400, 3, 0.0004)), BBB: mk(walk(400, 5, 0.0002)), CCC: mk(walk(400, 9, 0)) }, data = { symbols: Object.keys(bars), bars: bars };
+    const base = { def: { mode: 'preset', strategy: 'maCross', params: {} }, capital: 1e8, start: T0 + 60 * DAY, maxPositions: 3, positionPct: 0.33, stopLoss: 0.07, slippage: 0.001, settleAfternoon: true };
+    const r = q.portfolio(data, Object.assign({}, base, { inParts: 3, inStep: 0.02, outAt: 0.05, outPct: 0.4, outTimes: 2 }));
+    const pnl = r.trades.reduce(function (a, t) { return a + t.pnl; }, 0);
+    ok(Math.abs(1e8 + pnl - r.equity[r.equity.length - 1].value) < 10, 'lệch tiền');
+    eq(JSON.stringify(q.portfolio(data, base).equity), JSON.stringify(q.portfolio(data, Object.assign({}, base, { inParts: 1, inStep: 0, outAt: 0 })).equity));
+  });
+  test('Từng phần: cấu hình lưu, bước mua thêm phải hẹp hơn cắt lỗ', function () {
+    const raw = { mode: 'preset', strategy: 'maCross', universe: 'vn30', capital: 1e8 };
+    const c = q.normalizeConfig(raw); eq(c.inParts, 1); eq(c.outAt, 0);
+    const d = q.normalizeConfig(Object.assign({}, raw, { inParts: '3', inStep: '-4', stopLoss: 8, outAt: '10', outPct: '30', outTimes: '2', outEven: '1' }));
+    eq([d.inParts, d.inStep, d.outAt, d.outPct, d.outTimes, d.outEven].join(), '3,-4,10,30,2,true');
+    ok(/mua 3 phần/.test(q.describe(d)) && /bán bớt 30%/.test(q.describe(d)));
+    throws(function () { q.normalizeConfig(Object.assign({}, raw, { inParts: 2, inStep: -8, stopLoss: 7 })); }, /chưa kịp mua thêm/);
+  });
+
   test('Mua đều cả rổ: trung bình lợi nhuận các mã đủ thanh khoản; thua mốc thì lợi thế yếu', function () {
     const a = mk(Array.from({ length: 40 }, function (_, i) { return 10 * Math.pow(1.01, i); }));
     const b = mk(Array.from({ length: 40 }, function () { return 10; }));

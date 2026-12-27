@@ -484,6 +484,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     tab Cảnh báo chạy `signals-page.js` trong `.qt-sg` (`IN_QUANT`, chỉ tải khi mở tab, sự kiện `vst:quant-tab`).
     `backtest.html`, `signals.html`, `us-backtest.html`, `us-signals.html` chỉ còn là trang chuyển hướng; `auth.js` `PAGE_ALIAS`
     đổi id cũ sang `quant`/`us-quant` + tab, `LEGACY_PERMS` cho tài khoản có quyền cũ `backtest`/`signals` mở được `quant`.
+    `js/quant-parts.js` (`VST.quantParts`) — ô "Mua bán từng phần" (chèn vào `#qt-form` lúc mở, dùng chung 4 thị trường) và dòng so với mua bán một lần;
+    máy tính trong `Q.portfolio` (`inParts`, `inStep`, `outAt`, `outPct`, `outTimes`, `outEven`; một vị thế là một giao dịch, từng lần khớp ở `fills`).
     `js/quant-page.js` — logic
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
