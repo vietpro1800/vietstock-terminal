@@ -1,4 +1,4 @@
-// Người cầm trịch của 3 game: phòng, chỗ ngồi, lượt đi, hết giờ, máy đánh thay. Thuần (kho lưu, giờ, số ngẫu nhiên truyền vào).
+// Người cầm trịch của các trò chơi: phòng, chỗ ngồi, lượt đi, hết giờ, máy đánh thay. Thuần (kho lưu, giờ, số ngẫu nhiên truyền vào).
 // Chơi online: chạy trong edge function vst-games, kho là Supabase. Chơi với máy: chạy ngay trong trang, kho là bộ nhớ.
 // room = phần công khai (mọi tài khoản có mục Trò chơi đọc được); state = trạng thái ván có bài của mọi người, không bao giờ trả ra ngoài
 // trừ hand của chính người hỏi.
@@ -7,6 +7,8 @@ globalThis.VST = globalThis.VST || {};
   const V = globalThis.VST;
   const ENGINES = { tl: V.tienlen, ph: V.phom, ty: V.tycoon, cp: V.estate };
   Object.keys(ENGINES).forEach((k) => { if (!ENGINES[k]) delete ENGINES[k]; });
+  // Ba môn cờ hai người (js/games/duel.js): có đồng hồ riêng, không để máy đi thay.
+  [V.chess, V.xiangqi, V.go].forEach((E) => { if (E) ENGINES[E.id] = E; });
   const BOT_NAMES = ['Máy Tí', 'Máy Sửu', 'Máy Dần', 'Máy Mão', 'Máy Thìn', 'Máy Tỵ', 'Máy Ngọ', 'Máy Mùi'];
   const TURN_MS = { tl: 25000, ph: 30000, ty: 35000, cp: 45000 };
   const NEXT_MS = 25000;       // xong ván thì chờ ngần này rồi tự chia ván mới
@@ -59,7 +61,7 @@ globalThis.VST = globalThis.VST || {};
       ctx.fresh = (ctx.fresh || []).concat(ev);
     }
     function trim(ctx) {
-      const v = ctx.room.view, keep = Math.min(MAX_EV, Math.max(KEEP_EV, (ctx.fresh || []).length));
+      const v = ctx.room.view, keep = Math.min(MAX_EV, Math.max(ENGINES[ctx.room.game].duel ? 16 : KEEP_EV, (ctx.fresh || []).length));
       if (v.ev.length > keep) v.ev = v.ev.slice(-keep);
     }
 
@@ -67,6 +69,7 @@ globalThis.VST = globalThis.VST || {};
     function settle(ctx) {
       const room = ctx.room, E = ENGINES[room.game];
       let st = ctx.state;
+      if (E.duel) { settleDuel(ctx, E, st); return; }
       const auto = (i) => autoSeat(room, i);
       if (!room.seats.some(live)) { room.deadline = null; room.view.paused = true; publish(ctx); return; }
       room.view.paused = false;
@@ -84,6 +87,15 @@ globalThis.VST = globalThis.VST || {};
       room.deadline = timed ? now() + wait + animMs(room.game, ctx.fresh || []) : null;
       publish(ctx);
     }
+    // Cờ hai người: người vắng vẫn bị trừ giờ; cả hai cùng vắng thì đồng hồ dừng. Máy (chỉ khi chơi một mình) nghĩ ở ngoài, xem duel-bot.js.
+    function settleDuel(ctx, E, st) {
+      const room = ctx.room, was = room.view.paused, stop = !room.seats.some(live);
+      if (stop && !was) E.spend(st, now()); else if (!stop && was) E.resume(st, now());
+      room.view.paused = stop;
+      closeDeal(ctx);
+      room.deadline = stop ? null : E.deadline(st);
+      publish(ctx);
+    }
     function publish(ctx) {
       ctx.room.view.g = ENGINES[ctx.room.game].view(ctx.state);
       trim(ctx);
@@ -96,7 +108,7 @@ globalThis.VST = globalThis.VST || {};
       const humans = room.seats.filter((s) => !s.bot).length;
       room.seats.forEach((s, i) => {
         s.score = (s.score || 0) + res.delta[i];
-        if (!s.bot && humans >= 2) ctx.scores.push({ user_id: s.uid, name: s.name, game: room.game, win: res.order[0] === i ? 1 : 0, points: res.delta[i] });
+        if (!s.bot && humans >= 2) ctx.scores.push({ user_id: s.uid, name: s.name, game: room.game, win: !res.draw && res.order[0] === i ? 1 : 0, points: res.delta[i] });
       });
       room.view.leader = res.leader;
     }
@@ -104,7 +116,8 @@ globalThis.VST = globalThis.VST || {};
       const room = ctx.room, E = ENGINES[room.game];
       const v = room.view;
       v.deal = (v.deal || 0) + 1;
-      ctx.state = E.create({ rng: rng, n: room.seats.length, rounds: room.opts.rounds, leader: v.leader == null ? null : v.leader });
+      ctx.state = E.create({ rng: rng, n: room.seats.length, rounds: room.opts.rounds, leader: v.leader == null ? null : v.leader, opts: room.opts, now: now(), solo: room.seats.some((s) => s.bot) });
+      v.again = [];
       const first = ctx.state.ev; ctx.state.ev = [];
       push(ctx, [{ t: 'deal', d: v.deal, l: E.turn(ctx.state) }].concat(first));
       settle(ctx);
@@ -149,7 +162,7 @@ globalThis.VST = globalThis.VST || {};
           let code = '';
           for (let i = 0; i < 5; i++) code += CODE[Math.floor(rng() * CODE.length)];
           const level = [1, 2, 3].indexOf(+a.level) >= 0 ? +a.level : 3;
-          const room = newRoom(o.uuid(), code, a.game, user, { size: size, rounds: rounds, level: level });
+          const room = newRoom(o.uuid(), code, a.game, user, Object.assign({ size: size, rounds: rounds, level: level }, E.duel ? E.options(a) : {}));
           if (await store.create(room)) return { room: room, me: 0, hand: null, now: now() };
         }
         fail('Chưa tạo được phòng, thử lại nhé.');
@@ -190,6 +203,7 @@ globalThis.VST = globalThis.VST || {};
         return out(await mutate(a.id, (c) => {
           if (c.room.host !== user.uid) fail('Chỉ chủ phòng bắt đầu được.');
           if (c.room.status !== 'wait') { c.same = true; return; }
+          if (ENGINES[c.room.game].duel && !o.solo && c.room.seats.length < 2) fail('Chờ thêm một người vào phòng rồi bắt đầu.');
           fillBots(c.room);
           c.room.status = 'play';
           deal(c);
@@ -201,7 +215,8 @@ globalThis.VST = globalThis.VST || {};
           if (i < 0) fail('Bạn không ngồi trong phòng này.');
           if (c.room.status !== 'play') fail('Ván chưa bắt đầu.');
           c.room.seats[i].away = false;
-          const r = E.act(c.state, i, a.move || {}, rng);
+          if (E.duel && c.room.view.paused) { E.resume(c.state, now()); c.room.view.paused = false; }
+          const r = E.act(c.state, i, a.move || {}, rng, now());
           if (r.err) fail(r.err);
           push(c, r.ev);
           settle(c);
@@ -213,6 +228,7 @@ globalThis.VST = globalThis.VST || {};
           const room = c.room;
           if (seatOf(room, user.uid) < 0) fail('Bạn không ngồi trong phòng này.');
           if (room.status !== 'play' || !room.deadline || now() < room.deadline) { c.same = true; return; }
+          if (ENGINES[room.game].duel) { push(c, ENGINES[room.game].flag(c.state, now())); settle(c); return; }
           if (ENGINES[room.game].result(c.state)) { deal(c); return; }
           const s = ENGINES[room.game].turn(c.state);
           room.seats[s].away = true;
@@ -224,7 +240,14 @@ globalThis.VST = globalThis.VST || {};
         return out(await mutate(a.id, (c) => {
           if (seatOf(c.room, user.uid) < 0) fail('Bạn không ngồi trong phòng này.');
           if (c.room.status !== 'play' || !ENGINES[c.room.game].result(c.state)) { c.same = true; return; }
-          c.room.seats[seatOf(c.room, user.uid)].away = false;
+          const me = seatOf(c.room, user.uid), v = c.room.view;
+          c.room.seats[me].away = false;
+          if (ENGINES[c.room.game].duel && !c.room.seats.some((s) => s.bot)) {
+            // Hai người thật: đối thủ đã rời thì về phòng chờ, còn ở lại thì chờ cả hai bấm Ván mới.
+            if (c.room.seats.some((s) => s.away)) { c.room.seats = c.room.seats.filter((s) => !s.away); c.room.status = 'wait'; c.room.host = user.uid; c.room.deadline = null; v.ev = []; v.again = []; v.leader = null; return; }
+            if ((v.again || []).indexOf(me) < 0) v.again = (v.again || []).concat(me);
+            if (v.again.length < 2) return;
+          }
           deal(c);
         }), user.uid);
       },
@@ -247,8 +270,11 @@ globalThis.VST = globalThis.VST || {};
             if (!room.seats.length) { c.remove = true; return; }
           } else {
             // Đang chơi dở: giữ chỗ, máy đánh thay; ván đã xong thì trả chỗ cho máy.
-            const over = !!ENGINES[room.game].result(c.state);
-            if (over) {
+            const over = !!ENGINES[room.game].result(c.state), duel = ENGINES[room.game].duel;
+            if (over && duel) {
+              room.seats[i].away = true;
+              if (!room.seats.some(live)) { c.remove = true; return; }
+            } else if (over) {
               const used = room.seats.map((s) => s.name);
               room.seats[i] = { uid: null, name: BOT_NAMES.find((n) => used.indexOf(n) < 0) || 'Máy', bot: true, away: false, score: room.seats[i].score };
               if (!room.seats.some((s) => !s.bot)) { c.remove = true; return; }
@@ -268,7 +294,7 @@ globalThis.VST = globalThis.VST || {};
       s.away = false;
       if (room.status !== 'play') return;
       push(c, [{ t: 'back', s: i }]);
-      if (room.view.paused || !room.deadline) settle(c); else trim(c);
+      if (room.view.paused || !room.deadline && !ENGINES[room.game].result(c.state)) settle(c); else trim(c);
     }
 
     // user: { uid, name } đã được xác thực. Lỗi luật chơi → { err }.
@@ -280,7 +306,20 @@ globalThis.VST = globalThis.VST || {};
         throw e;
       }
     }
-    return { call: call };
+    // Nước của máy ở ván cờ chơi một mình (duel-bot.js nghĩ xong mới gọi). Không nằm trong call nên bên ngoài không gọi được; phòng đã đổi thì bỏ.
+    async function bot(id, version, move) {
+      try {
+        return await mutate(id, (c) => {
+          const E = ENGINES[c.room.game], i = c.room.seats.findIndex((s) => s.bot);
+          if (c.room.version !== version || !E.duel || i < 0 || c.room.view.paused || E.result(c.state)) { c.same = true; return; }
+          const r = E.act(c.state, i, move, rng, now());
+          if (r.err) fail(r.err);
+          push(c, r.ev);
+          settle(c);
+        });
+      } catch (e) { if (e instanceof GameError) return { err: e.message }; throw e; }
+    }
+    return { call: call, bot: bot };
   }
 
   // Kho trong bộ nhớ (chơi với máy, xem thử, kiểm thử). onSave(room) báo khi phòng đổi.

@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xem thử Trò chơi · ThảoChi Stock</title>
-  <!-- Xem thử 3 game không cần đăng nhập, không gọi mạng, không ghi vào máy:
-       ?g=tl|ph|cp mở thẳng một ván với máy, &theme=light, &seed=5, &w=390&h=844 (khung cỡ điện thoại), &fast=1 (tự chơi bằng nút Gợi ý / máy)
+  <!-- Xem thử các game không cần đăng nhập, không gọi mạng, không ghi vào máy:
+       ?g=tl|ph|cp|cv|ct|vy mở thẳng một ván với máy, &theme=light, &seed=5, &w=390&h=844 (khung cỡ điện thoại), &fast=1 (tự chơi bằng nút Gợi ý / máy)
        ?two=1&g=tl: hai người chơi chung một phòng cạnh nhau (máy chủ thu nhỏ chạy trong trang, có giới hạn giờ như online) -->
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <script>['style', 'games'].forEach(function (f) { document.write('<link rel="stylesheet" href="../css/' + f + '.css?r=' + Date.now() + '">'); });</script>
+  <script>['style', 'games', 'duel'].forEach(function (f) { document.write('<link rel="stylesheet" href="../css/' + f + '.css?r=' + Date.now() + '">'); });</script>
   <style>.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .duo > main { padding: 6px; min-width: 0; }</style>
 </head>
 <body class="gmpage">
   <div id="host"></div>
-  <script>window.VST = window.VST || {}; VST.config = { games: { board3d: true, estate: true } }; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-    ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'server', 'net', 'view-cards', 'view-tycoon', 'board3d', 'view-estate', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
+  <script>window.VST = window.VST || {}; VST.config = { games: { board3d: true, estate: true, duel: true } }; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'duel', 'chess', 'xiangqi', 'go', 'server', 'go-ai', 'search', 'duel-book', 'duel-bot', 'net', 'view-cards', 'view-tycoon', 'board3d', 'view-estate', 'duel-art', 'duel-3d', 'view-duel', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), g = qs.get('g'), host = document.getElementById('host');
@@ -51,7 +51,7 @@
       const pages = [['u1', 'An'], ['u2', 'Bình']].map(function (u) {
         const root = document.createElement('main'); host.appendChild(root);
         const user = { uid: u[0], name: u[1] }, net = VST.gameNet.local({ key: null, store: store, srv: srv, subs: subs, user: user });
-        net.kind = 'online';
+        net.kind = 'online'; net.duel = true;
         const p = VST.GamesPage(root, { local: VST.gameNet.local({ key: null }), online: net });
         if (qs.get('fast')) auto(root, p);
         return { root: root, page: p, net: net };
