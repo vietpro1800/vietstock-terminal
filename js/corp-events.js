@@ -89,6 +89,29 @@
     return busy;
   }
   const of = function (s) { return (mem && mem.map[s]) || []; };
+  // Mọi sự kiện của một mã từ `days` ngày trước tới 45 ngày tới (đồ thị kỹ thuật): Promise<[sự kiện]>, cũ → mới. Lỗi mạng thì ném lỗi.
+  const symMem = {};
+  function forSymbol(sym, days) {
+    sym = String(sym || '').toUpperCase(); days = days || 730;
+    const k = sym + '|' + days, hit = symMem[k];
+    if (hit && Date.now() - hit.at < TTL) return Promise.resolve(hit.list);
+    const day = today();
+    return get('code:' + sym + '~type:' + COMING.concat(Object.keys(WARN)).join(',') + '~effectiveDate:gte:' + add(day, -days) + '~effectiveDate:lte:' + add(day, AHEAD), 500)
+      .then(function (rows) {
+        const list = (parse(rows)[sym] || []).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+        symMem[k] = { at: Date.now(), list: list };
+        return list;
+      });
+  }
+  // Nhãn rất ngắn trên nến (đồ thị): Cổ tức 1.500đ, CP 100:20, Quyền mua, Thêm CP, ĐHCĐ, Nhắc nhở / Cảnh báo…
+  function mark(e) {
+    if (WARN[e.t]) { const w = WARN[e.t].split(',')[0].replace(/^bị /, ''); return w.charAt(0).toUpperCase() + w.slice(1); }
+    if (e.t === 'DIVIDEND') return 'Cổ tức' + (e.c ? ' ' + nf(e.c) + 'đ' : '');
+    if (e.t === 'STOCKDIV' || e.t === 'KINDDIV') return 'Chia CP' + (e.r ? ' ' + nf(e.r, 1) + '%' : '');
+    if (e.t === 'ISSUE') return 'Quyền mua' + (e.r ? ' ' + nf(e.r, 1) + '%' : '');
+    if (e.t === 'LISTED') return 'Thêm CP';
+    return 'ĐHCĐ';
+  }
 
   // Nhãn trong danh sách mã (HTML đã thoát ký tự): sự kiện gần nhất trong 14 ngày và lần bị nhắc nhở mới nhất.
   function tags(s) {
@@ -98,5 +121,5 @@
   }
   const warnText = 'Từ 2022, lệnh mua ở mã bị nhắc nhở, cảnh báo trong 180 ngày trước đó trung bình ' + String(FACT.warn[1]).replace('-', '−').replace('.', ',') + '% (' + FACT.warn[0] + ' lệnh), mã khác +' + String(FACT.rest[1]).replace('.', ',') + '%.';
 
-  VST.corpEvents = { load: load, of: of, parse: parse, next: next, warns: warns, short: short, full: full, cuts: cuts, serious: serious, tags: tags, today: today, warnText: warnText, FACT: FACT };
+  VST.corpEvents = { load: load, of: of, forSymbol: forSymbol, mark: mark, parse: parse, next: next, warns: warns, short: short, full: full, cuts: cuts, serious: serious, tags: tags, today: today, warnText: warnText, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);
