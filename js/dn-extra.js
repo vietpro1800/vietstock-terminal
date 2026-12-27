@@ -52,5 +52,22 @@
     m.addEventListener('click', (e) => { if (e.target === m) { m.remove(); return; } const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { m.remove(); return; } if (b.dataset.n) { pick = b.dataset.n; paint(); } }); paint(); return m;
   };
 
+  // Hình nhỏ của một kiểu bản đồ (vẽ từ chính bản đồ sinh ra) và hình tiêu biểu của từng dân tộc, từng màn cốt truyện.
+  const TH = {}, COL = [[104, 150, 58], [176, 150, 92], [224, 203, 150], [44, 88, 34], [122, 190, 200], [48, 118, 176], [30, 78, 134]];
+  DN.mapThumb = function (type, own) {
+    const key = own ? 'my:' + own.id : type; if (TH[key]) return TH[key]; let u = '';
+    try {
+      const m = own ? DN.map.fromMap(own.map) : DN.map.generate({ seed: 23, type: type, size: 80, players: 2, teams: [1, 2], relics: 0, ruins: 0 }), N = m.size, c = document.createElement('canvas'), b = document.createElement('canvas'); b.width = b.height = N; const g = b.getContext('2d'), im = g.createImageData(N, N), d = im.data, set = (q, k) => { d[q * 4] = k[0]; d[q * 4 + 1] = k[1]; d[q * 4 + 2] = k[2]; d[q * 4 + 3] = 255; };
+      for (let q = 0; q < N * N; q++) set(q, COL[m.terr[q]] || COL[0]); m.objs.forEach((e) => set(e.y * N + e.x, e.t === 'tree' ? [38, 78, 28] : e.t === 'gold' ? [240, 196, 50] : e.t === 'stone' ? [184, 188, 196] : e.t === 'berry' ? [196, 66, 66] : [150, 205, 225]));
+      (m.starts || []).forEach((h, i) => { for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) { const X0 = h[0] + x, Y0 = h[1] + y; if (X0 >= 0 && Y0 >= 0 && X0 < N && Y0 < N) set(Y0 * N + X0, i ? [226, 62, 48] : [58, 122, 240]); } });
+      g.putImageData(im, 0, 0); c.width = 192; c.height = 96; const h = c.getContext('2d'), s = 192 / (2 * N), t = 96 / (2 * N); h.setTransform(s, t, -s, t, 96, 0); h.drawImage(b, 0, 0); u = c.toDataURL();
+    } catch (e) { u = ''; }
+    return (TH[key] = u ? '<img class="th" alt="" src="' + u + '">' : '');
+  };
+  const CU = { vanlang: 'u:vil:1', aulac: 'u:balls:1', champa: 'u:eleph:1', phunam: 'u:fish:1', thuong: 'b:wall:1:1', aicap: 'u:chariot:1', hylap: 'u:phal:1', batu: 'u:cav:1', assyria: 'u:bow:1', babylon: 'b:tower:1:3', roma: 'u:sword:3', hung: 'u:harch:1' };
+  DN.civIcon = (k, col) => '<img class="ci" alt="" src="' + DN.View.icon(CU[k] || 'u:sword:1', col || '#2f6fd6', 84) + '">';
+  const MU = { lua: 'r:berry', cop: 'u:tiger:1', da: 'u:sling:1', giong: 'u:cav:2', nuoc: 'u:war:1', oc: 'b:wall:1:1', no: 'u:bow:2', coi: 'b:wonder:4:1' };
+  DN.misIcon = (id) => (MU[id] ? '<img class="ci" alt="" src="' + DN.View.icon(MU[id], '#2f6fd6', 84) + '">' : '');
+
   DN.scoreRows = (w, me) => w.pl.filter((q) => q.i).map((q) => ({ q: q, s: X.score(w, q.i).all })).sort((a, b) => b.s - a.s || a.q.i - b.q.i).map((r) => '<div class="' + (r.q.dead ? 'x' : '') + (r.q.i === me ? ' me' : '') + '"><i style="background:' + D.COLORS[r.q.color].c + '"></i><span>' + DN.esc(r.q.i === me ? 'Bạn' : r.q.name) + '</span><b>' + r.s + '</b></div>').join('');
 })(typeof self !== 'undefined' ? self : globalThis);
