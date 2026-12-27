@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Chạy thử js/shell-picks.js với giá thật, không khung, không đăng nhập: chỉ in ra câu sẽ báo. Không ghi gì vào máy ngoài khóa vst.picks.notified.v1 (xóa khi mở).
-     ?now=2026-12-25T15:20 giả lập giờ Việt Nam, &hold=HPG:20.5 giả lập mã đang nắm, &mine={"a":{"name":…,"config":…}} giả lập chiến lược bật Báo mỗi ngày ("live":true: báo trong phiên), &seen={"a|B|HPG":"10:12"} giả lập mã đã báo trong phiên. Chờ khoảng 1 phút rưỡi. -->
+     ?now=2026-12-25T15:20 giả lập giờ Việt Nam, &hold=HPG:20.5 giả lập mã đang nắm, &mine={"a":{"name":…,"config":…}} giả lập chiến lược bật Báo mỗi ngày ("live":true: báo trong phiên), &seen={"a|B|HPG":"10:12"} giả lập mã đã báo trong phiên. &coin=<công thức loc = …> bật báo coin (js/coin-watch.js, khoảng nửa phút). Chờ khoảng 1 phút rưỡi. -->
 <html lang="vi"><head><meta charset="utf-8"><title>Thử báo điểm mua</title><base href="../"></head>
 <body style="font:15px sans-serif;padding:16px"><div id="shell-frames" hidden></div><pre id="out" style="white-space:pre-wrap">Đang chờ…</pre><pre id="live" style="white-space:pre-wrap;color:#777"></pre>
   <script>
@@ -9,10 +9,11 @@
       if (isFinite(t)) { const off = t - real(); window.Date = class extends D0 { constructor() { if (arguments.length) super(...arguments); else super(real() + off); } static now() { return real() + off; } }; }
       try { localStorage.removeItem('vst.picks.notified.v1'); localStorage.removeItem('vst.quant.live.v1'); if (q.get('seen')) localStorage.setItem('vst.quant.live.v1', JSON.stringify({ day: (q.get('now') || '').slice(0, 10), at: 0, err: '', seen: JSON.parse(q.get('seen')) })); } catch (e) { /* bỏ qua */ }
       try { localStorage.setItem('vst.quant.watch.v1', q.get('mine') || '{}'); } catch (e) { /* bỏ qua */ }
+      try { localStorage.removeItem('vst.crypto.fmwatch.v1'); if (q.get('coin')) localStorage.setItem('vst.crypto.fmwatch.v1', JSON.stringify({ on: true, code: q.get('coin'), at: 0 })); } catch (e) { /* bỏ qua */ }
       const holds = {}; (q.get('hold') || '').split(',').forEach(function (x) { const p = x.split(':'); if (p[1]) holds[p[0]] = { sym: p[0], side: 1, avgFee: Number(p[1]) }; });
       const say = function (s) { document.getElementById('out').textContent += '\n' + s; };
       window.VST = { shell: { can: function () { return true; } }, journalHolds: { get: function () { return holds; } }, shellAlerts: { notify: function (s, sym, go) { say('[' + go + '] ' + s); } } };
-      setInterval(function () { const o = localStorage.getItem('vst.quant.live.v1'), e = document.getElementById('live'); if (o && e.textContent !== o) e.textContent = o; }, 1000);
+      setInterval(function () { const o = localStorage.getItem(q.get('coin') ? 'vst.crypto.fmwatch.v1' : 'vst.quant.live.v1'), e = document.getElementById('live'); if (o && e.textContent !== o) e.textContent = o; }, 1000);
       window.addEventListener('unhandledrejection', function (e) { say('LỖI ' + e.reason); }); window.addEventListener('error', function (e) { say('LỖI ' + e.message); });
     })();
   </script>
