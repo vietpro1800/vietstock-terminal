@@ -274,9 +274,9 @@ VST.config = {
   },
 
   // Trò chơi (games.html, js/games/*): online = true khi bảng game_rooms, game_state, game_scores và hàm vst-games đã có trên Supabase.
-  // estate = true khi hàm vst-games đã có luật Cờ tỷ phú xuyên Việt (js/games/estate.js); chưa thì chơi chung tạm dùng bàn cũ.
-  // duel = true khi hàm vst-games đã có luật Cờ vua, Cờ tướng, Cờ vây; chưa thì ẩn nút Tạo phòng của ba môn này.
-  games: { online: true, board3d: true, estate: false, duel: false },
+  // estate = true khi hàm vst-games đã có luật Cờ tỷ phú xuyên Việt (js/games/estate.js); chưa thì chơi chung tạm dùng bàn cũ. Đã bật 27/12/2026.
+  // duel = true khi hàm vst-games đã có luật Cờ vua, Cờ tướng, Cờ vây; chưa thì ẩn nút Tạo phòng của ba môn này. Đã bật 27/12/2026.
+  games: { online: true, board3d: true, estate: true, duel: true },
 
   // Trang "Khấn mã" (temple.html, js/temple.js): điện thờ vui, bảng giá rổ VN30 + mã đang khấn, gõ mõ, thắp nhang.
   // Lời khấn / nén nhang lưu ở bảng temple_prayers (Supabase); công đức gõ mõ chỉ lưu localStorage.
