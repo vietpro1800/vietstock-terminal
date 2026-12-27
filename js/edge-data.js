@@ -1,7 +1,7 @@
 // Tải dữ liệu cho VST.edge (điểm mua đã đo trên giá thật), dùng chung cho tab Hôm nay, Mua gì ngày mai (Quant VN) và công cụ
 // "Kiểm trước khi mua" (Phòng phân tích). VST.edgeData:
 //   candidates(onProgress) → [mã] rổ mã thanh khoản (ảnh chụp thị trường, lưu 'vst.daily.syms.v1' đến phiên chốt kế tiếp)
-//   load({ onProgress, extra }) → { now, bars: { mã: nến ngày thô }, index: nến VN-Index | null }
+//   load({ onProgress, extra, quick }) (quick: trong phiên lấy nến hôm nay từ một lượt tin SSI, giá mở cửa tạm = tham chiếu) → { now, bars: { mã: nến ngày thô }, index: nến VN-Index | null }
 //   market(extra, onProgress) → cả rổ đã chấm điểm 61 phiên cuối, giữ 5 phút (Kiểm trước khi mua, tab Cảnh báo)
 //   sectorOf(mã), exchangeOf(mã) (mã đổi sàn trả { cut, before, after })
 (function (root) {
@@ -56,7 +56,7 @@
     const list = (await candidates(say)).slice();
     (o.extra || []).concat(IDX).forEach(function (s) { if (list.indexOf(s) < 0) list.push(s); });
     say('Đang tải giá…', 0);
-    const res = await source.getHistoryBatch(list, { label: 'Ngày', resolution: 'D', days: cfg().days }, function (done, total) { say('Tải giá: ' + done + '/' + total + ' mã', done / total); });
+    const res = await source.getHistoryBatch(list, { label: 'Ngày', resolution: 'D', days: cfg().days, quick: !!o.quick }, function (done, total) { say('Tải giá: ' + done + '/' + total + ' mã', done / total); });
     const bars = {};
     list.forEach(function (s) { if (res[s] && res[s].bars && res[s].bars.length) bars[s] = res[s].bars; });
     const index = bars[IDX] || null;
