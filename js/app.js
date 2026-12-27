@@ -1367,6 +1367,92 @@ VST.auth.guard().then(function (ctx) {
   }
   const C_SIGNAL = '#2962ff';
 
+  // ---------- Chiến lược trên biểu đồ (như Strategy Tester của TradingView, cổ phiếu VN, khung ngày) ----------
+  // Chạy một chiến lược của Quant (VST.backtest, cùng phí, thuế, T+2, khớp giá mở cửa phiên sau) trên nến ngày 5 năm của mã:
+  // dấu Mua dưới nến vào lệnh, dấu Bán trên nến ra lệnh (kèm lãi / lỗ), và bảng tóm tắt so với mua và giữ.
+  const strat = { sym: null, id: null, dlg: null };
+  function stratUsable(id) { const st = VST.backtest.STRATEGIES[id]; return st && !st.intraday && !st.derivativeOnly && !st.needsVn30; }
+  function stratParamHtml(id, cur) {
+    const st = VST.backtest.STRATEGIES[id];
+    return st.params.map((d) => {
+      const v = cur && cur[d.key] != null ? cur[d.key] : d.def;
+      return '<label class="cs-goto-row"><span>' + esc(d.label) + '</span>' + (d.options
+        ? '<select data-sp="' + esc(d.key) + '">' + d.options.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
+        : '<input type="number" data-sp="' + esc(d.key) + '" value="' + esc(v) + '"' + (d.min != null ? ' min="' + d.min + '"' : '') + (d.max != null ? ' max="' + d.max + '"' : '') + (d.step != null ? ' step="' + d.step + '"' : '') + '>') + '</label>';
+    }).join('');
+  }
+  async function openStrategy(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    try { await quantScripts(); } catch (e) { toast('Không tải được phần chiến lược. ' + messageOf(e)); return; }
+    const bt = VST.backtest;
+    let d = strat.dlg;
+    if (!d) {
+      d = document.createElement('dialog');
+      d.className = 'cs-dialog cs-goto cs-strat';
+      d.setAttribute('aria-labelledby', 'cs-strat-title');
+      document.body.appendChild(d);
+      strat.dlg = d;
+      d.addEventListener('click', (e) => {
+        if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
+        if (e.target.closest('[data-act="off"]')) { strat.sym = null; strat.id = null; quant.marks = []; quant.sym = null; applyQuantMarks(); d.close(); }
+      });
+      d.addEventListener('change', (e) => {
+        if (e.target.matches('[data-st]')) d.querySelector('.cs-strat-params').innerHTML = stratParamHtml(e.target.value, null);
+      });
+      d.addEventListener('submit', (e) => { e.preventDefault(); runStrategy(d.dataset.sym); });
+    }
+    d.dataset.sym = sym;
+    const ids = Object.keys(bt.STRATEGIES).filter(stratUsable), pick = strat.id && ids.indexOf(strat.id) >= 0 ? strat.id : ids[0];
+    const opts = bt.selectOptions(esc).replace(/<option value="([^"]+)">/g, (m0, id) => (stratUsable(id) ? '<option value="' + id + '"' + (id === pick ? ' selected' : '') + '>' : '<option value="' + id + '" disabled>'));
+    d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
+      '<div class="cs-head"><h3 id="cs-strat-title">Chiến lược trên biểu đồ<small>' + esc(sym) + ' · nến ngày 5 năm, phí và thuế như Quant</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">×</button></div>' +
+      '<label class="cs-goto-row"><span>Chiến lược</span><select data-st>' + opts + '</select></label>' +
+      '<div class="cs-strat-params">' + stratParamHtml(pick, strat.params) + '</div>' +
+      '<div class="cs-strat-out" role="status"></div>' +
+      '<div class="cs-foot">' + (strat.sym ? '<button type="button" data-act="off">Tắt dấu lệnh</button>' : '') + '<button type="button" data-act="close">Đóng</button><button type="submit" class="cs-primary">Chạy</button></div></form>';
+    if (!d.open) d.showModal();
+  }
+  async function runStrategy(sym) {
+    const d = strat.dlg, bt = VST.backtest, out = d.querySelector('.cs-strat-out');
+    const id = d.querySelector('[data-st]').value, st = bt.STRATEGIES[id];
+    const params = {};
+    d.querySelectorAll('[data-sp]').forEach((el) => {
+      const def = st.params.find((p) => p.key === el.dataset.sp);
+      params[el.dataset.sp] = def && def.options ? (typeof def.def === 'number' ? +el.value : el.value) : +el.value;
+    });
+    out.textContent = 'Đang tải nến và chạy…';
+    try {
+      const tf = { label: 'Ngày', resolution: 'D', days: 365 * 5 + cfg.backtest.warmupDays };
+      const bars = await source.getHistory(sym, tf);
+      const index = st.needsIndex ? await source.getHistory(cfg.backtest.indexSymbol, tf) : null;
+      const capital = cfg.backtest.defaultCapital;
+      const start = Math.min(bars.length - 2, Math.max(0, st.lookback ? st.lookback(Object.assign(bt.defaultParams(id), params)) : 0));
+      const res = bt.run(bars, { strategy: id, params: params, capital: capital, startIndex: start, index: index });
+      const hold = bt.buyAndHold ? bt.buyAndHold(bars, start, capital) : null;
+      const m = bt.metrics(res.equity, res.trades), mh = hold ? bt.metrics(hold.equity, null) : null;
+      const iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      const pct = (x) => (x == null || !isFinite(x) ? '–' : (x > 0 ? '+' : '') + (x * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%');
+      const marks = [];
+      res.trades.forEach((t) => {
+        marks.push({ symbol: sym, date: iso(t.entryTime), text: 'Mua', color: '#26a69a' });
+        if (!t.open) marks.push({ symbol: sym, date: iso(t.exitTime), text: 'Bán ' + pct(t.pnlPct), color: t.pnl >= 0 ? '#26a69a' : '#ef5350', pos: 'above' });
+      });
+      strat.sym = sym; strat.id = id; strat.params = params;
+      quant.sym = null; quant.marks = marks.slice(-120); applyQuantMarks();
+      const closed = res.trades.filter((t) => !t.open), openT = res.trades.find((t) => t.open);
+      out.innerHTML = '<dl class="cs-strat-sum">' +
+        '<dt>Tổng lãi / lỗ</dt><dd>' + pct(m.totalReturn) + '</dd>' +
+        '<dt>Mua và giữ cùng kỳ</dt><dd>' + (mh ? pct(mh.totalReturn) : '–') + '</dd>' +
+        '<dt>Số lệnh đã đóng</dt><dd>' + closed.length + '</dd>' +
+        '<dt>Tỷ lệ thắng</dt><dd>' + (m.winRate == null ? '–' : pct(m.winRate).replace('+', '')) + '</dd>' +
+        '<dt>Sụt giảm lớn nhất</dt><dd>' + (m.maxDrawdown == null ? '–' : '−' + pct(m.maxDrawdown).replace('+', '')) + '</dd>' +
+        (openT ? '<dt>Đang giữ</dt><dd>từ ' + esc(iso(openT.entryTime).split('-').reverse().join('/')) + ', ' + pct(openT.pnlPct) + '</dd>' : '') +
+        '</dl><p class="cs-strat-note">Kết quả quá khứ trên một mã, đã trừ phí 0,15% mỗi chiều và thuế bán 0,1%; dấu Mua / Bán vẽ trên biểu đồ ngày (tối đa 120 dấu gần nhất).</p>';
+    } catch (e) {
+      out.textContent = 'Không chạy được: ' + messageOf(e);
+    }
+  }
+
   // Menu chuột phải trên biểu đồ: "Báo khi giá ≥ / ≤ mức này" (mức gần giá hiện tại lên trước), ghi vào danh sách cảnh báo chung.
   let pmenu = null;
   function priceMenu(p) {
@@ -1397,6 +1483,7 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'shot') v.screenshot();
           else if (g.dataset.cm === 'copyshot') copyShot(v);
           else if (g.dataset.cm === 'quant') toggleQuantMarks(cur().symbol);
+          else if (g.dataset.cm === 'strat') openStrategy(cur().symbol);
           else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
@@ -1429,7 +1516,8 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" role="menuitem" data-cm="hline">Vẽ đường ngang tại ' + esc(txt) + '</button>' +
       (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
       (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
-        '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' : '') +
+        '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
+        '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' : '') +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +

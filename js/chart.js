@@ -4880,7 +4880,8 @@ window.VST = window.VST || {};
       this._patternDrawn = true;
     }
 
-    // Điểm mua Quant của mã (app.js tính bằng VST.edge trên cả rổ): [{ symbol, date: 'YYYY-MM-DD', text, color? }]. Chỉ khung ngày, đúng mã.
+    // Dấu tín hiệu của mã (điểm mua Quant, lệnh của chiến lược chạy trên biểu đồ; app.js tính): [{ symbol, date: 'YYYY-MM-DD', text, color?, pos? 'above' }].
+    // Chỉ khung ngày, đúng mã.
     setSignalMarks(list) {
       this._signals = (list || []).filter((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.symbol).slice(-120);
       this._drawSignals();
@@ -4899,8 +4900,9 @@ window.VST = window.VST || {};
         let k = -1;
         for (let i = data.length - 1; i >= 0; i--) if (data[i].timestamp <= t) { k = i; break; }
         if (k < 0 || t - data[k].timestamp > 86400000) return;
-        marks.push({ name: 'vstAutoMark', groupId: SIGNAL_GROUP, lock: true, mode: 'normal', points: [{ timestamp: data[k].timestamp, value: data[k].low }],
-          extendData: { color: f.color || C.accent || '#4f8cff', pos: 'below', text: f.text, fixed: true } });
+        const up = f.pos === 'above';
+        marks.push({ name: 'vstAutoMark', groupId: SIGNAL_GROUP, lock: true, mode: 'normal', points: [{ timestamp: data[k].timestamp, value: up ? data[k].high : data[k].low }],
+          extendData: { color: f.color || C.accent || '#4f8cff', pos: up ? 'above' : 'below', text: f.text, fixed: true } });
       });
       if (!marks.length) return;
       this.chart.createOverlay(marks);
