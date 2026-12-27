@@ -27,7 +27,7 @@
     const pl = w.pl[p], L = LV[Math.max(1, Math.min(5, pl.ai))], out = [], T = Math.floor(w.t / X.TPS);
     let A = pl.A;
     if (!A) {
-      pl.exp.fill(1); A = pl.A = { n: 0, plan: ['inf', 'arch', 'cav'][M.rnd(w, 3)], wave: L.wave, mode: 'home', tgt: 0, tm: 0, bad: {}, sc: 0 };
+      if (!pl.hum) pl.exp.fill(1); A = pl.A = { n: 0, plan: ['inf', 'arch', 'cav'][M.rnd(w, 3)], wave: L.wave, mode: 'home', tgt: 0, tm: 0, bad: {}, sc: 0 };
       if (X.banned(pl, 'cav') && A.plan === 'cav') A.plan = 'arch';
     }
     A.n++; if (A.n % L.every) return out;
