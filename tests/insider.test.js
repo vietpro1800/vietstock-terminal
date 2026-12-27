@@ -52,5 +52,31 @@ test('cộng: bỏ ESOP, mua lại, bản thiếu số đếm riêng', () => {
   const z = I.sum([{ d: '2026-12-20', k: 'reg', side: 'buy', reg: 100, kind: 'in' }, { d: '2026-12-20', k: 'done', side: 'sell', did: 40, kind: 'rel' }, { d: '2026-12-20', k: 'own', side: 'buy', did: 7, kind: 'big' }, { d: '2026-12-20', k: 'reg', side: 'buy', reg: 5, issue: 1, kind: 'in' }, { d: '2026-12-20', k: 'done', need: 1, kind: 'in' }, { d: '2026-01-01', k: 'reg', side: 'buy', reg: 900, kind: 'in' }], '2026-12-01');
   eq([z.regBuy, z.nRegBuy, z.sell, z.nSell, z.buy, z.need, z.n], [100, 1, 40, 1, 7, 1, 4]);
 });
+test('tiêu đề không có nội dung: vẫn lấy đúng tên, không lấy chữ chung chung', () => {
+  const n = (t) => I.parse(rec(DONE, t, '.')).who;
+  eq(n('GGG: Báo cáo về ngày trở thành cổ đông lớn - Nguyễn Hà Đức'), 'Nguyễn Hà Đức');
+  eq(n('HAM: Báo cáo kết quả giao dịch quyền mua cổ phiếu -Nguyễn Chiến Mạnh, Nguyễn Thị Liên'), 'Nguyễn Chiến Mạnh, Nguyễn Thị Liên');
+  eq(n('PRC: Bất thường khác: Báo cáo kết quả giao dịch cổ phiếu của người nội bộ - Trần Quang Tuấn'), 'Trần Quang Tuấn');
+  eq(n('PRC: Thông báo giao dịch cổ phiếu của người nội bộ - - Nguyễn Tất Long'), 'Nguyễn Tất Long');
+  eq(n('GLT: Thông báo kết quả giao dịch cổ phiếu ESOP của người nội bộ và người có liên quan'), '');
+  eq(n('NVB: Thông báo giao dịch cổ phiếu của người nội bộ và người có liên quan của người nội bộ'), '');
+  eq(n('LMC: Báo cáo về ngày trở thành cổ đông lớn của Công ty TNHH MTV Quản lý Quỹ Ngân hàng TMCP Công thương Việt Nam'), 'Công ty TNHH MTV Quản lý Quỹ Ngân hàng TMCP Công thương Việt Nam');
+  eq(n('POM: Báo cáo kết quả giao dịch cổ phiếu của Công ty TNHH Thương mại và Sản xuất Thép Việt - Người có liên quan đến Chủ tịch Hội đồng quản trị'), 'Công ty TNHH Thương mại và Sản xuất Thép Việt');
+  const o = I.parse(rec(DONE, 'VTD: Đính chính Báo cáo kết quả giao dịch cổ phiếu của Ông Trần Văn Tuấn, Chủ tịch Hội đồng quản trị', '.'));
+  eq([o.who, o.role, o.fix], ['Trần Văn Tuấn', 'Chủ tịch Hội đồng quản trị', 1]);
+  eq(n('LMC: Báo cáo kết quả giao dịch cổ phiếu của ông Nguyễn Phúc Lợi – Chủ tịch Hội đồng quản trị'), 'Nguyễn Phúc Lợi');
+  eq(n('GGG: Báo cáo về thay đổi sở hữu của CĐL - Trần Bích Hậu'), 'Trần Bích Hậu');
+  const q = I.parse(rec(DONE, 'CCR: Báo cáo kết quả giao dịch bán cổ phiếu quỹ', '.')); eq([q.kind, q.side], ['co', 'sell']);
+});
+test('các mục dính liền một dòng vẫn tách được', () => {
+  const o = I.parse(rec(DONE, 'C69: Đào Đức Chính không còn là cổ đông lớn', '- Tên cá nhân thực hiện giao dịch: Đào Đức Chính- Mã chứng khoán: C69<br/>- Số lượng cổ phiếu nắm giữ trước khi thực hiện giao dịch: 3.104.600 CP (tỷ lệ 5,02%)- Số lượng cổ phiếu nắm giữ sau khi thực hiện giao dịch: 3.061.900 CP (tỷ lệ 4,95%)'));
+  eq([o.who, o.turn, o.side, o.did, o.bp], ['Đào Đức Chính', 'out', 'sell', 42700, 4.95]);
+});
+test('đang nắm: quy đổi theo lần chia cổ phiếu, lấy số mới trong công bố, bỏ cổ đông lớn cũ', () => {
+  const l = I.mergeHolders([{ n: 'Trần Đình Long', r: 'Chủ tịch HĐQT', q: 1.65e9, p: 19.5429, d: '2024-05-23' }, { n: 'VOF', r: 'Cổ đông lớn', q: 2e8, p: 2.59, d: '2022-06-17' }, { n: 'Lê B', r: 'Phó TGĐ', q: 100, p: 1, d: '2026-06-01' }],
+    [{ d: '2026-12-10', z: '2026-12-09', t: '', id: '9', who: 'Lê B', b: 40, bp: 0.4 }, { d: '2026-12-01', t: '', id: '8', who: 'Quỹ C', org: 1, b: 500, bp: 6 }], [{ type: 'STOCKDIV', effectiveDate: '2025-06-26', ratio: 20 }, { type: 'STOCKDIV', effectiveDate: '2026-05-25', ratio: 10 }, { type: 'KINDDIV', effectiveDate: '2024-05-23', ratio: 10 }], '2026-12-27');
+  eq(l.map((h) => [h.n, h.q, h.p == null ? null : +h.p.toFixed(1), h.est || 0, h.src || 0]), [['Trần Đình Long', 2178000000, 25.8, 1, 0], ['Quỹ C', 500, 6, 0, 1], ['Lê B', 40, 0.4, 0, 1]]);
+});
+test('đợt đăng ký đang ở đâu', () => { const o = { k: 'reg', f: '2026-12-29', z: '2027-01-20' }; eq([I.phase(o, '2026-12-27'), I.phase(o, '2027-01-05'), I.phase(o, '2027-01-21'), I.phase({ k: 'done', z: '2026-01-01' }, '2026-12-27')], ['wait', 'on', 'end', '']); });
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

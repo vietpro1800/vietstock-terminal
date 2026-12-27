@@ -5,6 +5,7 @@
 //   web không đoán số, chỉ dẫn tới công bố gốc và lấy "đang nắm" từ /v4/shareholders.
 //   parse(bản ghi) → { id, d: 'YYYY-MM-DD', t, s: mã, x: sàn, k: 'reg' | 'done' | 'own', side: 'buy' | 'sell' | 'both' | null, who, org, role, rel, via,
 //                      reg, did, a: trước, ap, b: sau, bp (%), f: từ ngày, z: đến ngày, how, why, turn: 'in' | 'out', kind: 'in' | 'rel' | 'big' | 'co' | 'fund', need, url, title }
+//   phase(o) đợt đăng ký đang ở đâu; mergeHolders(cổ đông, công bố, sự kiện chia) → danh sách đang nắm đã quy đổi.
 //   recent(số ngày) / symbol(mã) → Promise<[bản ghi]> mới nhất trước; holders(mã) → Promise<[{ n, r, q, p, g, d, org }]>.
 (function (root) {
   'use strict';
@@ -17,7 +18,7 @@
   const add = function (day, n) { return iso(Date.parse(day + 'T00:00:00Z') + n * 86400000); };
   const clean = function (s) { return String(s == null ? '' : s).normalize('NFC').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); };
   const lines = function (html) {
-    return String(html || '').replace(/\r|\n/g, ' ').replace(/<br\s*\/?>|<\/(?:p|div|li|tr)>/gi, '\n').replace(/<[^>]+>/g, ' ').split('\n')
+    return String(html || '').replace(/\r|\n/g, ' ').replace(/\s*[-–]\s*(?=(?:Tên|Họ tên|Họ và tên|Chức vụ|Mã chứng khoán|Số lượng|Mục đích|Phương thức|Ngày|Quan hệ|Mối quan hệ|Tỷ lệ)[^<:]{0,90}:)/g, '\n').replace(/<br\s*\/?>|<\/(?:p|div|li|tr)>/gi, '\n').replace(/<[^>]+>/g, ' ').split('\n')
       .map(function (l) { return clean(l).replace(/^[-–•+*]\s*/, ''); }).filter(function (l) { return l && l !== '.'; });
   };
   // "530.000 CP (tỷ lệ 4,53%)" → [530000, 4.53]. Số kiểu Việt Nam: dấu chấm (hoặc phẩy) nhóm ba chữ số. Không đọc chắc thì null.
@@ -32,18 +33,28 @@
   const cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
   const COMPANY = /^(?:CTCP|Công ty|Cty|Tổng (?:Công ty|cty)|Tập đoàn|Ngân hàng|NHTM|Quỹ|Công đoàn|TNHH|UBND|Ủy ban|Bộ |Nhóm|Chi nhánh|Đảng|Hội|Trường|Viện|SCIC)|\b(?:Fund|Ltd|Limited|LLC|Inc|Corporation|Corp|Capital|Bank|PTE|Partners|Holdings?|Investments?|Trust|S\.?A\.?|Co\.)\b/i;
 
+  // Tên người trong tiêu đề không có nội dung: phần sau dấu gạch, hoặc sau "của …". Chỉ ghi chung chung (người nội bộ…) thì trả ''.
+  const GENERIC = /^(?:của\s+)?(?:các\s+)?(?:người|cổ đông|cđl|tổ chức có|chủ tịch|phó |thành viên|ủy viên|tổng giám đốc|giám đốc|kế toán|trưởng|báo cáo|thông báo|đính chính|công bố|giao dịch|cổ phiếu|quyền mua|đăng ký|đã |sở hữu|và |\/)/i;
+  function nameInTitle(body) {
+    const ps = body.split(/\s[-–]+\s*|\s*[-–]+\s/).map(clean).filter(Boolean), of = function (p) { const m = /\b(?:của|cho nhà đầu tư chiến lược)\s+((?:ông|bà|CTCP|Công ty|Tổng|Quỹ|Ngân hàng|Tập đoàn|Công đoàn|Cty)\b.{3,120})$/i.exec(p) || /\b(?:cổ đông lớn|người nội bộ|liên quan đến người nội bộ)\s+(.{3,90})$/i.exec(p); return m && !GENERIC.test(m[1]) ? m[1] : ''; };
+    if (ps[0] && !GENERIC.test(ps[0]) && ps.length > 1) return ps[0];
+    const a = of(ps[0] || ''); if (a) return a;
+    for (let i = 1; i < ps.length; i++) if (!GENERIC.test(ps[i])) return ps[i];
+    return '';
+  }
+
   function parse(r) {
     const title = clean(r && r.newsTitle), tag = String(r && r.tagCodes || '').split(',')[0].trim(), m0 = /^([A-Z0-9]{3,9})\s*[:\-–]\s*/.exec(title);
     const s = m0 ? m0[1] : tag; if (!/^[A-Z0-9]{3,9}$/.test(s) || !/^\d{4}-\d\d-\d\d/.test(String(r.newsDate))) return null;
-    const body = m0 ? title.slice(m0[0].length) : title, low = body.toLowerCase(), L = lines(r.newsContent);
+    const body = (m0 ? title.slice(m0[0].length) : title).replace(/^Bất thường khác\s*:\s*/i, ''), low = body.toLowerCase(), L = lines(r.newsContent);
     const o = { id: String(r.newsId), d: String(r.newsDate).slice(0, 10), t: String(r.newsTime || '').slice(0, 5), s: s, x: r.newsSource === 'UPCOM' ? 'UPCoM' : String(r.newsSource || ''),
       k: r.newsType === 'investor_trans_register' ? 'reg' : 'done', side: null, who: '', kind: 'in', url: /^https:\/\//.test(r.newsUrl || '') ? r.newsUrl : '', title: title };
     let rb = null, rs = null, db = null, ds = null;
     L.forEach(function (l) {
       const i = l.indexOf(':'); if (i < 3) return;
       const k = l.slice(0, i).toLowerCase(), v = l.slice(i + 1).trim(); if (!v) return;
-      if (/^tên (?:của )?(?:cá nhân|tổ chức|nhà đầu tư|người|cổ đông)[^:]*(?:thực hiện|giao d[iị]ch|đầu tư)/.test(k) && !/liên quan/.test(k)) { o.who = o.who || v; if (/tổ chức/.test(k) && !/cá nhân/.test(k)) o.org = 1; return; }
-      if (/^tên .*(?:người có liên quan|nclq|người nội bộ)/.test(k)) { o.via = v; return; }
+      if (/^(?:họ (?:và )?)?tên (?:của )?(?:cá nhân|tổ chức|nhà đầu tư|người|cổ đông)[^:]*(?:thực hiện|giao d[iị]ch|đầu tư)/.test(k) && !/liên quan/.test(k)) { o.who = o.who || v; if (/tổ chức/.test(k) && !/cá nhân/.test(k)) o.org = 1; return; }
+      if (/^(?:họ )?tên .*(?:người có liên quan|nclq|người nội bộ)/.test(k)) { o.via = v; return; }
       if (/^chức vụ/.test(k)) { if (/nclq|liên quan/.test(k)) { if (!/tổ chức thực hiện|tổ chức đầu tư/.test(k)) o.viaRole = v; } else o.role = o.role || v; return; }
       if (/^(?:mối )?quan hệ/.test(k)) { o.rel = v; return; }
       if (/^mục đích/.test(k)) { o.why = v.slice(0, 120); return; }
@@ -65,22 +76,24 @@
       }
     });
     // Tiêu đề: "Tên - chức vụ - đăng ký bán 530.000 CP" (HNX, UPCoM) hoặc "Báo cáo kết quả giao dịch cổ phiếu của người nội bộ Tên" (HOSE).
-    const big = /cổ đông lớn/.test(low) || /cổ đông lớn/.test((L[0] || '').toLowerCase());
+    const big = /cổ đông lớn|cđl/.test(low) || /cổ đông lớn/.test((L[0] || '').toLowerCase());
     if (/không còn (?:là )?cổ đông lớn/.test(low)) { o.turn = 'out'; o.k = 'own'; } else if (/trở thành cổ đông lớn/.test(low)) { o.turn = 'in'; o.k = 'own'; } else if (big && !/đăng ký/.test(low) && o.k === 'done') o.k = 'own';
     const mt = /(đăng ký|đã)\s+(mua|bán)\s+(?:được\s+)?([\d.,]+)\s*(?:CP|cổ phiếu|CCQ)/i.exec(body);
     if (mt) { const q = qty(mt[3])[0], reg = /đăng ký/i.test(mt[1]), b = /mua/i.test(mt[2]); if (reg) { if (b && rb == null) rb = q; if (!b && rs == null) rs = q; } else { if (b && db == null) db = q; if (!b && ds == null) ds = q; } }
     if (!o.who) {
-      const c = L.join(' '), m1 = /^(.{2,140}?)\s+(?:báo cáo|thông báo|đính chính|công bố|đăng ký|CBTT)\b/i.exec(c), m2 = /(?:của|cổ đông lớn|nội bộ|liên quan(?: đến| của)?(?: người nội bộ)?)\s*[-–:]?\s*([^-–]{3,120})$/i.exec(body), m3 = /^(.{3,90}?)\s+[-–]\s+/.exec(body);
-      o.who = m1 && !/^(?:báo cáo|thông báo|đính chính)/i.test(m1[1]) ? m1[1] : m3 && !/^(?:báo cáo|thông báo|đính chính|công bố)/i.test(m3[1]) ? m3[1] : m2 ? m2[1] : '';
+      const m1 = /^(.{2,140}?)\s+(?:báo cáo|thông báo|đính chính|công bố|đăng ký|CBTT)\b/i.exec(L.join(' '));
+      o.who = m1 && !/^(?:báo cáo|thông báo|đính chính)/i.test(m1[1]) ? m1[1] : nameInTitle(body);
     }
-    o.who = clean(o.who).replace(/^(?:Ông|Bà|ông|bà)\s+(?:\/\s*(?:bà|ông)\s+)?/, '').replace(/[.;,]+$/, '').slice(0, 140);
+    const w = /^([^,]{3,60}?)\s*[,–]\s*((?:Phó |Quyền )?(?:Chủ tịch|Thành viên|Ủy viên|TV |Tổng Giám|Giám đốc|Trưởng|Kế toán|Người phụ trách|Thư ký|TGĐ|GĐ|Phó).*)$/i.exec(clean(o.who)); // "Trần Văn Tuấn, Chủ tịch HĐQT"
+    if (w) { o.who = w[1]; o.role = o.role || w[2]; }
+    o.who = clean(o.who).replace(/^của\s+/i, '').replace(/^(?:Ông|Bà|ông|bà)\s+(?:\/\s*(?:bà|ông)\s+)?/, '').replace(/[.;,]+$/, '').slice(0, 140);
     if (COMPANY.test(o.who)) o.org = 1;
     // Người liên quan / tổ chức liên quan / cổ đông lớn / chính công ty mua lại.
-    if (/mua lại (?:cổ phiếu|cp)|cổ phiếu quỹ/.test(low)) { o.kind = 'co'; o.side = 'buy'; }
+    if (/mua lại (?:cổ phiếu|cp)|cổ phiếu quỹ/.test(low)) { o.kind = 'co'; o.side = /\bbán\b/.test(low) ? 'sell' : 'buy'; }
     else if (/chứng chỉ quỹ|ccq/.test(low) || s.length > 3) o.kind = 'fund';
     else if (o.via || /liên quan/.test(low)) o.kind = 'rel';
     else if (big && !o.role) o.kind = 'big';
-    if (/esop|phát hành|quyền mua|phân phối/.test(low)) o.issue = 1;
+    if (/esop|phát hành|quyền mua|phân phối|chào bán|chào mua công khai/.test(low)) o.issue = 1;
     if (/đính chính/.test(low)) o.fix = 1;
     const B = o.k === 'reg' ? rb : db, S = o.k === 'reg' ? rs : ds;
     if (o.kind !== 'co') o.side = (B > 0 && S > 0) || (B === 0 && S === 0) ? 'both' : B > 0 ? 'buy' : S > 0 ? 'sell' : null;
@@ -99,6 +112,9 @@
     return o;
   }
 
+  // Đợt đăng ký đang ở đâu so với hôm nay: 'wait' chưa tới ngày, 'on' đang trong thời gian giao dịch, 'end' đã hết hạn; không có ngày thì ''.
+  function phase(o, now) { if (o.k !== 'reg' || (!o.f && !o.z)) return ''; const n = now || today(); return o.f && n < o.f ? 'wait' : o.z && n > o.z ? 'end' : 'on'; }
+
   // Khóa so tên: bỏ dấu cách thừa, ngoặc, viết tắt công ty, không phân biệt hoa thường.
   const nameKey = function (n) { return clean(n).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/công ty cổ phần|công ty cp|ctcp/g, 'ctcp').replace(/công ty tnhh|cty tnhh/g, 'tnhh').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
   function parseHolders(rows) {
@@ -109,6 +125,22 @@
       if (!o || x.d > o.d || (x.d === o.d && /cổ đông lớn/i.test(o.r) && !/cổ đông lớn/i.test(x.r))) by[k] = x;
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.q - a.q; });
+  }
+  // Số cổ phần VNDirect ghi tại ngày d chưa tính các lần chia cổ phiếu sau đó: nhân theo tỷ lệ cổ tức cổ phiếu, cổ phiếu thưởng (events) → est = 1, là số ước tính.
+  // Công bố mới hơn ngày đó thì lấy số "sau giao dịch" trong công bố (src = 1). Cổ đông lớn cũ quá 24 tháng mà dưới 5% thì bỏ.
+  function mergeHolders(list, news, events, now) {
+    const n = now || today(), old = add(n, -730), last = {};
+    (news || []).slice().sort(newer).forEach(function (o) { if (o.b != null && o.who && !o.odd) { const k = nameKey(o.who); if (!last[k]) last[k] = o; } });
+    const ev = (events || []).filter(function (e) { return (e.type === 'STOCKDIV' || e.type === 'KINDDIV') && +e.ratio > 0 && e.effectiveDate; }), seen = {};
+    const out = (list || []).map(function (h) {
+      const k = nameKey(h.n), o = last[k], x = Object.assign({}, h); seen[k] = 1;
+      if (o && (o.z || o.d) > h.d) { x.q = o.b; x.p = o.bp != null ? o.bp : null; x.d = o.z || o.d; x.src = 1; delete x.g; }
+      let f = 1; ev.forEach(function (e) { const d = String(e.effectiveDate).slice(0, 10); if (d > x.d && d <= n) f *= 1 + e.ratio / 100; });
+      if (f > 1) { x.q = Math.round(x.q * f); if (x.p != null && !x.src) x.p *= f; else if (x.src) x.p = o.bp != null ? o.bp : null; x.est = 1; }
+      return x;
+    });
+    Object.keys(last).forEach(function (k) { const o = last[k]; if (!seen[k] && o.b > 0) out.push({ n: o.who, r: o.role || (o.via ? (o.rel ? o.rel + ' của ' : 'Liên quan ') + o.via : 'Cổ đông lớn'), q: o.b, p: o.bp != null ? o.bp : null, d: o.z || o.d, org: o.org ? 1 : 0, src: 1 }); });
+    return out.filter(function (h) { return h.q > 0 && (!/cổ đông lớn/i.test(h.r) || h.d >= old || h.p >= 5); }).sort(function (a, b) { return b.q - a.q; });
   }
   const holderOf = function (list, who) { const k = nameKey(who); return (list || []).filter(function (h) { return nameKey(h.n) === k; })[0] || null; };
 
@@ -153,5 +185,7 @@
   const symbol = function (s) { return once('s' + s, function () { return news('tagCodes:' + s, 100).then(function (j) { return parseAll(j.data).filter(function (o) { return o.s === s; }); }); }); };
   const holders = function (s) { return once('h' + s, function () { return get('shareholders?q=' + encodeURIComponent('code:' + s) + '&sort=effectiveDate:desc&size=300').then(function (j) { return parseHolders(j.data); }); }); };
 
-  VST.insider = { parse: parse, parseAll: parseAll, parseHolders: parseHolders, holderOf: holderOf, nameKey: nameKey, sum: sum, qty: qty, recent: recent, symbol: symbol, holders: holders, today: today, add: add, cap: cap };
+  const splits = function (s) { return once('e' + s, function () { return get('events?q=' + encodeURIComponent('code:' + s + '~locale:VN~type:STOCKDIV,KINDDIV') + '&sort=effectiveDate:desc&size=60&fields=type,effectiveDate,ratio').then(function (j) { return j.data; }); }); };
+
+  VST.insider = { parse: parse, parseAll: parseAll, parseHolders: parseHolders, holderOf: holderOf, nameKey: nameKey, sum: sum, qty: qty, recent: recent, symbol: symbol, holders: holders, splits: splits, mergeHolders: mergeHolders, phase: phase, today: today, add: add, cap: cap };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -365,7 +365,7 @@
       h += '<h4>Cổ tức tiền mặt (đồng/cp)</h4><div class="prf-divs">' + divRow.v.map((d, i) => '<div><span>' + esc(cols[i].label.replace(/^TTM .*/, 'TTM')) + '</span><b>' +
         (ok(d) ? fmt(d, 0) : '–') + '</b></div>').join('') + '</div>';
     }
-    h += '<p class="prf-note">Danh sách cổ đông lớn chưa có: file FiinPro và nguồn giá công khai không kèm số liệu này.</p>';
+    h += '<p class="prf-note">Ai đang nắm nhiều và lãnh đạo, cổ đông lớn vừa mua bán gì: xem <a href="overview.html?symbol=' + encodeURIComponent(m.row.symbol) + '">Tổng quan mã ' + esc(m.row.symbol) + '</a>.</p>';
     return h;
   }
 
