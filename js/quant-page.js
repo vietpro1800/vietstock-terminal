@@ -20,6 +20,7 @@ VST.auth.guard().then(function (ctx) {
   const BENCH = MK ? MK.benchmark : cfg.backtest.indexSymbol;          // mốc so sánh (Forex: không có)
   const BENCH_LABEL = MK ? MK.benchmarkLabel : 'VN-Index';
   const PPY = MK ? MK.ppy : 252;
+  let MIX = null; // khung Chạy chung nhiều chiến lược (js/quant-mix.js), gắn trước loadSaved
   const HAS_VOL = !MK || MK.hasVol;                                // cặp tiền ECB không có khối lượng
   const ALLOWED = MK ? VST.assetQuant.strategies(HAS_VOL) : null;
   const TABLE = 'quant_strategies';
@@ -309,6 +310,7 @@ VST.auth.guard().then(function (ctx) {
     $('qf-form').addEventListener('submit', function (e) { e.preventDefault(); runFactor(); });
 
     if (VST.theme) VST.theme.onChange(applyTheme);
+    MIX = mountMix();
     loadSaved();
     const t0 = tabFromSearch(location.search) || (TABS.indexOf(prefs.tab) >= 0 ? prefs.tab : 'strategy');
     if (t0 !== 'strategy') setTab(t0, true);
@@ -938,6 +940,34 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Chạy chiến lược ----------
 
+  // Tải giá và dựng dữ liệu, tùy chọn cho Q.portfolio theo một cấu hình đã chuẩn hóa (runStrategy, js/quant-mix.js).
+  async function loadRun(conf, costs, ex, sf) {
+    const symbols = universeSymbols(conf.universe, conf.symbol);
+    const warm = Math.max(cfg.backtest.warmupDays, Math.ceil(sf.lookback * 1.5) + 30);
+    const days = Math.ceil(conf.period * 365.25) + warm;
+    const withBench = BENCH && symbols.indexOf(BENCH) < 0;
+    const loaded = await loadBars(withBench ? symbols.concat([BENCH]) : symbols, days, $('qt-progress'), 'Dữ liệu giá');
+    const indexBars = BENCH ? loaded.bars[BENCH] || null : null;
+    if (withBench) delete loaded.bars[BENCH];
+    const failed = loaded.failed.filter((s) => !withBench || s !== BENCH);
+    const okSyms = symbols.filter((s) => loaded.bars[s]);
+    if (!okSyms.length) {
+      throw new Q.QuantError(conf.universe === 'symbol'
+        ? 'Không tải được dữ liệu của mã ' + conf.symbol + '. Kiểm tra lại mã hoặc thử lại sau.'
+        : 'Không tải được dữ liệu giá. Kiểm tra kết nối mạng rồi thử lại.');
+    }
+    const data = { symbols: okSyms, bars: loaded.bars, index: MK ? null : indexBars, market: indexBars };
+    const start = Math.floor(Date.now() / 1000) - Math.round(conf.period * 365.25) * DAY;
+    const scores = await scoresOf(conf, days, loaded.bars, start, data);
+    const opts = Object.assign({
+      def: defOf(conf), capital: conf.capital, costs: costs, start: start,
+      maxPositions: conf.maxPositions, positionPct: conf.positionPct / 100,
+      stopLoss: conf.stopLoss / 100, takeProfit: conf.takeProfit / 100,
+      minValue: conf.universe === 'symbol' ? 0 : minValueOf(conf.minValue), rankBy: conf.rankBy,
+    }, execOpts(conf, okSyms, ex));
+    return { data: data, opts: opts, start: start, indexBars: indexBars, failed: failed, okSyms: okSyms, scores: scores };
+  }
+
   async function runStrategy() {
     if (state.running) return;
     hideNotice();
@@ -954,29 +984,7 @@ VST.auth.guard().then(function (ctx) {
     savePrefs();
     setRunning(true, 'qt-run', 'Đang chạy…');
     try {
-      const symbols = universeSymbols(conf.universe, conf.symbol);
-      const warm = Math.max(cfg.backtest.warmupDays, Math.ceil(sf.lookback * 1.5) + 30);
-      const days = Math.ceil(conf.period * 365.25) + warm;
-      const withBench = BENCH && symbols.indexOf(BENCH) < 0;
-      const loaded = await loadBars(withBench ? symbols.concat([BENCH]) : symbols, days, $('qt-progress'), 'Dữ liệu giá');
-      const indexBars = BENCH ? loaded.bars[BENCH] || null : null;
-      if (withBench) delete loaded.bars[BENCH];
-      const failed = loaded.failed.filter((s) => !withBench || s !== BENCH);
-      const okSyms = symbols.filter((s) => loaded.bars[s]);
-      if (!okSyms.length) {
-        throw new Q.QuantError(conf.universe === 'symbol'
-          ? 'Không tải được dữ liệu của mã ' + conf.symbol + '. Kiểm tra lại mã hoặc thử lại sau.'
-          : 'Không tải được dữ liệu giá. Kiểm tra kết nối mạng rồi thử lại.');
-      }
-      const data = { symbols: okSyms, bars: loaded.bars, index: MK ? null : indexBars, market: indexBars };
-      const start = Math.floor(Date.now() / 1000) - Math.round(conf.period * 365.25) * DAY;
-      const scores = await scoresOf(conf, days, loaded.bars, start, data);
-      const opts = Object.assign({
-        def: defOf(conf), capital: conf.capital, costs: costs, start: start,
-        maxPositions: conf.maxPositions, positionPct: conf.positionPct / 100,
-        stopLoss: conf.stopLoss / 100, takeProfit: conf.takeProfit / 100,
-        minValue: conf.universe === 'symbol' ? 0 : minValueOf(conf.minValue), rankBy: conf.rankBy,
-      }, execOpts(conf, okSyms, ex));
+      const g0 = await loadRun(conf, costs, ex, sf), data = g0.data, opts = g0.opts, start = g0.start, indexBars = g0.indexBars, failed = g0.failed, okSyms = g0.okSyms, scores = g0.scores;
       setStatus('loading', 'Đang tính…');
       await tick();
       const res = Q.portfolio(data, opts);
@@ -2112,8 +2120,23 @@ VST.auth.guard().then(function (ctx) {
     try { localStorage.setItem(LOCAL_SAVED_KEY, JSON.stringify(state.saved.slice(0, MAX_SAVED))); } catch (e) { /* đầy bộ nhớ */ }
   }
 
+  // Chạy chung nhiều chiến lược đã lưu (js/quant-mix.js).
+  function mountMix() {
+    return VST.quantMix ? VST.quantMix.mount({
+    saved: () => state.saved, esc: esc, money: fmtMoneyShort, pct: signedPct, num: fmtNum, date: fmtDate, tone: tone, ppy: PPY, bench: BENCH_LABEL, period: () => state.period,
+    lock: (on) => setRunning(on, 'qt-mix-run', on ? 'Đang chạy…' : 'Chạy chung'), busy: () => state.running, status: setStatus, notice: showNotice, tick: tick,
+    warm: (conf) => Q.signalFn(defOf(conf)).lookback, norm: normConf,
+    // Một chiến lược trong kỳ period (năm), vốn và thiết lập của chính nó → { equity, trades, bench }.
+    run: async function (conf, period) {
+      const c = Object.assign({}, conf, { period: period }), g = await loadRun(c, readCosts(), readExec(), Q.signalFn(defOf(c))), r = Q.portfolio(g.data, g.opts);
+      return { equity: r.equity, trades: r.trades.length, bench: g.indexBars ? bt.benchmark(g.indexBars, r.equity.map((e) => e.time), c.capital) : null };
+    },
+  }) : null;
+  }
+
   function renderSaved() {
     tellSaved();
+    if (MIX) MIX.refresh();
     const ul = $('qt-saved');
     $('qt-saved-count').textContent = state.saved.length ? state.saved.length + '/' + MAX_SAVED : '';
     if (!state.saved.length) {
@@ -2276,7 +2299,7 @@ VST.auth.guard().then(function (ctx) {
 
   function setRunning(on, btnId, label) {
     state.running = on;
-    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run', 'qt-opt-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
+    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run', 'qt-opt-run', 'qt-mix-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
     $(btnId).textContent = label;
   }
 
