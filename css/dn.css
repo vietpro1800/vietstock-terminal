@@ -3,7 +3,7 @@
 .dn * { box-sizing: border-box; }
 .dn [hidden] { display: none !important; }
 .dn-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
-.dn button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:where(.dn) button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 .dn-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 4px; padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); background: linear-gradient(var(--b1), rgba(23, 17, 11, .82)); border-bottom: 2px solid var(--bz); z-index: 3; height: 42px; }
 .dn-res { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 3px; height: 32px; border-radius: 6px; background: rgba(0, 0, 0, .42); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 62px; white-space: nowrap; }
 .dn-res img { width: 26px; height: 26px; }
@@ -14,7 +14,7 @@
 .dn-tb { height: 34px; min-width: 38px; padding: 0 9px; border-radius: 6px; border: 1px solid #6b4f28; background: var(--b2); font-weight: 600; white-space: nowrap; }
 .dn-tb:active, .dn-tb.on { background: #6b4b1d; border-color: var(--bzl); }
 .dn-left { position: absolute; left: max(6px, env(safe-area-inset-left)); top: 50px; display: grid; gap: 6px; z-index: 2; }
-.dn-q { width: 48px; height: 48px; border-radius: 10px; border: 1px solid #7b5b2d; background: rgba(35, 25, 14, .86); padding: 0; position: relative; display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1.1; }
+.dn-q { overflow: visible; width: 48px; height: 48px; border-radius: 10px; border: 1px solid #7b5b2d; background: rgba(35, 25, 14, .86); padding: 0; position: relative; display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1.1; }
 .dn-q img { width: 38px; height: 38px; pointer-events: none; }
 .dn-q b { position: absolute; right: -4px; top: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #c8452d; display: grid; place-items: center; font-size: 12px; padding: 0 4px; }
 .dn-q.on { background: #7a551f; border-color: var(--bzl); box-shadow: 0 0 0 2px rgba(240, 205, 132, .35); }
