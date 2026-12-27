@@ -3,9 +3,9 @@ VST.auth.guard().then(function (ctx) {
   const home = function () { window.location.href = VST.auth.pageUrl('index.html') + '#games'; };
   if (!VST.auth.canOpen(ctx.profile, 'games')) { window.location.replace(VST.auth.pageUrl('index.html')); return; }
   const p = ctx.profile, name = p.display_name || String(p.email || '').split('@')[0] || 'Bạn', cfg = { back: home, ctx: ctx };
-  if (VST.auth.client) { // chơi mạng: kênh Realtime theo mã phòng, không ghi gì vào bảng
+  if (VST.auth.client) { // chơi mạng: kênh Realtime theo mã phòng để bắt tay rồi nối thẳng, không ghi gì vào bảng
     cfg.me = { uid: ctx.user.id, name: name };
-    cfg.bus = function (code, st) { return DN.Net.supaBus(VST.auth.client, code, st); };
+    cfg.bus = function (code, st) { return DN.mesh(DN.Net.supaBus(VST.auth.client, code, st), { ledger: new DN.Ledger(ctx.user.id, window.localStorage) }); };
     cfg.link = function (code) { return location.origin + location.pathname + '?room=' + code; };
     cfg.net = function (host, o) { DN.lobby(host, cfg, o); };
   }
