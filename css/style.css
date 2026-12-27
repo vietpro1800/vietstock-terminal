@@ -2712,6 +2712,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-goto-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 0; font-size: 13px; }
 .cs-goto-row[hidden] { display: none; }
 .cs-goto-row input, .cs-goto-row select { min-height: 40px; padding: 0 10px; border: 1px solid var(--fa-line); border-radius: 6px; background: var(--fa-chart-bg); color: var(--fa-text); font: inherit; color-scheme: dark light; }
+.cs-mtf-note { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 .cs-goto-msg { min-height: 18px; margin: 8px 14px 0; font-size: 12px; color: var(--fa-candle-down); }
 /* Cảnh báo trên chỉ báo (ChartView.openStudyAlert): ghi chú cách kiểm + danh sách cảnh báo của mã, nút x xóa từng cái. */
 .cs-salert-note { margin: 8px 14px 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }

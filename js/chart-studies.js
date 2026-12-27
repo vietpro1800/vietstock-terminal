@@ -1465,6 +1465,50 @@ VST.chartStudies = (function () {
 
   const HEX = /^#[0-9a-f]{6}$/i;
 
+  // Khung thời gian riêng của chỉ báo (MTF). Không cho chỉ báo tự vẽ (hồ sơ KL…), KL và chỉ báo cần dữ liệu ngoài nến.
+  const MTF_KEYS = ['15', '60', '240', 'D', 'W', 'M'];
+  const MTF_LABEL = { 15: '15 phút', 60: '1 giờ', 240: '4 giờ', D: 'Ngày', W: 'Tuần', M: 'Tháng' };
+  function mtfOk(id) { const sd = get(id); return !!sd && !sd.custom && id !== 'vol'; }
+  // Số giây của một khung ('15', 'D', …) để so khung chỉ báo với khung biểu đồ.
+  function mtfSec(k) { return k === 'D' ? 86400 : k === 'W' ? 604800 : k === 'M' ? 2592000 : /^\d+$/.test(String(k)) ? +k * 60 : 0; }
+  // Gộp nến theo khung k (giờ Việt Nam; tuần bắt đầu thứ Hai) → { bars, idx: chỉ số nhóm của từng nến, last: nến cuối mỗi nhóm }. Hàm thuần.
+  function mtfGroup(list, k) {
+    const VN = 7 * 3600, out = [], idx = new Array(list.length), last = [];
+    const key = (t) => {
+      const s = (t > 1e12 ? t / 1000 : t) + VN, d = Math.floor(s / 86400);
+      if (k === 'D') return d;
+      if (k === 'W') return Math.floor((d + 3) / 7); // 1/1/1970 là thứ Năm
+      if (k === 'M') { const dt = new Date(d * 86400000); return dt.getUTCFullYear() * 12 + dt.getUTCMonth(); }
+      return Math.floor(s / (+k * 60));
+    };
+    let prev = null;
+    list.forEach((b, i) => {
+      const kk = key(b.timestamp != null ? b.timestamp : b.time);
+      if (kk !== prev) {
+        out.push({ timestamp: b.timestamp, time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0, turnover: b.turnover || 0 });
+        prev = kk;
+      } else {
+        const g = out[out.length - 1];
+        g.high = Math.max(g.high, b.high); g.low = Math.min(g.low, b.low); g.close = b.close;
+        g.volume += b.volume || 0; g.turnover += b.turnover || 0;
+      }
+      idx[i] = out.length - 1;
+      last[out.length - 1] = i;
+    });
+    return { bars: out, idx: idx, last: last };
+  }
+  // Trải kết quả tính trên nến khung lớn về từng nến biểu đồ, không nhìn trước (như "Chờ khung thời gian đóng" của TradingView):
+  // nến cuối của một nhóm đã đóng lấy giá trị nhóm đó; các nến còn lại lấy giá trị nhóm liền trước. Nhóm cuối (đang chạy) chưa tính.
+  function mtfSpread(res, g, n) {
+    const out = new Array(n), empty = {}, done = g.bars.length - 1; // nhóm cuối coi như chưa đóng
+    for (let i = 0; i < n; i++) {
+      const b = g.idx[i], closed = b < done && g.last[b] === i;
+      const r = closed ? res[b] : res[b - 1];
+      out[i] = r || empty;
+    }
+    return out;
+  }
+
   // Chuẩn hóa một instance (đọc từ localStorage có thể hỏng / thiếu trường). Trả null nếu không dùng được.
   function normalize(inst, uid) {
     if (!inst || !get(inst.id)) return null;
@@ -1478,6 +1522,8 @@ VST.chartStudies = (function () {
     if ([1, 2, 3, 4].indexOf(+inst.width) >= 0) out.width = +inst.width;
     // Chỉ hiện ở khung phút / giờ ('intra') hoặc khung ngày trở lên ('day'), như tab Hiển thị của TradingView.
     if (inst.vis === 'intra' || inst.vis === 'day') out.vis = inst.vis;
+    // Tính trên khung thời gian lớn hơn biểu đồ (như ô "Khung thời gian" của chỉ báo trên TradingView): 15 / 60 / 240 phút, D, W, M.
+    if (MTF_KEYS.indexOf(inst.tf) >= 0 && mtfOk(inst.id)) out.tf = inst.tf;
     // Tính trên đường `key` của chỉ báo `uid` (cùng ô); chỉ khi chỉ báo có tham số Nguồn giá. Nguồn bị xóa thì chart.js bỏ trường này.
     // Chuyển chỗ vẽ (như "Chuyển tới" của TradingView): 'price' cho chỉ báo khung riêng, 'own' cho chỉ báo trên giá; không cho chỉ báo tự vẽ (hồ sơ KL…) và KL.
     const sd = get(inst.id);
@@ -1514,6 +1560,9 @@ VST.chartStudies = (function () {
 
   // Nhãn ngắn hiện trên biểu đồ, ví dụ "EMA 20", "BB 20 2", "RSI 14 (C+T)/2". Nguồn giá chỉ ghi khi khác Đóng cửa.
   function label(inst) {
+    return labelBase(inst) + (inst && inst.tf ? ' · ' + MTF_LABEL[inst.tf] : '');
+  }
+  function labelBase(inst) {
     const s = get(inst.id);
     if (!s) return inst.id;
     const parts = [];
@@ -1660,6 +1709,7 @@ VST.chartStudies = (function () {
     CATS: CATS, LIST: LIST, SOURCES: SOURCES, PALETTE: PALETTE,
     get: get, hasSource: hasSource, defaults: defaults, cleanParams: cleanParams, defaultColors: defaultColors,
     normalize: normalize, normalizeList: normalizeList, create: create, label: label, compute: compute,
+    MTF_KEYS: MTF_KEYS, MTF_LABEL: MTF_LABEL, mtfOk: mtfOk, mtfSec: mtfSec, mtfGroup: mtfGroup, mtfSpread: mtfSpread,
     search: search, fold: fold, fromLegacy: fromLegacy, shapes: shapes, kit: KIT,
     // để kiểm thử
     profileSessions: profileSessions, tpoSessions: tpoSessions, tpoLetter: tpoLetter, ribbonLengths: ribbonLengths,

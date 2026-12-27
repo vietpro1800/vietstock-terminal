@@ -458,6 +458,26 @@ test('BB: kiểu đường giữa và dịch phải', function () {
   const nos = S.compute('boll', bars, S.defaults('boll'));
   eq(+sh[50].mid.toFixed(6), +nos[47].mid.toFixed(6));
 });
+test('MTF: gộp nến ngày thành tuần (thứ Hai đầu tuần, giờ VN), trải về không nhìn trước', function () {
+  // 2026-12-07 là thứ Hai. 10 phiên ngày làm việc: 2 tuần.
+  const mon = Date.UTC(2026, 11, 7) - 7 * 3600000;
+  const days = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11];
+  const list = days.map((d, i) => ({ timestamp: mon + d * 86400000, open: 10 + i, high: 11 + i, low: 9 + i, close: 10 + i, volume: 100 }));
+  const g = S.mtfGroup(list, 'W');
+  eq(g.bars.length, 2);
+  eq(g.bars[0].open, 10); eq(g.bars[0].close, 14); eq(g.bars[0].high, 15); eq(g.bars[0].low, 9); eq(g.bars[0].volume, 500);
+  eq(g.idx[4], 0); eq(g.idx[5], 1); eq(g.last[0], 4);
+  const res = g.bars.map((b, i) => ({ v: i + 1 }));
+  const out = S.mtfSpread(res, g, list.length);
+  // Tuần 1 đã đóng: chỉ nến cuối tuần 1 có giá trị tuần 1; trước đó chưa có. Tuần 2 đang chạy: giữ giá trị tuần 1.
+  eq(out[0].v, undefined); eq(out[3].v, undefined); eq(out[4].v, 1); eq(out[5].v, 1); eq(out[9].v, 1);
+  eq(S.mtfGroup(list, 'M').bars.length, 1);
+  eq(S.mtfGroup(list, 'D').bars.length, 10);
+  eq(S.mtfSec('60') > S.mtfSec('15'), true); eq(S.mtfSec('W') > S.mtfSec('D'), true);
+  const inst = S.normalize({ id: 'sma', params: {}, tf: 'W' }, 's1');
+  eq(inst.tf, 'W'); eq(/Tuần$/.test(S.label(inst)), true);
+  eq(S.normalize({ id: 'sma', params: {}, tf: 'X' }, 's1').tf, undefined);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
