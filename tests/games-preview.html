@@ -39,6 +39,7 @@
         const root = document.createElement('main'); host.appendChild(root);
         const net = VST.gameNet.local({ key: null, rng: rng }), page = VST.GamesPage(root, { local: net, online: null, flat: !!qs.get('flat') });
         window.PAGE = page; window.NET = net;
+        if (qs.get('why')) setInterval(function () { const x = root.querySelector('.cp-3d'); document.title = 'Bàn: ' + (x && x.dataset.why ? 'phẳng, ' + x.dataset.why : x && x.querySelector('canvas') ? '3D' : 'chưa có'); }, 500);
         if (g) root.querySelector('[data-do="solo"][data-g="' + g + '"]').click();
         if (qs.get('fast')) auto(root, page);
         return;

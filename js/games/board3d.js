@@ -65,12 +65,12 @@ window.VST = window.VST || {};
         R(s.x + s.inn[0] * q, s.z + s.inn[1] * q, s.side % 2 ? BAND : 1, s.side % 2 ? 1 : BAND, col);
         c.globalAlpha = 0.13; R(s.x - s.inn[0] * BAND / 2, s.z - s.inn[1] * BAND / 2, s.side % 2 ? C - BAND : 1, s.side % 2 ? 1 : C - BAND, col); c.globalAlpha = 1;
       }
-      const tx = s.side % 2 ? s.x + out[0] * 0.18 : s.x, tz = s.side % 2 ? s.z + 0.28 : s.z + (s.side === 0 ? 0.55 : -0.52);
-      if (b.k === 'land') text(b.name, tx, tz, 0.225, '#2b2118', s.side % 2 ? 1.12 : 0.92);
+      const tx = s.side % 2 ? s.x + out[0] * 0.18 : s.x, tz = s.side % 2 ? s.z + 0.15 : s.z + (s.side === 0 ? 0.49 : -0.46);
+      if (b.k === 'land') text(b.name, tx, tz, 0.225, '#2b2118', s.side % 2 ? 1.02 : 0.82);
       if (b.k === 'go' || b.k === 'power') {
         const col = b.k === 'go' ? '#4b5a6b' : '#1f8f8a', q = C / 2 - BAND / 2;
         R(s.x + s.inn[0] * q, s.z + s.inn[1] * q, s.side % 2 ? BAND : 1, s.side % 2 ? 1 : BAND, col);
-        text(b.name, tx, tz, 0.205, '#2b2118', s.side % 2 ? 1.12 : 0.92);
+        text(b.name, tx, tz, 0.205, '#2b2118', s.side % 2 ? 1.02 : 0.82);
       }
       if (b.k === 'chance' || b.k === 'luck') {
         const ch = b.k === 'chance';
@@ -178,7 +178,7 @@ window.VST = window.VST || {};
       return M.geo();
     });
   }
-  function houseGeo(T, col) { const M = mesher(T); M.box(0.19, 0.16, 0.22, '#fff6e3', 0, 0, 0).roof(0.25, 0.14, 0.28, col, 0, 0.16, 0).box(0.055, 0.09, 0.02, '#8a5a33', 0, 0, 0.115).box(0.035, 0.09, 0.035, '#9b4a34', 0.05, 0.22, -0.05); return M.geo(); }
+  function houseGeo(T, col) { const M = mesher(T); M.box(0.195, 0.2, 0.24, '#fff6e3', 0, 0, 0).roof(0.245, 0.17, 0.3, col, 0, 0.2, 0).box(0.06, 0.11, 0.02, '#8a5a33', 0, 0, 0.125).box(0.035, 0.1, 0.035, '#9b4a34', 0.05, 0.27, -0.06); return M.geo(); }
   function hotelGeo(T, col) {
     const M = mesher(T); M.box(0.62, 0.1, 0.34, '#e9dcc3', 0, 0, 0).box(0.44, 0.78, 0.28, '#fff6e3', 0, 0.1, 0);
     for (let y = 0; y < 5; y++) for (let x = -1; x < 2; x++) M.box(0.085, 0.085, 0.3, y % 2 === (x & 1) ? '#ffd976' : '#7cc3ea', x * 0.135, 0.18 + y * 0.135, 0);
@@ -193,13 +193,13 @@ window.VST = window.VST || {};
   function make3d(T, el, o) {
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = T.NoToneMapping;
     const cv = renderer.domElement; cv.className = 'cp-canvas'; el.appendChild(cv);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.5, 90), root = new T.Group();
     scene.add(root);
-    scene.add(new T.HemisphereLight('#eaf4ff', '#a98b62', 1.55));
-    const sun = new T.DirectionalLight('#fff1d6', 2.7); sun.position.set(-6.5, 12, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+    scene.add(new T.HemisphereLight('#f2f7ff', '#c9b594', 1.7));
+    const sun = new T.DirectionalLight('#fff3dc', 1.75); sun.position.set(-6.5, 12, 5.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 32 }); scene.add(sun);
     const vmat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02 });
     const mesh = function (geo, mat, cast) { const m = new T.Mesh(geo, mat || vmat); m.castShadow = cast !== false; m.receiveShadow = true; return m; };
@@ -214,11 +214,10 @@ window.VST = window.VST || {};
     const fan = mesher(T); for (let k = 0; k < 3; k++) { const a = k * 2.094; fan.put(new T.BoxGeometry(0.055, 0.52, 0.02), '#ffffff', Math.sin(a) * 0.27, Math.cos(a) * 0.27, 0, 0, 0, -a); } fan.ball(0.05, '#d5dde4', 0, 0, 0);
     const rotor = mesh(fan.geo()); rotor.position.set(-(H - C - 0.5) + 0.1, 1.08, spot(12).z - 0.12); root.add(rotor);
 
-    // Sở hữu: khung màu quanh ô và lá cờ; đất cầm cố phủ mờ.
-    const frameGeo = function (w, d) { const M = mesher(T), t = 0.075; M.box(w, 0.05, t, '#ffffff', 0, 0.012, d / 2 - t / 2).box(w, 0.05, t, '#ffffff', 0, 0.012, -d / 2 + t / 2).box(t, 0.05, d, '#ffffff', w / 2 - t / 2, 0.012, 0).box(t, 0.05, d, '#ffffff', -w / 2 + t / 2, 0.012, 0); return M.geo(); };
+    // Sở hữu: khung màu của chủ quanh ô; đất cầm cố phủ mờ.
+    const frameGeo = function (w, d) { const M = mesher(T), t = 0.07; M.box(w, 0.05, t, '#ffffff', 0, 0.012, d / 2 - t / 2).box(w, 0.05, t, '#ffffff', 0, 0.012, -d / 2 + t / 2).box(t, 0.05, d, '#ffffff', w / 2 - t / 2, 0.012, 0).box(t, 0.05, d, '#ffffff', -w / 2 + t / 2, 0.012, 0); return M.geo(); };
     const frames = [frameGeo(0.97, C - 0.03), frameGeo(C - 0.03, 0.97)], pmat = PC.map(function (c) { return new T.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: 0.25 }); });
-    const flagGeo = (function () { const M = mesher(T); M.cyl(0.014, 0.018, 0.5, 5, '#ffffff', 0, 0, 0).box(0.24, 0.15, 0.02, '#ffffff', 0.12, 0.34, 0); return M.geo(); })();
-    const shade = new T.MeshBasicMaterial({ color: '#1b2330', transparent: true, opacity: 0.55, depthWrite: false });
+    const shade = new T.MeshBasicMaterial({ color: '#1b2330', transparent: true, opacity: 0.42, depthWrite: false });
     const houses = PC.map(function (c) { return houseGeo(T, c); }), hotels = PC.map(function (c) { return hotelGeo(T, c); });
     const plots = B.map(function (b, i) { return b.price ? { i: i, key: '', grp: root.add(new T.Group()) && root.children[root.children.length - 1] } : null; });
     plots.forEach(function (p) { if (p) { const s = spot(p.i); p.grp.position.set(s.x, 0.012, s.z); } });
@@ -229,7 +228,6 @@ window.VST = window.VST || {};
       p.grp.clear();
       if (!w) return;
       const s = spot(p.i), f = mesh(frames[s.side % 2], pmat[w.p], false); p.grp.add(f);
-      const flag = mesh(flagGeo, pmat[w.p]); flag.position.set(s.side % 2 ? -s.inn[0] * 0.66 : -0.4, 0, s.side % 2 ? 0.38 : -s.inn[1] * 0.68); if (s.side === 3) flag.rotation.y = Math.PI; p.grp.add(flag);
       if (w.m) { const c = new T.Mesh(new T.PlaneGeometry(s.w - 0.1, s.d - 0.1), shade); c.rotation.x = -Math.PI / 2; c.position.y = 0.02; p.grp.add(c); }
       const q = C / 2 - BAND / 2;
       const put = function (geo, a, fresh) { const m = mesh(geo); m.position.set(s.inn[0] * q + (s.side % 2 ? 0 : a), 0, s.inn[1] * q + (s.side % 2 ? a : 0)); if (s.side % 2) m.rotation.y = Math.PI / 2 * -s.inn[0]; p.grp.add(m); if (fresh) { m.scale.y = 0.01; run(560, function (t) { m.scale.set(0.7 + 0.3 * easeOut(t), Math.max(0.01, back(t)), 0.7 + 0.3 * easeOut(t)); }); } };
@@ -283,23 +281,26 @@ window.VST = window.VST || {};
     function burst(x, z, n) { for (let k = 0; k < n; k++) { const m = new T.Mesh(chip, cols[k % 4]), a = k / n * 6.28; root.add(m); run(650, function (t) { const e = easeOut(t); m.position.set(x + Math.cos(a) * 0.65 * e, 0.1 + Math.sin(t * Math.PI) * (0.5 + (k % 3) * 0.2), z + Math.sin(a) * 0.65 * e); m.rotation.set(t * 9, t * 7, 0); m.scale.setScalar(1 - t * 0.8); }, function () { root.remove(m); }); } }
 
     // ---------- Vòng vẽ: chỉ chạy khi có gì đang động ----------
-    const jobs = []; let raf = 0, dead = false, st = null, mine = false, last = 0;
+    const jobs = []; let raf = 0, dead = false, st = null, mine = false, last = 0, dirty = true, skip = 0, calm = false;
     function run(ms, step, end) { jobs.push({ t0: 0, ms: Math.max(1, ms), step: step, end: end }); step(0); wake(); }
     function wake() { if (!raf && !dead) { raf = requestAnimationFrame(frame); } }
     function frame(now) {
       raf = 0;
       if (dead) return;
+      if (!jobs.length && !dirty && calm && (skip = (skip + 1) % 3)) { wake(); return; } // chỉ chờ người bấm: vẽ 20 hình/giây cho đỡ tốn pin
       const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
       for (let k = jobs.length - 1; k >= 0; k--) { const j = jobs[k]; if (!j.t0) j.t0 = now; const t = Math.min(1, (now - j.t0) / j.ms); j.step(t); if (t >= 1) { jobs.splice(jobs.indexOf(j), 1); if (j.end) j.end(); } }
-      const moving = ease(dt), idle = mine && !document.hidden;
+      const moving = ease(dt), idle = mine && !document.hidden; calm = idle && !moving;
       if (idle && st) { const k = (Math.sin(now / 260) + 1) / 2; ring.scale.setScalar(1 + k * 0.22); ring.material.opacity = 0.95 - k * 0.45; }
       if (jobs.length || moving || idle) rotor.rotation.z -= dt * 2.4;
+      if (jobs.length || dirty) { renderer.shadowMap.needsUpdate = true; dirty = false; }
       renderer.render(scene, cam);
       if (jobs.length || moving || idle) wake();
     }
 
     // ---------- Máy quay ----------
-    const view = { x: 0, z: -0.35, zoom: 1, az: 0 }, want = { x: 0, z: -0.35, zoom: 1, az: 0 }, user = { x: 0, z: -0.35, zoom: 1, az: 0 };
+    let Z0 = -0.35; // tâm nhìn toàn cảnh, tính lại theo khung
+    const view = { x: 0, z: Z0, zoom: 1, az: 0 }, want = { x: 0, z: Z0, zoom: 1, az: 0 }, user = { x: 0, z: Z0, zoom: 1, az: 0 };
     let W = 1, Hh = 1, dist = 30, elv = 0.95, follow = false;
     const v3 = new T.Vector3();
     function aim() {
@@ -307,11 +308,16 @@ window.VST = window.VST || {};
       cam.position.set(view.x + Math.sin(view.az) * Math.cos(elv) * d, Math.sin(elv) * d, view.z + Math.cos(view.az) * Math.cos(elv) * d); cam.lookAt(view.x, 0, view.z); cam.updateMatrixWorld();
     }
     function fit() {
-      cam.aspect = W / Hh; elv = Math.max(0.84, Math.min(1.12, 0.84 + (1.25 - cam.aspect) * 0.5)); cam.updateProjectionMatrix();
-      const keep = Object.assign({}, view); Object.assign(view, { x: 0, z: -0.35, zoom: 1, az: 0 });
+      cam.aspect = W / Hh; elv = 0.84; cam.updateProjectionMatrix();
+      const keep = Object.assign({}, view), was = Z0; Object.assign(view, { x: 0, z: Z0, zoom: 1, az: 0 });
       const pts = [[-H - 0.25, 0, H + 0.25], [H + 0.25, 0, H + 0.25], [-H - 0.2, 0.6, -H - 1.1], [H + 0.2, 0.6, -H - 1.1], [0, 1.25, -H - 0.9]];
-      let lo = 8, hi = 90; for (let k = 0; k < 24; k++) { dist = (lo + hi) / 2; aim(); const ok = pts.every(function (p) { v3.fromArray(p).project(cam); return Math.abs(v3.x) < 0.985 && Math.abs(v3.y) < 0.985; }); if (ok) hi = dist; else lo = dist; }
-      dist = hi; Object.assign(view, keep); aim();
+      const span = function () { let x = 0, a = 9, b = -9; aim(); pts.forEach(function (p) { v3.fromArray(p).project(cam); x = Math.max(x, Math.abs(v3.x)); a = Math.min(a, v3.y); b = Math.max(b, v3.y); }); return [x, a, b]; };
+      for (let r = 0; r < 12; r++) { // cự ly vừa khung rồi canh giữa theo chiều dọc; khung cao thì nhìn từ trên xuống nhiều hơn cho bàn đầy khung
+        let lo = 8, hi = 120; for (let k = 0; k < 22; k++) { dist = (lo + hi) / 2; const s = span(); if (s[0] < 0.985 && (s[2] - s[1]) / 2 < 0.97) hi = dist; else lo = dist; }
+        dist = hi; const s = span(), mid = (s[1] + s[2]) / 2; view.z = Z0 = Z0 - mid * dist * Math.tan(cam.fov * Math.PI / 360) / Math.sin(elv);
+        if ((s[2] - s[1]) / 2 < 0.93 && elv < 1.2 && r < 9) elv += 0.045;
+      }
+      [keep, want, user].forEach(function (v) { if (v.z === was) v.z = Z0; }); Object.assign(view, keep); aim();
     }
     function ease(dt) {
       let far = 0; const k = 1 - Math.exp(-dt * 5.5);
@@ -319,9 +325,9 @@ window.VST = window.VST || {};
       aim(); return !!far;
     }
     const narrow = function () { return W / 13 < 46; };
-    function focus(x, z, zoom) { if (user.zoom > 1.05) return; follow = true; Object.assign(want, { x: x * 0.8, z: z * 0.8, zoom: zoom || (narrow() ? 1.75 : 1.16), az: 0 }); wake(); }
+    function focus(x, z, zoom) { if (user.zoom > 1.05) return; const k = zoom || (narrow() ? 1.85 : 1.16), lim = (H + 0.45) * (1 - 1 / k), cl = function (v) { return Math.max(-lim, Math.min(lim, v)); }; follow = true; Object.assign(want, { x: cl(x), z: cl(z), zoom: k, az: 0 }); wake(); }
     function home() { follow = false; Object.assign(want, user); wake(); }
-    function reset() { Object.assign(user, { x: 0, z: -0.35, zoom: 1, az: 0 }); home(); }
+    function reset() { Object.assign(user, { x: 0, z: Z0, zoom: 1, az: 0 }); home(); }
 
     // Chạm: một ngón chạm = xem ô; kéo = xoay nhẹ (hoặc dời khi đang phóng to); hai ngón = phóng to; chạm đúp = về toàn cảnh.
     const ptr = new Map(); let moved = 0, pinch = 0, lastTap = 0;
@@ -331,10 +337,10 @@ window.VST = window.VST || {};
     cv.addEventListener('pointermove', function (e) {
       const p = ptr.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-      if (ptr.size === 2) { const a = Array.from(ptr.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch) { user.zoom = Math.max(1, Math.min(3.4, view.zoom * d / pinch)); if (user.zoom <= 1.02) { user.x = 0; user.z = -0.35; } } pinch = d; } else if (moved > 9) {
+      if (ptr.size === 2) { const a = Array.from(ptr.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch) { user.zoom = Math.max(1, Math.min(3.4, view.zoom * d / pinch)); if (user.zoom <= 1.02) { user.x = 0; user.z = Z0; } } pinch = d; } else if (moved > 9) {
         if (view.zoom > 1.05) { const k = dist / view.zoom / Hh * 0.56; user.x = Math.max(-H, Math.min(H, view.x - dx * k)); user.z = Math.max(-H, Math.min(H, view.z - dy * k / Math.sin(elv))); user.zoom = view.zoom; } else user.az = Math.max(-0.7, Math.min(0.7, view.az - dx * 0.006));
       } else return;
-      Object.assign(view, user); Object.assign(want, user); follow = false; wake();
+      Object.assign(view, user); Object.assign(want, user); follow = false; calm = false; wake();
     });
     const up = function (e) {
       if (!ptr.delete(e.pointerId)) return;
@@ -343,7 +349,7 @@ window.VST = window.VST || {};
       const i = pick(e); if (o.onTile) o.onTile(i);
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); user.zoom = Math.max(1, Math.min(3.4, want.zoom * Math.exp(-e.deltaY * 0.0012))); if (user.zoom <= 1.02) { user.x = 0; user.z = -0.35; } Object.assign(want, user); wake(); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); user.zoom = Math.max(1, Math.min(3.4, want.zoom * Math.exp(-e.deltaY * 0.0012))); if (user.zoom <= 1.02) { user.x = 0; user.z = Z0; } Object.assign(want, user); wake(); }, { passive: false });
 
     function resize() { const r = el.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return; W = r.width; Hh = r.height; renderer.setSize(W, Hh, false); fit(); wake(); }
     const ro = window.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(el);
@@ -362,7 +368,7 @@ window.VST = window.VST || {};
       toks.forEach(function (m, s) { if (s >= g.pos.length) m.visible = false; });
       if (g.dice && !x.rolling) placeDice(g.dice, false); else if (!g.dice) dice.forEach(function (d) { d.visible = false; });
       const t = x.turn; ring.visible = t >= 0 && !g.dead[t] && x.skip == null; if (ring.visible) { const h = homeOf(g, t); ring.position.set(h.x, h.y + 0.022, h.z); ring.material.color.set(PC[t]); ring.scale.setScalar(1); }
-      mine = !!x.mine; wake();
+      mine = !!x.mine; dirty = true; wake();
     }
     // Diễn một sự kiện (g = trạng thái SAU sự kiện), dài ms mili giây.
     function play(e, g, ms) {
@@ -427,7 +433,7 @@ window.VST = window.VST || {};
       try {
         if (!lib) lib = import(LIB);
         return make3d(await lib, el, o);
-      } catch (e) { lib = null; console.warn('Bàn 3D không chạy được, dùng bàn phẳng:', e && e.message); }
+      } catch (e) { lib = null; el.dataset.why = String(e && e.message || e); console.warn('Bàn 3D không chạy được, dùng bàn phẳng:', e && e.message); }
     }
     return make2d(el, o);
   };
