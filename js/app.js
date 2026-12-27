@@ -1393,6 +1393,35 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // Sự kiện doanh nghiệp trên biểu đồ (cổ phiếu VN, khung ngày): chốt cổ tức, chia cổ phiếu, quyền mua, cổ phiếu mới về, đại hội,
+  // nhắc nhở / cảnh báo trong 2 năm (VST.corpEvents.forSymbol, API finfo VNDirect /v4/events). Ngày là ngày giao dịch không hưởng quyền.
+  async function toggleEventMarks(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (quant.sym === 'ev:' + sym) { quant.sym = null; quant.marks = []; applyQuantMarks(); return; }
+    if (cfg.timeframes[cur().tfKey].resolution !== 'D') toast('Sự kiện hiện trên khung ngày; đổi sang khung Ngày để thấy dấu.');
+    try {
+      if (!VST.corpEvents) {
+        const me = document.querySelector('script[src*="js/app.js"]'), m = me && /\?v=\d+/.exec(me.getAttribute('src'));
+        await new Promise((ok, fail) => { const el = document.createElement('script'); el.src = 'js/corp-events.js' + (m ? m[0] : ''); el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+      }
+      const E = VST.corpEvents, list = await E.forSymbol(sym, 730), day = E.today();
+      const warnC = { noticed: '#f5a623', alert: '#ef5350', control: '#ef5350', halt: '#ef5350' };
+      const by = {};
+      list.forEach((e) => { (by[e.d] = by[e.d] || []).push(e); });
+      quant.sym = 'ev:' + sym;
+      quant.marks = Object.keys(by).sort().map((d) => {
+        const l = by[d], w = l.find((e) => warnC[e.t]);
+        return { symbol: sym, date: d, text: l.map(E.mark).join(' · '), color: w ? warnC[w.t] : '#ab47bc', pos: w ? 'above' : 'below' };
+      });
+      applyQuantMarks();
+      const up = E.next(list, day, 45, true);
+      toast(list.length ? sym + ': ' + list.length + ' sự kiện trong 2 năm (dấu tím: quyền, cổ tức, đại hội; cam / đỏ: nhắc nhở, cảnh báo).' + (up.length ? ' Sắp tới: ' + up.slice(0, 3).map(E.full).join('; ') + '.' : '')
+        : 'Không thấy sự kiện doanh nghiệp của ' + sym + ' trong 2 năm.');
+    } catch (e) {
+      toast('Không tải được sự kiện doanh nghiệp. ' + messageOf(e));
+    }
+  }
+
   // ---------- Chiến lược trên biểu đồ (như Strategy Tester của TradingView, cổ phiếu VN, khung ngày) ----------
   // Chạy một chiến lược của Quant (VST.backtest, cùng phí, thuế, T+2, khớp giá mở cửa phiên sau) trên nến ngày 5 năm của mã:
   // dấu Mua dưới nến vào lệnh, dấu Bán trên nến ra lệnh (kèm lãi / lỗ), và bảng tóm tắt so với mua và giữ.
@@ -1511,6 +1540,7 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'quant') toggleQuantMarks(cur().symbol);
           else if (g.dataset.cm === 'strat') openStrategy(cur().symbol);
           else if (g.dataset.cm === 'news') toggleNewsMarks(cur().symbol);
+          else if (g.dataset.cm === 'events') toggleEventMarks(cur().symbol);
           else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
@@ -1544,7 +1574,8 @@ VST.auth.guard().then(function (ctx) {
       (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
       (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
         '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
-        '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' : '') +
+        '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' +
+        '<button type="button" role="menuitem" data-cm="events">' + (quant.sym === 'ev:' + sym ? 'Ẩn sự kiện doanh nghiệp' : 'Hiện cổ tức, chia tách, đại hội (2 năm)') + '</button>' : '') +
       '<button type="button" role="menuitem" data-cm="news">' + (quant.sym === 'news:' + sym ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
