@@ -621,7 +621,7 @@ VST.auth.guard().then(function (ctx) {
     // Chia ô biểu đồ: 1, 2, 3, 4 ô.
     const layoutSel = $('layout-sel');
     layoutSel.value = String(state.layout);
-    layoutSel.addEventListener('change', function () { setLayout(+layoutSel.value); });
+    layoutSel.addEventListener('change', function () { if (layoutSel.value === 'mtf') mtfLayout(); else setLayout(+layoutSel.value); });
     if ($('sync-time-btn')) {
       $('sync-time-btn').addEventListener('click', function () {
         state.syncTime = !state.syncTime;
@@ -878,6 +878,33 @@ VST.auth.guard().then(function (ctx) {
     buildCells();
     renderActive();
     syncSide(cur().symbol);
+    savePrefs();
+  }
+
+  // "1 mã · 4 khung" (như mẫu bố cục nhiều khung của TradingView): 4 ô cùng mã đang xem ở khung 15 phút, 1 giờ, ngày, tuần, bật "Cùng mã";
+  // mỗi ô giữ chỉ báo của ô đang chọn. Chọn lại 1–4 ô như thường để thôi.
+  function mtfLayout() {
+    const c = cur(), tfs = ['15', '60', 'D', 'W'].filter((k) => cfg.timeframes[k]);
+    while (state.cells.length < 4) state.cells.push(newCell());
+    for (let i = 0; i < 4; i++) {
+      const x = state.cells[i];
+      x.symbol = c.symbol;
+      x.tfKey = tfs[i] || x.tfKey;
+      if (i !== state.active) { x.studies = c.studies ? JSON.parse(JSON.stringify(c.studies)) : x.studies; x.compare = []; }
+    }
+    state.syncSym = true;
+    const built = state.layout === 4;
+    setLayout(4);
+    for (let i = 0; i < 4; i++) {
+      state.cells[i].range = null;
+      const r = rt[i];
+      if (built && r && r.view) { if (state.cells[i].studies) r.view.setStudies(state.cells[i].studies); loadChart(i, false); }
+      renderCellHead(i);
+    }
+    if (!built && rt[state.active] && rt[state.active].view) loadChart(state.active, false); // ô đang chọn được giữ khi đổi bố cục
+    $('layout-sel').value = '4';
+    renderTf();
+    renderSyncSym();
     savePrefs();
   }
 
