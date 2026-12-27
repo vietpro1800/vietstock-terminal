@@ -1319,6 +1319,10 @@ VST.auth.guard().then(function (ctx) {
   // Cùng rổ mã, điểm và luật với tab Hôm nay / Kiểm trước khi mua (VST.edgeData, VST.edge): đánh dấu các phiên trong 61 phiên gần nhất
   // mà mã có điểm mua (Kiểm lại sau vượt đỉnh, Vượt đỉnh ở mã điểm cao, Rẻ lãi tăng tốc), kèm điểm. Tải cả rổ nên chỉ chạy khi bấm.
   const quant = { sym: null, marks: [], busy: false };
+  // Các lớp dấu trên nến (điểm mua Quant, lệnh chiến lược, sự kiện doanh nghiệp, tin) bật cùng lúc được: mỗi lớp { sym, marks }.
+  const markLayers = {};
+  const layerOn = (name, sym) => !!(markLayers[name] && markLayers[name].sym === sym && markLayers[name].marks.length);
+  function setLayer(name, sym, marks) { if (sym && marks) markLayers[name] = { sym: sym, marks: marks }; else delete markLayers[name]; applyQuantMarks(); }
   function quantScripts() {
     if (VST.edgeData && VST.edge && VST.daily) return Promise.resolve();
     const me = document.querySelector('script[src*="js/app.js"]'), m = me && /\?v=\d+/.exec(me.getAttribute('src')), q = m ? m[0] : '';
@@ -1328,10 +1332,13 @@ VST.auth.guard().then(function (ctx) {
       return have[f] ? null : add(f);
     }), Promise.resolve());
   }
-  function applyQuantMarks() { rt.forEach((r) => { if (r && r.view && r.view.setSignalMarks) r.view.setSignalMarks(quant.marks); }); }
+  function applyQuantMarks() {
+    const all = [].concat.apply([], Object.keys(markLayers).map((k) => markLayers[k].marks));
+    rt.forEach((r) => { if (r && r.view && r.view.setSignalMarks) r.view.setSignalMarks(all); });
+  }
   async function toggleQuantMarks(sym) {
     const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
-    if (quant.sym === sym && quant.marks.length) { quant.marks = []; quant.sym = null; applyQuantMarks(); return; }
+    if (layerOn('quant', sym)) { setLayer('quant', null); return; }
     if (quant.busy) { toast('Đang tải điểm mua Quant…'); return; }
     quant.busy = true;
     toast('Đang tải điểm mua Quant của ' + sym + ' (chấm điểm cả rổ mã, lần đầu mất khoảng một phút)…');
@@ -1359,8 +1366,7 @@ VST.auth.guard().then(function (ctx) {
         run = { n: 1, head: head, mark: mark };
         out.push(mark);
       });
-      quant.sym = sym; quant.marks = out;
-      applyQuantMarks();
+      setLayer('quant', sym, out);
       const sc = last ? ' Điểm phiên gần nhất: ' + Math.round(last.score) + '/100.' : ' Mã chưa đủ thanh khoản hoặc lịch sử để chấm điểm.';
       toast(out.length ? sym + ': ' + out.length + ' phiên có điểm mua Quant trong 61 phiên gần nhất (dấu xanh dưới nến, chỉ khung ngày).' + sc
         : sym + ' không có điểm mua Quant trong 61 phiên gần nhất.' + sc);
@@ -1375,7 +1381,7 @@ VST.auth.guard().then(function (ctx) {
   // Bấm dấu thì không mở được (dấu chỉ xem); bấm "Tin tức" ở cột bên để đọc. Dùng chung chỗ vẽ với điểm mua Quant / chiến lược.
   async function toggleNewsMarks(sym) {
     const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
-    if (quant.sym === 'news:' + sym) { quant.sym = null; quant.marks = []; applyQuantMarks(); return; }
+    if (layerOn('news', sym)) { setLayer('news', null); return; }
     if (cfg.timeframes[cur().tfKey].resolution !== 'D') toast('Tin hiện trên khung ngày; đổi sang khung Ngày để thấy dấu.');
     try {
       const items = await news.source.getDays(0, 28);
@@ -1386,9 +1392,7 @@ VST.auth.guard().then(function (ctx) {
         (by[day] = by[day] || []).push(it);
       });
       const days = Object.keys(by).sort();
-      quant.sym = 'news:' + sym;
-      quant.marks = days.map((d) => ({ symbol: sym, date: d, text: by[d].length > 1 ? 'Tin · ' + by[d].length : 'Tin', color: '#f5a623', pos: 'above' }));
-      applyQuantMarks();
+      setLayer('news', sym, days.map((d) => ({ symbol: sym, date: d, text: by[d].length > 1 ? 'Tin · ' + by[d].length : 'Tin', color: '#f5a623', pos: 'above' })));
       const n = days.reduce((a, d) => a + by[d].length, 0);
       toast(n ? sym + ': ' + n + ' tin trong 4 tuần, ở ' + days.length + ' ngày (dấu vàng trên nến). Đọc ở cột Tin tức bên phải.' : 'Không thấy tin nhắc tới ' + sym + ' trong 4 tuần gần nhất.');
     } catch (e) {
@@ -1400,7 +1404,7 @@ VST.auth.guard().then(function (ctx) {
   // nhắc nhở / cảnh báo trong 2 năm (VST.corpEvents.forSymbol, API finfo VNDirect /v4/events). Ngày là ngày giao dịch không hưởng quyền.
   async function toggleEventMarks(sym) {
     const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
-    if (quant.sym === 'ev:' + sym) { quant.sym = null; quant.marks = []; applyQuantMarks(); return; }
+    if (layerOn('ev', sym)) { setLayer('ev', null); return; }
     if (cfg.timeframes[cur().tfKey].resolution !== 'D') toast('Sự kiện hiện trên khung ngày; đổi sang khung Ngày để thấy dấu.');
     try {
       if (!VST.corpEvents) {
@@ -1411,12 +1415,10 @@ VST.auth.guard().then(function (ctx) {
       const warnC = { noticed: '#f5a623', alert: '#ef5350', control: '#ef5350', halt: '#ef5350' };
       const by = {};
       list.forEach((e) => { (by[e.d] = by[e.d] || []).push(e); });
-      quant.sym = 'ev:' + sym;
-      quant.marks = Object.keys(by).sort().map((d) => {
+      setLayer('ev', sym, Object.keys(by).sort().map((d) => {
         const l = by[d], w = l.find((e) => warnC[e.t]);
         return { symbol: sym, date: d, text: l.map(E.mark).join(' · '), color: w ? warnC[w.t] : '#ab47bc', pos: w ? 'above' : 'below' };
-      });
-      applyQuantMarks();
+      }));
       const up = E.next(list, day, 45, true);
       toast(list.length ? sym + ': ' + list.length + ' sự kiện trong 2 năm (dấu tím: quyền, cổ tức, đại hội; cam / đỏ: nhắc nhở, cảnh báo).' + (up.length ? ' Sắp tới: ' + up.slice(0, 3).map(E.full).join('; ') + '.' : '')
         : 'Không thấy sự kiện doanh nghiệp của ' + sym + ' trong 2 năm.');
@@ -1452,7 +1454,7 @@ VST.auth.guard().then(function (ctx) {
       strat.dlg = d;
       d.addEventListener('click', (e) => {
         if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
-        if (e.target.closest('[data-act="off"]')) { strat.sym = null; strat.id = null; quant.marks = []; quant.sym = null; applyQuantMarks(); d.close(); }
+        if (e.target.closest('[data-act="off"]')) { strat.sym = null; strat.id = null; setLayer('strat', null); d.close(); }
       });
       d.addEventListener('change', (e) => {
         if (e.target.matches('[data-st]')) d.querySelector('.cs-strat-params').innerHTML = stratParamHtml(e.target.value, null);
@@ -1496,7 +1498,7 @@ VST.auth.guard().then(function (ctx) {
         if (!t.open) marks.push({ symbol: sym, date: iso(t.exitTime), text: 'Bán ' + pct(t.pnlPct), color: t.pnl >= 0 ? '#26a69a' : '#ef5350', pos: 'above' });
       });
       strat.sym = sym; strat.id = id; strat.params = params;
-      quant.sym = null; quant.marks = marks.slice(-120); applyQuantMarks();
+      setLayer('strat', sym, marks.slice(-120));
       const closed = res.trades.filter((t) => !t.open), openT = res.trades.find((t) => t.open);
       out.innerHTML = '<dl class="cs-strat-sum">' +
         '<dt>Tổng lãi / lỗ</dt><dd>' + pct(m.totalReturn) + '</dd>' +
@@ -1575,11 +1577,11 @@ VST.auth.guard().then(function (ctx) {
       (canAlert && VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
       '<button type="button" role="menuitem" data-cm="hline">Vẽ đường ngang tại ' + esc(txt) + '</button>' +
       (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
-      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
+      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (layerOn('quant', sym) ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
         '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
         '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' +
-        '<button type="button" role="menuitem" data-cm="events">' + (quant.sym === 'ev:' + sym ? 'Ẩn sự kiện doanh nghiệp' : 'Hiện cổ tức, chia tách, đại hội (2 năm)') + '</button>' : '') +
-      '<button type="button" role="menuitem" data-cm="news">' + (quant.sym === 'news:' + sym ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
+        '<button type="button" role="menuitem" data-cm="events">' + (layerOn('ev', sym) ? 'Ẩn sự kiện doanh nghiệp' : 'Hiện cổ tức, chia tách, đại hội (2 năm)') + '</button>' : '') +
+      '<button type="button" role="menuitem" data-cm="news">' + (layerOn('news', sym) ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
