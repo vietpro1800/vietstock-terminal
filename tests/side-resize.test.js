@@ -82,6 +82,10 @@ test('phím mũi tên đổi độ rộng, không lọt xuống biểu đồ', f
   u.bar.fire('keydown', { key: 'Home' });
   eq(store[S.KEY], undefined);
 });
+test('app.js khai báo sideGrip trước khi khởi động trang (đã gặp: khai báo sau làm trang trắng)', function () {
+  const a = read('js/app.js'), i = a.indexOf('let sideGrip');
+  if (!(i > 0 && i < a.indexOf('const rt = []'))) throw new Error('khai báo quá muộn');
+});
 test('CSS cùng số với JS, trang có nạp file trước app.js', function () {
   const css = read('css/style.css');
   if (!css.includes('clamp(' + S.MIN_SIDE + 'px, var(--side-w), calc(100% - ' + (S.MIN_MAIN + 4) + 'px))')) throw new Error('CSS lệch số');

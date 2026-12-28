@@ -152,6 +152,7 @@ VST.auth.guard().then(function (ctx) {
   }
   const cur = () => state.cells[state.active];
   const jvBars = {};
+  let sideGrip = null; // vạch kéo giữa biểu đồ và cột phải (js/side-resize.js)
   let jview = null; // tab Ý kiến Jarvis, chỉ có ở tài khoản quản trị
 
   // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
@@ -459,8 +460,6 @@ VST.auth.guard().then(function (ctx) {
       menu.style.top = Math.round(r.bottom + 4) + 'px';
     });
   }
-
-  let sideGrip = null; // vạch kéo giữa biểu đồ và cột phải (js/side-resize.js)
 
   // Ẩn / hiện thanh công cụ vẽ bên trái (như mũi tên thu gọn thanh vẽ của TradingView), nhớ trên trình duyệt này.
   function bindToolsToggle() {
