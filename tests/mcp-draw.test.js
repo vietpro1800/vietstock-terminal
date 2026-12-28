@@ -24,7 +24,7 @@ globalThis.fetch = async (u) => {
 };
 const store = [], db = { items: [], at: '2026-12-28T01:00:00Z', layer: {}, state: {}, trash: [], drop: null, reply: 'ok' }, sent = [];
 M.host = {
-  rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; }
+  rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash, on: db.on }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; }
     if (n === 'jarvis_note') { const l = store.filter((x) => x.symbol === b.p_symbol); if (db.full) return { saved: db.full, n: l.length }; if (db.noNote) throw new Error('sập'); if (b.p_fix && l.length) { Object.assign(l[l.length - 1], { at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'sua', n: l.length }; } store.push({ id: 'n' + store.length, symbol: b.p_symbol, at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'moi', n: l.length + 1 }; }
     if (n === 'jarvis_notes') { const l = store.filter((x) => x.symbol === b.p_symbol).reverse(); return { total: l.length, notes: l.slice(0, b.p_limit) }; } return db.reply; },
   sign: async (t) => require('crypto').createHmac('sha256', 'k').update(t).digest('hex'),
@@ -140,6 +140,15 @@ test('đọc nét cũ: đánh số, đổi về đồng, nhận ra nét Jarvis c
   db.items = [{ name: 'segment', points: [{ timestamp: Date.parse('2026-09-01'), value: 23.1 }, { timestamp: Date.parse('2026-10-28'), value: 23.6 }] }, { name: 'vstAutoLine', points: [{ timestamp: Date.parse('2026-09-01'), value: 27.5 }], extendData: { text: 'Kháng cự', src: 'jv:abc-1' }, lock: true }];
   await call('ve_do_thi', plan()); db.state = { off: [db.layer.items[0].id] };
   const r = await call('doc_net_ve', { ma: 'HPG' }); eq(r.net_cua_chu_web.map((x) => [x.so, x.loai, x.diem[0].gia, x.khoa]), [[1, 'Đường xu hướng', 23100, undefined], [2, 'Đường có nhãn', 27500, true]].map((x) => x.map((v) => v === undefined ? null : v)).map((x) => x)); ok(/Jarvis/.test(r.net_cua_chu_web[1].nguon_goc)); eq(r.lop_jarvis.net[0].chu_web_da_xoa, true); db.state = {};
+});
+test('vẽ lại: báo số nét Jarvis bản trước bị thay, đọc nét nói rõ nét nào sẽ bị thay và chỉ báo chủ web đang bật', async () => {
+  const jv = { name: 'vstAutoPath', points: [{ timestamp: Date.parse('2026-09-01'), value: 23 }], extendData: { src: 'jv:tqranx-7' } }, keep = db.items; db.items = [keep[0], jv]; db.on = { at: 'x', ds: ['Dao động bong bóng (RSI) [bubble]'] };
+  const r = await call('doc_net_ve', { ma: 'HPG' }); ok(/ve_do_thi sẽ thay/.test(r.net_cua_chu_web[1].nguon_goc)); eq([r.net_cua_chu_web[0].nguon_goc, r.chi_bao_chu_web_dang_bat], [undefined, db.on.ds]); eq((await call('ve_do_thi', plan())).net_jarvis_ban_cu_da_thay, 1); db.items = keep;
+});
+test('chỉ báo: nhận mọi siêu chỉ báo gợi ý, báo khi trùng ý với nhau hoặc với chỉ báo đang bật; mô tả không lấy RSI làm ví dụ', async () => {
+  const ids = 'sqz sqzpro utbot halftrend chandelier ssl trendmagic wavetrend fisher qqe lrsi weis cvd rvol wae minervini'.split(' '), warn = async (l) => (await call('ve_do_thi', plan({ chi_bao: l }))).canh_bao.filter((x) => /[Cc]hỉ báo/.test(x)), d = M.tools.find((x) => x.name === 've_do_thi').inputSchema.properties.chi_bao.description;
+  for (const id of ids) { await call('ve_do_thi', plan({ chi_bao: [id] })); eq(db.layer.studies.map((x) => x.id), [id]); ok(d.includes(id), id); }
+  eq(await warn(['sqz', 'weis']), []); ok(/Bong|bong bóng/.test((await warn(['rsi'])).join())); ok(/cùng đo nén/.test((await warn(['sqz', 'sqzpro'])).join())); ok(!/"rsi/.test(d)); db.on = undefined; eq(await warn(['rsi']), []);
 });
 test('xóa nét của chủ web: phải qua hai bước, có lời đồng ý, đúng nét, còn hạn', async () => {
   const a = { ma: 'HPG', so: [2], ly_do: 'mức này đã bị phá' }, n = () => sent.filter((x) => x[0] === 'jarvis_drop').length, r = await call('xoa_net_cu', a);

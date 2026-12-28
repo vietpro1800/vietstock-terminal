@@ -87,7 +87,7 @@ test('chỉ báo: trùng công thức của web, giá đổi sang đồng; tham 
   ok(Math.abs(r.chi_bao[0].gia_tri.RSI - at('rsi', { len: 14 }, 'v')) < 0.01); ok(Math.abs(r.chi_bao[1].gia_tri.EMA - at('ema', { len: 50 }, 'v')) <= 1); ok(Object.keys(r.chi_bao[3].gia_tri).join() === 'Trên,Giữa,Dưới'); ok(r.hoi_chan && ['MUA', 'THEO DÕI', 'BÁN'].includes(r.hoi_chan.ket_luan));
 });
 test('chỉ báo: bộ mặc định, khung tuần, chuỗi, khối ngoại, RS; loại chỉ vẽ hình thì báo thiếu; tên lạ thì báo rõ', async () => {
-  let r = await M.call('chi_bao_ky_thuat', { ma: 'HPG' }, NOW); eq(r.chi_bao.length, 13); ok(r.chi_bao.every((x) => Object.keys(x.gia_tri).length), 'mọi chỉ báo có số'); ok(r.vung_250_phien.cao_nhat > r.vung_250_phien.thap_nhat);
+  let r = await M.call('chi_bao_ky_thuat', { ma: 'HPG' }, NOW); eq(r.chi_bao.length, 16); ok(r.chi_bao.every((x) => Object.keys(x.gia_tri).length), 'mọi chỉ báo có số'); ok(r.vung_250_phien.cao_nhat > r.vung_250_phien.thap_nhat);
   r = await M.call('chi_bao_ky_thuat', { ma: 'VNINDEX', chi_bao: 'rsi', khung: 'tuan', so_phien: 5 }, NOW); eq([r.ma, r.khung, r.chi_bao[0].chuoi.length, r.don_vi], ['VN-Index', 'tuần', 5, 'giá: điểm']);
   r = await M.call('chi_bao_ky_thuat', { ma: 'HPG', chi_bao: 'foreign, rs, tpo' }, NOW); eq(r.chi_bao.length, 2); ok(Object.keys(r.chi_bao[0].gia_tri).length && Object.keys(r.chi_bao[1].gia_tri).length); ok(has(r.thieu, /chỉ vẽ hình/));
   r = await M.call('chi_bao_ky_thuat', { chi_bao: 'danh sach' }, NOW); ok(r.nhom.length === 6 && r.nhom.reduce((n, g) => n + g.chi_bao.length, 0) > 110);

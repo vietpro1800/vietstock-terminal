@@ -254,6 +254,33 @@ test('distToPolyline: khoảng cách điểm tới đường gấp khúc (vùng 
   near(T.distToPolyline({ x: 5, y: 5 }, [{ x: 0, y: 0 }]), Math.hypot(5, 5));
   assert.strictEqual(T.distToPolyline({ x: 0, y: 0 }, []), Infinity);
 });
+test('khung chỉ báo Jarvis: bằng khung người dùng đang bật, không lấy cỡ cũ của cùng loại, tôn trọng cỡ đã kéo', function () {
+  const u = { uid: 'a', id: 'bubble' }, w = { uid: 'b', id: 'macd' }, j1 = { uid: 'jv_1', id: 'rsi' }, j2 = { uid: 'jv_2', id: 'sqz' };
+  assert.deepStrictEqual(T.jarvisPaneH([u, j1], { a: 96 }, { rsi: 260 }), { jv_1: 96 });
+  assert.deepStrictEqual(T.jarvisPaneH([u, w, j1, j2], { a: 150, b: 120, jv_1: 96 }, { 'jv:sqz': 200 }), { jv_1: 120, jv_2: 200 });
+  assert.deepStrictEqual(T.jarvisPaneH([j1, j2], {}, { rsi: 260 }), { jv_1: 96, jv_2: 96 });
+  assert.deepStrictEqual(T.jarvisPaneH([u], { a: 96 }, null), {});
+});
+test('kéo nét: giá ghi trong nhãn đổi theo, số khác giữ nguyên', function () {
+  const R = T.relabelPrice;
+  eq(R('Đáy 28/12: 14,7', [14.7, 14.7], [15.92, 15.92]), 'Đáy 28/12: 15,92');
+  eq(R('Đáy tháng 3 vừa thủng 1582', [1582, 1582], [1507.757, 1507.757]), 'Đáy tháng 3 vừa thủng 1508');
+  eq(R('Đỡ kế tiếp 13,1-13,7', [13.7, 13.1], [14.2, 13.6]), 'Đỡ kế tiếp 13,6-14,2');
+  eq(R('Cản 1.556,9', [1556.94], [1600]), 'Cản 1.600,0');
+  eq(R('Hồi 45% trong 14 phiên, MA20, KL gấp 1,9 lần', [45, 14, 20, 1.9], [50, 15, 21, 2]), 'Hồi 45% trong 14 phiên, MA20, KL gấp 1,9 lần');
+  eq(R('Cản gần 16,05', [17, 17], [18, 18]), 'Cản gần 16,05');
+  eq(R('Cản 16,05', [16.05, 16.05], [16.05, 16.05]), 'Cản 16,05');
+});
+test('nét Jarvis bản cũ: không hiện lại, bỏ khỏi hình lưu ở máy, nét vẽ tay và nét bản mới giữ nguyên', function () {
+  const pt = [{ timestamp: 1, value: 2 }], items = [{ name: 'priceLine', points: pt }, { name: 'vstAutoLine', points: pt, extendData: { src: 'jv:tqranx-3' } }, { name: 'vstAutoLine', points: pt, extendData: { src: 'jv:tqrjb9-1' } }], keep = VST.jarvis, had = globalThis.localStorage, bag = {};
+  globalThis.localStorage = { getItem: (k) => (k in bag ? bag[k] : null), setItem: (k, v) => { bag[k] = String(v); }, removeItem: (k) => { delete bag[k]; } };
+  localStorage.setItem('vst.drawings.v1', JSON.stringify({ VCI: items })); VST.jarvis = { replaced: (s, src) => s === 'VCI' && src === 'jv:tqranx-3' };
+  eq(VST.ChartView.sweepReplaced('VCI'), 1); eq(VST.ChartView.sweepReplaced('VCI'), 0); assert.deepStrictEqual(JSON.parse(localStorage.getItem('vst.drawings.v1')).VCI, [items[0], items[2]]); VST.jarvis = keep; globalThis.localStorage = had;
+});
+test('nét vừa kéo không tự khóa: mẫu hình AI Art / Jarvis mặc định khóa nên phải ghi rõ lock', function () {
+  const o = (d) => VST.ChartView.prototype._overlay.call({ _toolPrefs: { magnet: 'normal' }, _visOk: () => true }, d).lock;
+  eq(o({ name: 'vstAutoZone', points: [] }), false); eq(o({ name: 'vstAutoZone', points: [], lock: true }), true);
+});
 test('ChartView: hàm chung cho lớp Jarvis chạy được khi chưa có ô nào', function () {
   // Danh sách ô là Set (không có filter / some): lỗi này từng làm hỏng nét Jarvis và báo lỗi mỗi lần đổi mã.
   assert.deepStrictEqual(VST.ChartView.symbols(), []);
