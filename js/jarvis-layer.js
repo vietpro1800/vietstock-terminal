@@ -2,9 +2,11 @@
 // (mục 19 supabase/schema.sql); file này tải về, giữ lựa chọn của người dùng và dựng hộp nút "Jarvis". Chỉ tài khoản quản trị (Jarvis chỉ ghi vào tài khoản đó).
 // - Mỗi mã một dòng: layer = { at, tf, day, close, note, items: [{ id, name, points, styles, extendData, ten, why, pct, vis }], studies: [{ id, params }] } do máy chủ ghi;
 //   state = { hide, off: [id nét đã xóa hoặc đã sửa thành hình của mình rồi xóa], studies: { uid: null | chỉ báo đã chỉnh }, back: [id lần xóa đã khôi phục] } do trang này ghi;
-//   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý, khôi phục được ở hộp Jarvis.
+//   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý, và nét Jarvis bản cũ đã được bản mới thay (kind 'cu'); khôi phục được ở hộp Jarvis.
+//   layer.gone = các bản vẽ trước đã bị thay; state.on = { at, ds } chỉ báo người dùng đang bật, để Jarvis chọn chỉ báo không trùng.
 // - Bài ý kiến ở bảng jarvis_notes (mục 20 schema.sql, mỗi mã nhiều bài), file này tải, xóa; js/jarvis-view.js hiện ở tab Jarvis cột phải.
-// - Vẽ: js/chart.js (_jarvisSpecs) dùng chung nhóm hình với AI Art. Kéo / đổi màu / sửa một nét thì nó thành hình vẽ của người dùng (dấu src 'jv:<id>'), Jarvis vẽ lại không đụng tới.
+// - Vẽ: js/chart.js (_jarvisSpecs) dùng chung nhóm hình với AI Art. Kéo / đổi màu / khóa / sửa một nét thì nó lưu cùng hình vẽ của người dùng (dấu src 'jv:<id>').
+//   Jarvis vẽ lại mã đó thì mọi nét mang dấu của bản cũ được thay, kể cả nét đã sửa (trigger ở mục 19 schema.sql + replaced ở đây); nhân bản hoặc khôi phục thì nét mất dấu, thành nét của người dùng.
 // - Hỏi máy chủ mỗi 20 giây khi trang đang hiện (chỉ cột giờ; có gì mới mới tải nội dung).
 // Hàm thuần (kiểm thử tests/jarvis-layer.test.js): view, userStudies, ago.
 window.VST = window.VST || {};
@@ -49,6 +51,11 @@ VST.jarvis = (function () {
     });
     return { list: mine, studies: ch };
   }
+
+  // src của một hình vẽ có thuộc bản vẽ Jarvis đã bị thay không. gone = layer.gone. Hàm thuần.
+  const tagOf = (src) => { const m = /^jv:([0-9a-z]{4,12})-\d+$/.exec(src || ''); return m ? m[1] : null; };
+  function isGone(gone, src) { const t = tagOf(src); return !!t && Array.isArray(gone) && gone.indexOf(t) >= 0; }
+  const replaced = (sym, src) => !!rows[sym] && isGone(obj(rows[sym].layer).gone, src);
 
   function ago(day, now) { const d = Math.floor((now - Date.parse(day)) / 86400000); return d >= OLD_DAYS ? 'Bản vẽ này đã ' + d + ' ngày. Nên nhờ Jarvis đọc lại nến và vẽ mới.' : ''; }
 
@@ -118,6 +125,8 @@ VST.jarvis = (function () {
     (r.data || []).forEach((x) => {
       const old = rows[x.symbol], n = (x.trash || []).length; if (old && JSON.stringify(old.trash) !== JSON.stringify(x.trash) && n) dropped = true;
       put(x); list.forEach((q) => { if (q.symbol === x.symbol) { q.updated_at = x.updated_at; q.at = obj(x.layer).at; } });
+      if (!old && opts && opts.studies && x.symbol === active()) noteStudies(x.symbol, opts.studies());
+      if (CV().sweepReplaced) CV().sweepReplaced(x.symbol); // Jarvis đã vẽ lại: bỏ nét bản cũ mà máy này còn giữ
       const unseen = !!x.v && CV().symbols().indexOf(x.symbol) >= 0 && seen(x.symbol, x.v.at); // bản vẽ chưa xem lần nào ở máy này: thu phóng cho thấy trọn các nét
       CV().refreshJarvis([x.symbol], unseen || !!(fresh && fresh.indexOf(x.symbol) >= 0));
     });
@@ -143,12 +152,25 @@ VST.jarvis = (function () {
   function studies(sym, after) {
     const r = rows[sym]; if (!r || !r.v || r.v.hide) return after.filter((x) => !/^jv_/.test(x.uid));
     const norm = VST.chartStudies.normalizeList(r.v.studies), shown = norm.filter((b) => (CV().shows ? CV().shows(sym, b.uid) : true)), q = userStudies(shown, after);
+    noteStudies(sym, q.list);
     if (Object.keys(q.studies).length) { r.state = Object.assign({}, obj(r.state), { studies: Object.assign({}, obj(obj(r.state).studies), q.studies) }); put(r); clearTimeout(saving[sym]); saving[sym] = setTimeout(() => save(sym), 400); renderPanel(); }
     return q.list;
   }
+  // Khôi phục nét Jarvis bản cũ: bỏ dấu nguồn để nó là nét của người dùng, lần vẽ sau không thay nữa.
+  function free(sym, d) {
+    if (!d || !d.extendData || !replaced(sym, d.extendData.src)) return d;
+    const e = Object.assign({}, d.extendData); delete e.src; const o = Object.assign({}, d, { extendData: e }); if (!Object.keys(e).length) delete o.extendData; return o;
+  }
+  // Ghi tên các chỉ báo người dùng đang bật (không tính của Jarvis) vào dòng của mã để Jarvis tránh chọn trùng. Chỉ khi mở mã hoặc đổi chỉ báo.
+  function noteStudies(sym, list) {
+    const r = rows[sym]; if (!r || !VST.chartStudies) return;
+    const ds = VST.chartStudies.normalizeList(list || []).filter((x) => !/^jv_/.test(x.uid) && !x.hidden).map((x) => VST.chartStudies.get(x.id).name + ' [' + x.id + ']').slice(0, 25);
+    if (JSON.stringify(obj(obj(r.state).on).ds) === JSON.stringify(ds)) return;
+    r.state = Object.assign({}, obj(r.state), { on: { at: new Date().toISOString(), ds: ds } }); clearTimeout(saving[sym]); saving[sym] = setTimeout(() => save(sym), 400);
+  }
   function restore(sym, id) {
     const r = rows[sym], t = r && (r.trash || []).find((x) => x.id === id); if (!t) return;
-    const n = CV().addDrawings(sym, t.items); set(sym, { back: strs(obj(r.state).back).concat(id).slice(-40) });
+    const n = CV().addDrawings(sym, (t.items || []).map((d) => free(sym, d))); set(sym, { back: strs(obj(r.state).back).concat(id).slice(-40) });
     if (opts.notice) opts.notice(n ? 'Đã khôi phục ' + n + ' nét vẽ trên ' + sym + '.' : 'Các nét này đang có sẵn trên ' + sym + '.');
   }
 
@@ -174,10 +196,11 @@ VST.jarvis = (function () {
       if (scen.length) h += '<h4>Kịch bản</h4><ul class="jv-list">' + scen.map(li).join('') + '</ul>';
       if (net.length) h += '<h4>Nét vẽ</h4><ul class="jv-list">' + net.map(li).join('') + '</ul>';
       if (v.studyList.length && VST.chartStudies) h += '<p class="jv-meta">Chỉ báo Jarvis chọn: ' + v.studyList.map((x) => esc(VST.chartStudies.label(x))).join(', ') + '</p>';
-      h += '<p class="jv-meta">Kéo hoặc sửa một nét thì nét đó thành hình vẽ của bạn, Jarvis vẽ lại không đụng tới.</p>';
+      h += '<p class="jv-meta">Kéo, khóa hay sửa được từng nét. Khi Jarvis vẽ lại mã này, mọi nét Jarvis cũ được thay, kể cả nét bạn đã sửa. Cần lại nét cũ thì bấm Khôi phục ở cuối hộp này.</p>';
       h += '<div class="jv-foot">' + btn('hide', v.hide ? 'Hiện nét Jarvis' : 'Ẩn nét Jarvis') + (v.items.length ? btn('fit', 'Vừa khung') + btn('clear', 'Xóa hết nét Jarvis') : '') + (gone ? btn('all', 'Hiện lại ' + gone + ' nét đã xóa') : '') + '</div>';
     }
-    if (trash.length) h += '<h4>Nét của bạn Jarvis đã xóa</h4><ul class="jv-list">' + trash.map((t) => '<li><span><b>' + (t.items || []).length + ' nét, ' + time(t.at) + '</b><small>' + esc(t.why) + '</small></span>' + btn('restore', 'Khôi phục', t.id) + '</li>').join('') + '</ul>';
+    const bin = (title, l) => (l.length ? '<h4>' + title + '</h4><ul class="jv-list">' + l.map((t) => '<li><span><b>' + (t.items || []).length + ' nét, ' + time(t.at) + '</b><small>' + esc(t.why) + '</small></span>' + btn('restore', 'Khôi phục', t.id) + '</li>').join('') + '</ul>' : '');
+    h += bin('Nét của bạn Jarvis đã xóa', trash.filter((t) => t.kind !== 'cu')) + bin('Nét Jarvis bản cũ đã được thay', trash.filter((t) => t.kind === 'cu'));
     if (others.length) h += '<h4>Mã khác Jarvis đã vẽ</h4><div class="jv-syms">' + others.map((s) => btn('open', esc(name(s)), s)).join('') + '</div>';
     return h + '</div>';
   }
@@ -226,6 +249,7 @@ VST.jarvis = (function () {
     const open = CV().symbols(), want = list.filter((x) => open.indexOf(x.symbol) >= 0 && !rows[x.symbol]).map((x) => x.symbol);
     if (want.length) load(want).then(() => { renderBtn(); renderPanel(); }, () => {});
     openNotes().then(tell, () => {});
+    if (opts && opts.studies) noteStudies(active(), opts.studies());
   }
   // o = { button, symbol(): mã ô đang chọn, open(mã), notice(chữ), opinion(): mở tab Ý kiến Jarvis }; chỉ gọi cho tài khoản quản trị.
   function start(o) {
@@ -238,7 +262,7 @@ VST.jarvis = (function () {
   }
 
   return {
-    start: start, poll: poll, set: set, off: off, studies: studies, symbolChanged: symbolChanged,
+    start: start, poll: poll, set: set, off: off, studies: studies, replaced: replaced, isGone: isGone, free: free, symbolChanged: symbolChanged,
     of: (sym) => (rows[sym] && rows[sym].v) || null,
     row: (sym) => rows[sym] || null, ready: () => !first, onChange: (f) => { subs.push(f); }, written: () => index.map((x) => x.symbol).filter((x, i, l) => l.indexOf(x) === i),
     notes: (sym) => notes[sym] || null, newest: newest, moreNotes: moreNotes, removeNote: removeNote,

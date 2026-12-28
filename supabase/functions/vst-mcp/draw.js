@@ -3,7 +3,7 @@
 // qua VST.mcp.host.rpc: jarvis_read, jarvis_draw, jarvis_drop, jarvis_note, jarvis_notes. Trang web đọc và hiện: js/jarvis-layer.js + js/chart.js.
 //   doc_nen      nến + đỉnh đáy (ngày thật của từng điểm) + ATR.
 //   doc_net_ve   nét người dùng đã vẽ (đánh số), lớp Jarvis hiện có, nét đã xóa.
-//   ve_do_thi    thay lớp Jarvis của một mã: tối đa 20 nét kể cả kịch bản, 1–2 chỉ báo. Không đụng nét của người dùng. Kèm y_kien = bài hiện ở tab Jarvis cột phải
+//   ve_do_thi    thay lớp Jarvis của một mã, kể cả nét Jarvis bản trước mà người dùng đã chạm hay khóa: tối đa 20 nét kể cả kịch bản, 1–2 chỉ báo. Không đụng nét người dùng tự vẽ. Kèm y_kien = bài hiện ở tab Jarvis cột phải
 //                (js/jarvis-view.js), lưu thêm một dòng ở bảng jarvis_notes (mục 20), bài cũ giữ nguyên; số Xếp hạng cơ bản cạnh bài do máy chủ tự lấy (mine.js), không lấy từ chữ Jarvis viết.
 //   doc_y_kien   các bài đã lưu của một mã, giá từ đó tới nay, mức sai đã bị qua chưa (cùng phép tính với trang: VST.jarvisView.after).
 //   luu_y_kien   lưu một câu trả lời trong chat thành bài của mã, không đụng nét vẽ; chỉ khi chủ web bảo lưu.
@@ -99,11 +99,25 @@
       thieu: rows.length < n ? ['Nguồn chỉ có ' + rows.length + ' nến ' + K.TF[tf]] : [], luu_y: notes, nguon: source(d) };
   }
 
+  // ---------- Chọn chỉ báo ----------
+  const PICK = 'Chỉ báo chọn theo điều đang xảy ra ở mã này, ưu tiên nhóm Siêu chỉ báo, không lặp một chỉ báo cho mọi mã. Giá nén, chờ bung: sqz, sqzpro, wae. Quá đà, sắp đảo chiều: wavetrend, fisher. Đang có xu hướng, cần mức thoát: utbot, halftrend, chandelier, ssl, trendmagic. Dòng tiền, khối lượng: weis, cvd, rvol. Chất lượng xu hướng dài: minervini. rsi, qqe, lrsi cùng đo một thứ, chỉ dùng khi chính số đó là luận điểm. Hai chỉ báo không đo cùng một thứ và không trùng chỉ báo chủ web đang bật.';
+  // Chỉ báo đo cùng một thứ.
+  const KIN = [['sức mạnh giá kiểu RSI', ['rsi', 'bubble', 'stochrsi', 'lrsi', 'qqe', 'crsi']], ['nén và bung biến động', ['sqz', 'sqzpro', 'wae']], ['mức thoát theo ATR', ['utbot', 'halftrend', 'chandelier', 'supertrend', 'trendmagic', 'ssl', 'ckstop', 'volstop']],
+    ['dao động quá đà', ['wavetrend', 'fisher', 'stoch', 'stochmi', 'wr', 'cci', 'rci']], ['dòng tiền mua bán', ['cvd', 'obv', 'adl', 'cmf', 'mfi', 'klinger', 'chaikinosc']]];
+  function overlap(ids, on, warn) {
+    const nameOf = function (id) { const s = VST.chartStudies.get(id); return s ? s.name : id; }, mine = (on || []).map(function (t) { return (/\[([a-z0-9]+)\]$/.exec(String(t)) || [])[1]; }).filter(Boolean);
+    ids.forEach(function (id, i) {
+      const k = KIN.find(function (x) { return x[1].indexOf(id) >= 0; }), clash = function (o) { return o === id || (k && k[1].indexOf(o) >= 0); }, own = mine.find(clash), two = ids.slice(0, i).find(clash);
+      if (own) warn.push('Chỉ báo ' + nameOf(id) + ' trùng ý với ' + nameOf(own) + ' chủ web đang bật' + (k ? ' (cùng đo ' + k[0] + ')' : '') + '. Đổi sang chỉ báo khác rồi vẽ lại.');
+      if (two) warn.push('Hai chỉ báo ' + nameOf(two) + ' và ' + nameOf(id) + ' cùng đo ' + (k ? k[0] : 'một thứ') + '. Giữ một, đổi cái kia.');
+    });
+  }
+
   // ---------- 2. Đọc nét đang có ----------
   function describe(d, x, i) {
     const e = x.extendData, chu = typeof e === 'string' ? e : (e && (e.text || e.title)) || '', src = e && typeof e.src === 'string' ? e.src : '', pts = (x.points || []).slice(0, 14);
     return { so: i + 1, loai: NAMES[x.name] || x.name, chu: text(chu, 120) || undefined, diem: pts.map(function (p) { return { ngay: dayOf(p.timestamp / 1000), gia: show(d, p.value) }; }), so_diem: x.points && x.points.length > 14 ? x.points.length : undefined,
-      mau: x.styles && x.styles.line ? x.styles.line.color : undefined, khoa: x.lock || undefined, dang_an: x.hide || undefined, nguon_goc: /^jv:/.test(src) ? 'nét Jarvis, chủ web đã chỉnh lại' : src ? 'hình AI Art, chủ web đã chỉnh lại' : undefined };
+      mau: x.styles && x.styles.line ? x.styles.line.color : undefined, khoa: x.lock || undefined, dang_an: x.hide || undefined, nguon_goc: /^jv:/.test(src) ? 'nét Jarvis bản trước, chủ web đã chạm, khóa hoặc sửa; ve_do_thi sẽ thay' : src ? 'hình AI Art, chủ web đã chỉnh lại' : undefined };
   }
   const host = function () { if (!M.host || !M.host.rpc) throw bad('Chỗ này không có đường ghi lên đồ thị.'); return M.host; };
   const readAll = function (s) { return host().rpc('jarvis_read', { p_symbol: s }); };
@@ -125,9 +139,9 @@
   }
   async function existing(a, now) {
     const d = await load(a.ma, now, 4), q = await Promise.all([readAll(d.s), notesOf(d.s, 1).catch(function () { return {}; })]), r = q[0], one = (q[1].notes || [])[0], items = (r.items || []).map(function (x, i) { return describe(d, x, i); });
-    return { ma: d.s, don_vi: d.unit, dong_cua_cuoi: show(d, d.l[d.l.length - 1].close), nen_cuoi: d.last, net_cua_chu_web: items, lop_jarvis: layerOf(d, r), y_kien_gan_nhat: one ? opinionOf(d, one, now) : null, so_bai_y_kien: q[1].total,
-      da_xoa_gan_day: (r.trash || []).slice(-5).map(function (t) { return { luc: t.at, ly_do: t.why, net: (t.items || []).map(function (x) { return NAMES[x.name] || x.name; }) }; }), thieu: [],
-      luu_y: ['Nét của chủ web giữ nguyên khi ve_do_thi; nét nào thấy bất hợp lý thì nói với chủ web kèm lý do và hỏi trước, chỉ xoa_net_cu khi chủ web đồng ý.', 'Các bài ý kiến trước đó: doc_y_kien.'], nguon: 'Hình vẽ lưu trong tài khoản quản trị của web ThảoChi Stock' };
+    return { ma: d.s, don_vi: d.unit, dong_cua_cuoi: show(d, d.l[d.l.length - 1].close), nen_cuoi: d.last, net_cua_chu_web: items, lop_jarvis: layerOf(d, r), chi_bao_chu_web_dang_bat: r.on && Array.isArray(r.on.ds) ? r.on.ds : null, y_kien_gan_nhat: one ? opinionOf(d, one, now) : null, so_bai_y_kien: q[1].total,
+      da_xoa_gan_day: (r.trash || []).slice(-5).map(function (t) { return { luc: t.at, ly_do: t.why, net: (t.items || []).map(function (x) { return NAMES[x.name] || x.name; }) }; }), thieu: r.on ? [] : ['Chỉ báo chủ web đang bật: web chưa ghi, có sau lần chủ web mở mã này'],
+      luu_y: ['Nét có nguon_goc là nét Jarvis bản trước sẽ được thay khi ve_do_thi (web giữ bản khôi phục): nét nào còn đúng thì gửi lại trong net. Nét chủ web tự vẽ giữ nguyên; nét nào thấy bất hợp lý thì nói với chủ web kèm lý do và hỏi trước, chỉ xoa_net_cu khi chủ web đồng ý.', PICK, 'Các bài ý kiến trước đó: doc_y_kien.'], nguon: 'Hình vẽ lưu trong tài khoản quản trị của web ThảoChi Stock' };
   }
 
   // ---------- 3. Vẽ ----------
@@ -293,7 +307,7 @@
     if (!Array.isArray(net) || !Array.isArray(sc) || !Array.isArray(cb)) throw bad('net, kich_ban, chi_bao là danh sách.');
     if (a.xoa_het === true) {
       await host().rpc('jarvis_draw', { p_symbol: d.s, p_layer: {} });
-      return { ma: d.s, ket_qua: 'Đã gỡ hết nét của Jarvis trên ' + d.s + '. Nét chủ web tự vẽ hoặc đã chỉnh và các bài ý kiến vẫn còn.', thieu: [], nguon: 'web ThảoChi Stock' };
+      return { ma: d.s, ket_qua: 'Đã gỡ hết nét của Jarvis trên ' + d.s + '. Nét chủ web tự vẽ và các bài ý kiến vẫn còn.', thieu: [], nguon: 'web ThảoChi Stock' };
     }
     if (!net.length && !sc.length) throw bad('Chưa có nét nào. Muốn gỡ hết nét của Jarvis thì gọi xoa_het = true.');
     if (net.length + sc.length > MAX) throw bad('Tối đa ' + MAX + ' nét kể cả kịch bản, đã nhận ' + (net.length + sc.length) + '. Bỏ bớt nét ít ý nghĩa; thường 5 đến 12 nét là đủ.');
@@ -304,6 +318,8 @@
     apart(d, paths);
     const tag = Math.floor(now / 1000).toString(36); items.forEach(function (x, i) { x.id = tag + '-' + (i + 1); });
     const studies = cb.map(function (t) { const r = K.readStudy(t); if (r.s.ext) throw bad(r.s.name + ' cần thêm nguồn khác nên chưa bật từ đây được.'); return { id: r.s.id, params: r.params }; });
+    const before = await readAll(d.s).catch(function () { return {}; }), old = (before.items || []).filter(function (x) { return x && x.extendData && /^jv:/.test(x.extendData.src || ''); }).length;
+    overlap(studies.map(function (x) { return x.id; }), before.on && before.on.ds, D.warn);
     const last = d.l[d.l.length - 1], note = text(a.nhan_dinh, 1500);
     if (!note) throw bad('Thiếu nhan_dinh (2 đến 4 câu: đang ở đâu, điều gì xác nhận, điều gì làm hỏng nhận định).');
     const view = readView(D, d, a.y_kien);
@@ -312,7 +328,7 @@
     const kept = view ? await keep(d, 've', view, a.sua_bai_vua_luu === true, D.warn) : null;
     const mine = await readAll(d.s).catch(function () { return {}; });
     return { ma: d.s, ket_qua: 'Đã vẽ ' + items.length + ' nét lên Đồ thị kỹ thuật của tài khoản quản trị' + (studies.length ? ', bật ' + studies.map(function (x) { return VST.chartStudies.label(x); }).join(' và ') : '') + '.', ve_luc: at, don_vi: d.unit,
-      net: items.map(function (x) { return { id: x.id, ten: x.ten, loai: NAMES[x.name], diem: x.points.length }; }), net_cua_chu_web_giu_nguyen: (mine.items || []).length,
+      net: items.map(function (x) { return { id: x.id, ten: x.ten, loai: NAMES[x.name], diem: x.points.length }; }), net_cua_chu_web_giu_nguyen: (mine.items || []).length, net_jarvis_ban_cu_da_thay: old || undefined,
       y_kien: !view ? undefined : { da_luu: kept, quan_diem: STANCE[view.stance], gia_luc_viet: show(d, view.close), so_hien_canh_bai: view.rank ? { ky_so_lieu: view.rank.q, gia_tri_hop_ly_dong: view.rank.fair == null ? null : Math.round(view.rank.fair * 1000), chenh_so_gia_pct: view.rank.up, pe: view.rank.pe, pb: view.rank.pb, diem: view.rank.score, hang_trong_nganh: view.rank.sectorPos } : null, bao_cao_quy_moi_nhat: view.q, thieu: view.miss || [] }, xem_tai: 'https://vietpro1800.github.io/vietstock-terminal/?symbol=' + d.s,
       canh_bao: D.warn, thieu: [], luu_y: [d.live ? 'Nến cuối đang chạy, kịch bản nối từ giá lúc này.' : 'Kịch bản nối từ giá đóng cửa ' + d.last + '.', 'Đồ thị đang mở tự hiện nét mới trong khoảng nửa phút.'].concat(D.warn.length ? ['Có cảnh báo: sửa rồi vẽ lại, nét mới thay nét này; gửi sua_bai_vua_luu = true để sửa luôn bài vừa lưu, không thêm bài trùng.'] : []), nguon: source(d) + '; ghi vào lớp hình của Jarvis trên web' };
   }
@@ -362,13 +378,13 @@
     { name: 'doc_nen', title: 'Đọc nến để vẽ', run: candles, inputSchema: obj({ ma: MA, khung: TF, so_nen: { type: 'integer', minimum: 1, maximum: 260, description: 'Số nến gần nhất, mặc định 130' } }, ['ma']),
       description: 'Nến ngày, tuần hoặc tháng của một mã Việt Nam, Mỹ, coin, vàng, ngoại hối, kèm các đỉnh đáy đã tính sẵn (đúng ngày, đúng giá) và ATR. Gọi trước khi vẽ; điểm neo của nét vẽ lấy từ đỉnh đáy này.' },
     { name: 'doc_net_ve', title: 'Đọc nét đang có trên đồ thị', run: existing, inputSchema: obj({ ma: MA }, ['ma']),
-      description: 'Các nét chủ web đã vẽ tay trên Đồ thị kỹ thuật của một mã (đánh số), lớp hình Jarvis đang có và nét mới xóa. Gọi trước khi vẽ để không vẽ trùng và để góp ý nét chưa hợp lý.' },
+      description: 'Các nét chủ web đã vẽ tay trên Đồ thị kỹ thuật của một mã (đánh số), lớp hình Jarvis đang có, chỉ báo chủ web đang bật và nét mới xóa. Gọi trước khi vẽ để không vẽ trùng và để góp ý nét chưa hợp lý.' },
     { name: 've_do_thi', title: 'Vẽ lên Đồ thị kỹ thuật', run: draw, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
-      description: 'Vẽ lớp hình của Jarvis cho một mã lên Đồ thị kỹ thuật của chủ web kèm bài ý kiến (y_kien) ở tab Jarvis. Nét mới thay nét Jarvis trước đó; bài mới thêm lên trên, các bài cũ giữ nguyên; nét chủ web tự vẽ giữ nguyên. Luôn gửi y_kien cùng bản vẽ; cổ phiếu Việt Nam thì đọc xep_hang_co_ban, ket_qua_quy (cần thì dai_dinh_gia) trước để viết phần cơ bản. Vẽ vừa đủ, thường 5 đến 12 nét, tối đa 20 kể cả kịch bản. Không vẽ đường ngang ở một mức giá (đáy cũ, đỉnh cũ, đáy phiên, mốc đo…), kể cả bằng duong_xu_huong hai điểm bằng giá: chủ web thấy không có ý nghĩa; muc_ngang chỉ dùng khi chủ web bảo vẽ đúng mức đó. Mức giá cần nhắc thì viết trong nhan_dinh. Loại nét và số điểm: ' + Object.keys(KINDS).filter(function (k) { return !KINDS[k].asked; }).map(function (k) { return k + ' (' + KINDS[k].diem + ')'; }).join('; ') + '. ' + SCEN + ' Web tự ghi "Jarvis ước lượng" cạnh phần trăm.',
+      description: 'Vẽ lớp hình của Jarvis cho một mã lên Đồ thị kỹ thuật của chủ web kèm bài ý kiến (y_kien) ở tab Jarvis. Nét mới thay mọi nét Jarvis trước đó, kể cả nét chủ web đã chạm hay khóa; bài mới thêm lên trên, các bài cũ giữ nguyên; nét chủ web tự vẽ giữ nguyên. Luôn gửi y_kien cùng bản vẽ; cổ phiếu Việt Nam thì đọc xep_hang_co_ban, ket_qua_quy (cần thì dai_dinh_gia) trước để viết phần cơ bản. Vẽ vừa đủ, thường 5 đến 12 nét, tối đa 20 kể cả kịch bản. Không vẽ đường ngang ở một mức giá (đáy cũ, đỉnh cũ, đáy phiên, mốc đo…), kể cả bằng duong_xu_huong hai điểm bằng giá: chủ web thấy không có ý nghĩa; muc_ngang chỉ dùng khi chủ web bảo vẽ đúng mức đó. Mức giá cần nhắc thì viết trong nhan_dinh. Loại nét và số điểm: ' + Object.keys(KINDS).filter(function (k) { return !KINDS[k].asked; }).map(function (k) { return k + ' (' + KINDS[k].diem + ')'; }).join('; ') + '. ' + SCEN + ' Web tự ghi "Jarvis ước lượng" cạnh phần trăm.',
       inputSchema: obj({ ma: MA, khung: TF, nhan_dinh: str('2 đến 4 câu nhận định hiện cạnh đồ thị: đang ở đâu, điều gì xác nhận, điều gì làm hỏng'),
         net: { type: 'array', maxItems: MAX, items: obj({ loai: { type: 'string', enum: Object.keys(KINDS) }, diem: DIEM, chu: str('Nhãn ngắn trên hình, dưới 30 ký tự; ghi giá như đồ thị (cổ phiếu Việt Nam theo nghìn đồng), ví dụ "Đỉnh thấp dần" hoặc "Cản 26,9 - 27,5"'), ly_do: str('Vì sao vẽ nét này, một câu'), mau: MAU, net_dut: { type: 'boolean' }, keo_dai: { type: 'boolean', description: 'duong_xu_huong: kéo dài sang phải, mặc định có' }, nhan: { type: 'array', items: { type: 'string' }, description: 'mau_hinh: tên từng điểm' } }, ['loai', 'diem', 'ly_do']) },
         kich_ban: { type: 'array', maxItems: MAX_SCEN, items: obj({ ten: str('Tên ngắn: Tăng, Đi ngang, Giảm…'), xac_suat: { type: 'integer', minimum: 1, maximum: 99, description: 'Phần trăm Jarvis tự ước lượng, tổng không quá 100' }, ly_do: str('Căn cứ của ước lượng, một hai câu'), diem: Object.assign({}, DIEM, { minItems: SCEN_FROM, maxItems: SCEN_TO, description: SCEN }), mau: MAU }, ['ten', 'xac_suat', 'ly_do', 'diem']) },
-        chi_bao: { type: 'array', maxItems: 2, items: { type: 'string' }, description: 'Một hoặc hai chỉ báo hợp với nhận định, ghi như chi_bao_ky_thuat: "rsi(14)", "ema(50)"' }, 
+        chi_bao: { type: 'array', maxItems: 2, items: { type: 'string' }, description: 'Một hoặc hai chỉ báo làm rõ nhận định. ' + PICK + ' Ghi mã chỉ báo, tham số để trong ngoặc nếu đổi: "sqz", "wavetrend(10,21)", "weis"' },
         y_kien: Object.assign(obj({ quan_diem: { type: 'string', enum: Object.keys(STANCE), description: 'mua, cho (chờ) hoặc tranh (tránh)' }, tom_tat: str('Một câu dưới 160 ký tự: quan điểm và lý do chính'),
           ky_thuat: str('1 đến 3 đoạn, khoảng 400 đến 1.200 ký tự: xu hướng, vùng giá cần theo dõi, khớp với nét vừa vẽ. Đoạn cách nhau bằng xuống dòng, không dùng ký hiệu định dạng; giá cổ phiếu Việt Nam ghi nghìn đồng như đồ thị'),
           co_ban: str('Chỉ cổ phiếu Việt Nam, 2 đến 3 đoạn, khoảng 500 đến 1.500 ký tự, viết từ xep_hang_co_ban và ket_qua_quy: chất lượng lợi nhuận, nợ, so với ngành; giá trị hợp lý có đáng tin không và vì sao (các phương pháp có chênh nhau nhiều không, lợi nhuận có khoản bất thường không). Nêu kỳ số liệu; số thiếu thì ghi thiếu'),

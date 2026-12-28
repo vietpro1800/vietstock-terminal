@@ -11,7 +11,7 @@
 </head>
 <body class="dash fa">
   <!-- Trang thử lớp hình Jarvis, không đăng nhập, không máy chủ: nến thật VNDirect (?s=HPG, mặc định) hoặc nến giả (?demo=1); nét vẽ mẫu đặt theo đỉnh đáy của chính dãy nến.
-       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?old=1 kịch bản kiểu cũ (3 điểm, lưu nét đứt) để xem bản vẽ trước đây còn hiện đúng; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
+       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?old=1 kịch bản kiểu cũ (3 điểm, lưu nét đứt) để xem bản vẽ trước đây còn hiện đúng; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?st=sqz,weis chỉ báo Jarvis chọn (mặc định rsi); ?mine=bubble,macd chỉ báo người dùng đang bật; ?oldh=1 giả máy từng kéo khung RSI cao 260px; ?again=1 Jarvis vẽ rồi người dùng khóa mọi nét, sau đó Jarvis vẽ lại hai lần (nét cũ phải được thay); ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
   <main class="fa-layout"><section class="fa-main panel" id="box">
     <div class="fa-toolbar"><button id="jarvis-btn" type="button" class="fa-ind-btn fa-auto-btn" hidden>Jarvis <b class="ca-count" hidden></b></button></div>
     <div class="fa-body"><div id="draw-tools" class="fa-tools draw-tools"></div><div id="chart-grid" class="fa-grid" data-layout="1"></div></div>
@@ -73,10 +73,23 @@
       document.getElementById('chart-grid').appendChild(el); const tools = document.createElement('div'); tools.className = 'fa-tset'; document.getElementById('draw-tools').appendChild(tools);
       const k = Q.get('tf') || 'D', tf = VST.config.timeframes[k], W = (l) => { const o = []; let g = null, key = null; l.forEach((b) => { const w = Math.floor((b.time / 86400 + 3) / 7); if (w !== key) { key = w; g = Object.assign({}, b); o.push(g); } else { g.high = Math.max(g.high, b.high); g.low = Math.min(g.low, b.low); g.close = b.close; g.volume += b.volume; } }); return o; };
       const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true, isActive: () => true, onStudiesChange: (l) => { window.__saved = VST.jarvis.studies(SYM, l); } });
-      view.setIndicators({ ma20: true, vol: true }); view.setPrecision(2); view.setData(SYM, k === 'W' ? W(bars) : bars, tf); window.__view = view;
+      if (Q.get('oldh')) localStorage.setItem('vst.chart.paneh.v1', JSON.stringify({ rsi: 260 })); else localStorage.removeItem('vst.chart.paneh.v1');
+      if (Q.get('mine')) view.setStudies(['sma', 'vol'].concat(Q.get('mine').split(',')).map((id, i) => ({ uid: 'u' + i, id: id, params: VST.chartStudies.defaults(id) }))); else view.setIndicators({ ma20: true, vol: true }); view.setPrecision(2); view.setData(SYM, k === 'W' ? W(bars) : bars, tf); window.__view = view;
       const note = 'Giá đang ở giữa vùng cầu và kháng cự. Vượt kháng cự kèm khối lượng thì nhịp tăng được xác nhận. Đóng cửa dưới vùng cầu thì nhận định này hỏng.';
-      VST.jarvis.demo({ symbol: SYM, updated_at: 'x', layer: { v: 1, at: new Date().toISOString(), tf: 'D', day: new Date(T(n - 1)).toISOString().slice(0, 10), close: c, note: note, items: items, studies: [{ id: 'rsi', params: VST.chartStudies.defaults('rsi') }] }, state: {}, trash: [{ id: 't1', at: new Date().toISOString(), why: 'Mức này đã bị phá', yes: 'ừ', items: [{ name: 'horizontalStraightLine', points: [{ timestamp: T(n - 60), value: c * 1.06 }] }] }] },
+      VST.jarvis.demo({ symbol: SYM, updated_at: 'x', layer: { v: 1, at: new Date().toISOString(), tf: 'D', day: new Date(T(n - 1)).toISOString().slice(0, 10), close: c, note: note, items: items, studies: (Q.get('st') || 'rsi').split(',').map((id) => ({ id: id, params: VST.chartStudies.defaults(id) })) }, state: {}, trash: [{ id: 't1', at: new Date().toISOString(), why: 'Mức này đã bị phá', yes: 'ừ', items: [{ name: 'horizontalStraightLine', points: [{ timestamp: T(n - 60), value: c * 1.06 }] }] }] },
         { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: (s) => alert(s), notice: (t) => { const e = document.getElementById('notice'); e.textContent = t; e.hidden = false; }, others: [{ symbol: 'VCB', at: '1', updated_at: '1' }, { symbol: 'BTCUSD', at: '1', updated_at: '1' }] });
+      // Như máy chủ (jarvis_draw + trigger chart_drawings_sweep): bản mới có mã nét mới, bản cũ vào gone.
+      if (Q.get('again')) {
+        const J = VST.jarvis, base = J.row(SYM), wait = (t) => new Promise((f) => setTimeout(f, t)), G = 'auto', gone = []; let tag = 'thu';
+        items.forEach((x, i) => { x.id = 'lan00-' + (i + 1); }); tag = 'lan00'; J.demo(Object.assign({}, base), { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: () => {}, notice: () => {} }); await wait(1500);
+        for (let k = 1; k <= 2; k++) {
+          view.chart.getOverlays({ groupId: G }).forEach((o) => { const m = view._own(o); if (m && m.id !== o.id) view.chart.overrideOverlay({ id: m.id, lock: true }); }); view._saveDrawings(); // người dùng khóa từng nét
+          const locked = view.chart.getOverlays({ groupId: 'drawings' }).length; await wait(800); gone.push(tag); tag = 'lan0' + k;
+          const next = items.map((x, i) => Object.assign({}, x, { id: tag + '-' + (i + 1), points: x.pct ? x.points.map((p, n) => (n ? { timestamp: p.timestamp, value: p.value * (1 + k * 0.01) } : p)) : x.points }));
+          J.demo(Object.assign({}, base, { layer: Object.assign({}, base.layer, { at: 'lan' + k, items: next, gone: gone.slice() }) }), { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: () => {}, notice: () => {} }); VST.ChartView.sweepReplaced(SYM); await wait(1500);
+          const e = document.getElementById('notice'); e.hidden = false; e.textContent = 'Lần vẽ lại ' + k + ': trước đó đã khóa ' + locked + ' nét; nay còn ' + view.chart.getOverlays({ groupId: 'drawings' }).length + ' nét cũ, ' + view.chart.getOverlays({ groupId: G }).length + ' nét mới.';
+        }
+      }
       if (Q.get('panel')) document.getElementById('jarvis-btn').click();
     })();
   </script>

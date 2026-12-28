@@ -1851,9 +1851,13 @@ select cron.schedule('daily-scan', '* 9-15 * * 1-5', 'select public.daily_tick()
 -- 19. Lớp hình của Jarvis trên Đồ thị kỹ thuật (edge function vst-mcp ghi, dashboard.html đọc: js/jarvis-layer.js) --
 -- Claude của chủ web vẽ qua máy chủ MCP. Mỗi mã một dòng, chỉ của tài khoản quản trị:
 --   layer = bản vẽ Jarvis vừa gửi { v, at, items, studies, note, view (ý kiến đi kèm)… }, chỉ máy chủ ghi (jarvis_draw);
---   state = lựa chọn của người dùng trên web { hidden, off: [id nét đã xóa], studies, back: [id lần xóa đã khôi phục] }, chủ dòng tự ghi; vẽ mới thì làm lại từ đầu, giữ `back`;
---   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý (jarvis_drop), giữ 20 lần gần nhất để khôi phục trên web.
--- Nét người dùng tự vẽ vẫn ở chart_drawings; jarvis_drop là đường duy nhất máy chủ MCP chạm vào bảng đó và luôn chép nét bị xóa vào trash trong cùng một giao dịch.
+--   state = lựa chọn của người dùng trên web { hidden, off: [id nét đã xóa], studies, back: [id lần xóa đã khôi phục],
+--     on: { at, ds: [tên chỉ báo người dùng đang bật] } }, chủ dòng tự ghi; vẽ mới thì làm lại từ đầu, giữ `back`, `on`;
+--   trash = nét đã xóa, khôi phục được trên web: nét của người dùng mà Jarvis xóa sau khi được đồng ý (jarvis_drop, giữ 20 lần gần nhất),
+--     và nét Jarvis bản cũ bị bản vẽ mới thay (kind = 'cu', giữ 5 lần gần nhất).
+-- Nét Jarvis người dùng đã chạm, khóa hay sửa nằm ở chart_drawings với dấu extendData.src = 'jv:<bản vẽ>-<số>'. Jarvis vẽ lại thì bản vẽ trước ghi vào layer.gone,
+-- trigger chart_drawings_sweep chuyển mọi nét mang dấu các bản đó sang trash (cả khi máy nào đó đưa nét cũ lên muộn). Nét người dùng tự vẽ không có dấu này nên không bao giờ bị đụng.
+-- jarvis_drop là đường duy nhất xóa nét người dùng tự vẽ và luôn chép nét bị xóa vào trash trong cùng một giao dịch.
 create table if not exists public.jarvis_layers (
   user_id     uuid not null references auth.users (id) on delete cascade,
   symbol      text not null check (symbol ~ '^[A-Z0-9.^=_-]{1,16}$'),
@@ -1931,13 +1935,93 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'items', coalesce(d.items, '[]'::jsonb), 'items_at', d.updated_at,
-    'layer', coalesce(j.layer, '{}'::jsonb), 'state', coalesce(j.state, '{}'::jsonb), 'trash', coalesce(j.trash, '[]'::jsonb))
+    'layer', coalesce(j.layer, '{}'::jsonb), 'state', coalesce(j.state, '{}'::jsonb), 'trash', coalesce(j.trash, '[]'::jsonb),
+    -- Chỉ báo người dùng đang bật: của chính mã này, chưa có thì lần ghi gần nhất ở mã khác (thường dùng chung một bộ).
+    'on', coalesce(j.state -> 'on', (select l.state -> 'on' from public.jarvis_layers l where l.user_id = o.id and l.state ? 'on' order by l.state -> 'on' ->> 'at' desc limit 1)))
   from (select public.jarvis_owner() as id) o
   left join public.chart_drawings d on d.user_id = o.id and d.symbol = p_symbol
   left join public.jarvis_layers j on j.user_id = o.id and j.symbol = p_symbol;
 $$;
 
--- Thay bản vẽ của Jarvis cho một mã. Không đụng nét người dùng tự vẽ.
+-- Bản vẽ của một nét: 'jv:tqranx-3' hoặc 'tqranx-3' → 'tqranx'; không phải nét Jarvis thì null.
+create or replace function public.jarvis_tag(p_src text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select substring(p_src from '^(?:jv:)?([0-9a-z]{4,12})-[0-9]+$');
+$$;
+
+-- Thêm một lần xóa vào trash: giữ 20 lần xóa nét của người dùng và 5 lần thay nét Jarvis cũ, mới ở cuối.
+create or replace function public.jarvis_bin(p_trash jsonb, p_add jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(e order by k), '[]'::jsonb)
+  from (
+    select e, k, row_number() over (partition by coalesce(e ->> 'kind', '') = 'cu' order by k desc) as n, coalesce(e ->> 'kind', '') = 'cu' as cu
+    from jsonb_array_elements(p_trash || jsonb_build_array(p_add)) with ordinality as x(e, k)
+  ) q
+  where n <= case when cu then 5 else 20 end;
+$$;
+
+-- Hình vẽ của người dùng sắp lưu: rút các nét Jarvis thuộc bản vẽ đã bị thay ra, chép vào trash (nét đã chép rồi thì thôi).
+create or replace function public.sweep_jarvis_strokes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  j public.jarvis_layers;
+  old_ones jsonb;
+  kept jsonb;
+  fresh jsonb;
+begin
+  if new.items::text not like '%"jv:%' then
+    return new;
+  end if;
+  select * into j from public.jarvis_layers where user_id = new.user_id and symbol = new.symbol for update;
+  if not found or jsonb_typeof(j.layer -> 'gone') is distinct from 'array' then
+    return new;
+  end if;
+  select coalesce(jsonb_agg(e order by k) filter (where g), '[]'::jsonb), coalesce(jsonb_agg(e order by k) filter (where not g), '[]'::jsonb)
+    into old_ones, kept
+    from (
+      select e, k, coalesce(e -> 'extendData' ->> 'src' like 'jv:%' and (j.layer -> 'gone') ? public.jarvis_tag(e -> 'extendData' ->> 'src'), false) as g
+      from jsonb_array_elements(new.items) with ordinality as x(e, k)
+    ) q;
+  if jsonb_array_length(old_ones) = 0 then
+    return new;
+  end if;
+  select coalesce(jsonb_agg(o), '[]'::jsonb) into fresh
+    from jsonb_array_elements(old_ones) as o
+    where not exists (select 1 from jsonb_array_elements(j.trash) as t, jsonb_array_elements(t -> 'items') as i where t ->> 'kind' = 'cu' and i = o);
+  if jsonb_array_length(fresh) > 0 then
+    update public.jarvis_layers
+      set trash = public.jarvis_bin(j.trash, jsonb_build_object('id', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), 'at', clock_timestamp(), 'kind', 'cu', 'why', 'Jarvis vẽ lại nên nét của bản cũ được thay', 'items', fresh))
+      where user_id = new.user_id and symbol = new.symbol;
+  end if;
+  new.items := kept;
+  return new;
+end;
+$$;
+
+revoke execute on function public.jarvis_tag(text) from public, anon, authenticated;
+revoke execute on function public.jarvis_bin(jsonb, jsonb) from public, anon, authenticated;
+revoke execute on function public.sweep_jarvis_strokes() from public, anon, authenticated;
+
+-- Tên xếp sau chart_drawings_prepare (trigger chạy theo thứ tự tên): user_id đã được đặt xong.
+drop trigger if exists chart_drawings_sweep on public.chart_drawings;
+create trigger chart_drawings_sweep
+  before insert or update on public.chart_drawings
+  for each row execute function public.sweep_jarvis_strokes();
+
+-- Thay bản vẽ của Jarvis cho một mã, kể cả nét Jarvis người dùng đã chạm hay khóa (chuyển sang trash). Không đụng nét người dùng tự vẽ.
+-- layer.gone = các bản vẽ đã bị thay (40 bản gần nhất).
 create or replace function public.jarvis_draw(p_symbol text, p_layer jsonb)
 returns timestamptz
 language plpgsql
@@ -1947,17 +2031,38 @@ as $$
 declare
   u uuid := public.jarvis_owner();
   t timestamptz;
+  mine jsonb;
+  tags jsonb;
 begin
   if not exists (select 1 from public.jarvis_layers where user_id = u and symbol = p_symbol)
      and (select count(*) from public.jarvis_layers where user_id = u) >= 300 then
     raise exception 'Jarvis đã vẽ 300 mã, chưa vẽ thêm mã mới được.' using errcode = 'P0001';
   end if;
+  select items into mine from public.chart_drawings where user_id = u and symbol = p_symbol for update;
+  select coalesce(jsonb_agg(g order by k), '[]'::jsonb) into tags
+    from (
+      select g, max(k) as k, row_number() over (order by max(k) desc) as n
+      from (
+        select e as g, o - 1000 as k from public.jarvis_layers l, jsonb_array_elements_text(case when jsonb_typeof(l.layer -> 'gone') = 'array' then l.layer -> 'gone' else '[]'::jsonb end) with ordinality as x(e, o) where l.user_id = u and l.symbol = p_symbol
+        union all
+        select public.jarvis_tag(e -> 'extendData' ->> 'src'), 1 from jsonb_array_elements(coalesce(mine, '[]'::jsonb)) as e where e -> 'extendData' ->> 'src' like 'jv:%'
+        union all
+        select public.jarvis_tag(e ->> 'id'), 2 from public.jarvis_layers l, jsonb_array_elements(case when jsonb_typeof(l.layer -> 'items') = 'array' then l.layer -> 'items' else '[]'::jsonb end) as e where l.user_id = u and l.symbol = p_symbol
+      ) a
+      where g is not null and g not in (select public.jarvis_tag(e ->> 'id') from jsonb_array_elements(coalesce(p_layer -> 'items', '[]'::jsonb)) as e where public.jarvis_tag(e ->> 'id') is not null)
+      group by g
+    ) b
+    where n <= 40;
   insert into public.jarvis_layers as j (user_id, symbol, layer)
-  values (u, p_symbol, p_layer)
+  values (u, p_symbol, p_layer || jsonb_build_object('gone', tags))
   on conflict (user_id, symbol) do update
     set layer = excluded.layer,
-        state = case when j.state ? 'back' then jsonb_build_object('back', j.state -> 'back') else '{}'::jsonb end
+        state = coalesce((select jsonb_object_agg(k, v) from jsonb_each(j.state) as x(k, v) where k in ('back', 'on')), '{}'::jsonb)
   returning updated_at into t;
+  if mine::text like '%"jv:%' then
+    update public.chart_drawings set items = items where user_id = u and symbol = p_symbol; -- chart_drawings_sweep rút nét cũ ra
+    select updated_at into t from public.jarvis_layers where user_id = u and symbol = p_symbol;
+  end if;
   return t;
 end;
 $$;
@@ -1994,11 +2099,8 @@ begin
   end if;
   insert into public.jarvis_layers (user_id, symbol) values (u, p_symbol) on conflict (user_id, symbol) do nothing;
   select trash into bin from public.jarvis_layers where user_id = u and symbol = p_symbol for update;
-  while jsonb_array_length(bin) >= 20 loop
-    bin := bin - 0;
-  end loop;
   update public.jarvis_layers
-    set trash = bin || jsonb_build_array(jsonb_build_object('id', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), 'at', clock_timestamp(), 'why', left(p_why, 300), 'yes', left(p_yes, 200), 'items', gone))
+    set trash = public.jarvis_bin(bin, jsonb_build_object('id', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), 'at', clock_timestamp(), 'why', left(p_why, 300), 'yes', left(p_yes, 200), 'items', gone))
     where user_id = u and symbol = p_symbol;
   update public.chart_drawings set items = kept where user_id = u and symbol = p_symbol;
   return 'ok';

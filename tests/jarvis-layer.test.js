@@ -26,6 +26,17 @@ test('nét Jarvis người dùng đã sửa giữ dấu nguồn để không v�
   eq(clean({ name: 'vstNote', points: [{ timestamp: 1, value: 2 }], extendData: { text: 'a', src: 'jv:a-1' } }).extendData, { text: 'a', src: 'jv:a-1' }); eq(clean({ name: 'vstNote', points: [{ timestamp: 1, value: 2 }], extendData: { text: 'a', src: 'khac' } }).extendData, { text: 'a' });
   const l = VST.chartTools.drawingRows([{ id: 1, name: 'segment', points: [], extendData: { src: 'jv:a' } }, { id: 2, name: 'segment', points: [] }]); eq(l.map((x) => x.jarvis), [true, false]);
 });
+test('nét Jarvis bản cũ: nhận theo bản vẽ, khôi phục thì thành nét của người dùng, hộp tách hai loại, ghi chỉ báo đang bật', async () => {
+  eq([J.isGone(['tqranx'], 'jv:tqranx-3'), J.isGone(['tqranx'], 'jv:tqrjb9-3'), J.isGone(['tqranx'], 'trend|x'), J.isGone(null, 'jv:tqranx-3'), J.isGone(['tqranx'], undefined)], [true, false, false, false, false]);
+  const old = { name: 'vstAutoLine', points: [{ timestamp: 1, value: 2 }], extendData: { src: 'jv:tqranx-3', text: 'Cản' } }, r = row({ trash: [{ id: 't', kind: 'cu', at: '2026-12-28T01:00:00Z', why: 'thay', items: [old] }] }); r.layer.gone = ['tqranx'];
+  delete require.cache[require.resolve('../js/jarvis-layer.js')]; const K = require('../js/jarvis-layer.js'), S = require('./jarvis-sample.js'), back = []; let swept = 0;
+  VST.auth = { client: S.client([r], []) }; VST.ChartView = { symbols: () => ['HPG'], refreshJarvis: nop, shows: () => true, sweepReplaced: () => { swept++; return 1; }, addDrawings: (s, l) => { back.push(...l); return l.length; } };
+  await K.start({ button: fakeEl(), symbol: () => 'HPG', notice: nop, open: nop, studies: () => [{ uid: 'u1', id: 'bubble', params: {} }, { uid: 'jv_1', id: 'rsi', params: {} }, { uid: 'u2', id: 'sma', params: {}, hidden: true }] });
+  eq([swept, K.replaced('HPG', 'jv:tqranx-9'), K.replaced('VCB', 'jv:tqranx-9')], [1, true, false]); eq(K.row('HPG').state.on.ds, ['Dao động bong bóng (RSI) [bubble]']);
+  const h = K.html('HPG', K.row('HPG'), []); ok(/Nét Jarvis bản cũ đã được thay/.test(h) && !/Nét của bạn Jarvis đã xóa/.test(h));
+  await new Promise((f) => setTimeout(f, 450)); Object.keys(store).forEach((k) => delete store[k]);
+  eq(K.free('HPG', old).extendData, { text: 'Cản' }); eq(K.free('HPG', Object.assign({}, old, { extendData: { src: 'jv:moi1-1' } })).extendData, { src: 'jv:moi1-1' });
+});
 test('luồng thật với máy chủ giả: tải, báo bản mới, xóa nét, lưu có điều kiện, khôi phục', async () => {
   const db = { HPG: row({ trash: [{ id: 't1', at: 'x', why: 'w', items: [{ name: 'segment', points: [{ timestamp: 1, value: 2 }, { timestamp: 2, value: 3 }] }] }] }) }, log = [], notes = [], fits = []; let upd = 1, pulls = 0;
   const q = (cols) => { let sym = null, base = null, patch = null, syms = null; const o = { order: () => o, limit: () => o, in: (_, l) => { syms = l; return o; }, eq: (k, v) => { if (k === 'symbol') sym = v; else base = v; return o; }, update: (p) => { patch = p; return o; }, select: () => o,

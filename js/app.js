@@ -239,7 +239,7 @@ VST.auth.guard().then(function (ctx) {
   }
   if (jarvisOn) VST.jarvis.start({
     opinion: jview && function () { state.sideTab = 'jarvis'; state.sideCollapsed = false; savePrefs(); renderSideTab(); $('tab-jarvis').scrollIntoView({ block: 'nearest' }); },
-    button: $('jarvis-btn'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); }, notice: showNotice,
+    button: $('jarvis-btn'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); }, notice: showNotice, studies: function () { const v = activeView(); return v ? v.getStudies() : []; },
     intraday: function () { return /^(\d+)$/.test(cur().tfKey); }, daily: function () { cur().tfKey = 'D'; cur().range = null; savePrefs(); renderTf(); loadChart(state.active, false); },
   });
   renderActive();

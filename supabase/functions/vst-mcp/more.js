@@ -105,7 +105,7 @@
   const need = function (p, s) { return p.then(function (l) { if (!l.length) throw empty(s); return l; }, function (e) { throw e && e.user ? e : empty(s); }); };
 
   // ---------- 4. Chỉ báo kỹ thuật ----------
-  const BASIC = ['sma(20)', 'sma(50)', 'sma(200)', 'rsi', 'macd', 'boll', 'dmi', 'supertrend', 'atr', 'mfi', 'stoch', 'cmf', 'techrating'];
+  const BASIC = ['sma(20)', 'sma(50)', 'sma(200)', 'rsi', 'macd', 'boll', 'dmi', 'supertrend', 'atr', 'mfi', 'stoch', 'cmf', 'techrating', 'sqz', 'wavetrend', 'weis'];
   const NOT_HERE = { tpo: 1, svp: 1, ribbon: 1, bubble: 1, vap: 1, vp: 1, smc: 1, liqswing: 1, sdzone: 1, darvas: 1, weis: 0 };
   // 'macd(8,21,5)', 'RSI 21', 'Bollinger' → { s: định nghĩa, params }. Số trong ngoặc điền lần lượt vào các tham số số.
   function readStudy(text) {
@@ -363,7 +363,7 @@
   M.add([
     { name: 'chi_bao_ky_thuat', title: 'Chỉ báo kỹ thuật', run: technical,
       description: 'Chỉ báo kỹ thuật của một cổ phiếu Việt Nam, chỉ số (VNINDEX, VN30, HNX, UPCOM), hợp đồng VN30F1M, chứng khoán Mỹ, coin, vàng thế giới hoặc cặp tiền: đường trung bình, RSI, MACD, Bollinger, ADX, Supertrend… và kết luận hội chẩn của web. Chọn được hơn 110 chỉ báo của trang Đồ thị kỹ thuật, khung ngày, tuần, tháng, kèm chuỗi các phiên gần đây.',
-      inputSchema: obj({ ma: str('Mã, ví dụ HPG, VNINDEX, VN30F1M, AAPL, BTC, XAUUSD, EURUSD'), chi_bao: str('Tên chỉ báo, cách nhau dấu phẩy, tham số trong ngoặc: "rsi(14), ema(50), macd(12,26,9), ichimoku". Bỏ trống: bộ mặc định. "danh sach": liệt kê mọi chỉ báo'), khung: { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến, mặc định ngay' }, so_phien: { type: 'integer', minimum: 1, maximum: 60, description: 'Số nến gần nhất trong chuỗi giá trị, mặc định 1 (chỉ nến cuối và nến trước)' } }) },
+      inputSchema: obj({ ma: str('Mã, ví dụ HPG, VNINDEX, VN30F1M, AAPL, BTC, XAUUSD, EURUSD'), chi_bao: str('Tên chỉ báo, cách nhau dấu phẩy, tham số trong ngoặc: "sqz, wavetrend(10,21), weis, ema(50), macd(12,26,9)". Bỏ trống: bộ mặc định. "danh sach": liệt kê mọi chỉ báo'), khung: { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến, mặc định ngay' }, so_phien: { type: 'integer', minimum: 1, maximum: 60, description: 'Số nến gần nhất trong chuỗi giá trị, mặc định 1 (chỉ nến cuối và nến trước)' } }) },
     { name: 'so_hai_tham_lam', title: 'Sợ hãi & Tham lam', run: mood,
       description: 'Điểm Sợ hãi & Tham lam 0 đến 100 của thị trường chứng khoán Việt Nam hoặc của một cổ phiếu, do web tự tính, kèm điểm từng thành phần và so với phiên trước, tuần trước, tháng trước.',
       inputSchema: obj({ ma: str('Mã cổ phiếu. Bỏ trống: cả thị trường (VN-Index)'), so_phien: { type: 'integer', minimum: 1, maximum: 120, description: 'Số phiên trong diễn biến, mặc định 1' } }) },
