@@ -132,8 +132,9 @@
     names.filter(function (x) { return +x.modelType === model[last] && +x.displayLevel <= maxLevel; }).sort(function (a, b) { return +a.displayOrder - +b.displayOrder; }).forEach(function (x) {
       const c = +x.itemCode, name = String(x.itemVnName || '').replace(/\s+/g, ' ').trim();
       if (seen[c] || !name || !qs.some(function (d) { return at(d, c); })) return; seen[c] = 1;
-      const f = perShare(name) ? function (v) { return rnd(v, 0); } : function (v) { return ty(v); };
-      bang.push({ muc: name + (perShare(name) ? ' (đồng)' : ''), so: qs.map(function (d) { const v = at(d, c); return v == null ? null : f(v); }), so_quy_truoc_pct: chg(at(last, c), at(prev, c)), so_cung_ky_pct: chg(at(last, c), at(yoy, c)) });
+      const ps = perShare(name), cell = function (d) { const v = at(d, c); return ps && v === 0 ? null : v; }, f = ps ? function (v) { return rnd(v, 0); } : function (v) { return ty(v); }; // lãi trên cổ phiếu = 0 nghĩa là nguồn chưa có
+      bang.push({ muc: name + (ps ? ' (đồng)' : ''), so: qs.map(function (d) { const v = cell(d); return v == null ? null : f(v); }), so_quy_truoc_pct: chg(cell(last), cell(prev)), so_cung_ky_pct: chg(cell(last), cell(yoy)) });
+      if (ps && cell(last) == null) missing.push(name + ' ' + qName(last));
     });
     if (!bang.length) missing.push('Bảng chi tiết: nguồn không trả tên các mục');
     qs.forEach(function (d) { if (!val[d]) missing.push('Báo cáo ' + qName(d)); });
@@ -184,7 +185,7 @@
       soft(get('foreigns', 'code:' + l.join(',') + '~tradingDate:gte:' + from, '&sort=tradingDate&size=400', live), miss, 'Khối ngoại'),
     ]);
     return { don_vi: 'giá: đồng; giá trị: tỷ đồng; thay đổi: %', co_phieu: buildPrices(l, r[0], r[1], r[2], now), thieu: miss,
-      luu_y: ['P/E, P/B tính tới ngay_dinh_gia, thường chậm một phiên so với giá.', 'Thay đổi 1 tháng, 3 tháng, từ đầu năm, 1 năm và mức cao thấp 52 tuần do nguồn tính trên giá đã điều chỉnh cổ tức, chia tách.'], nguon: SOURCE };
+      luu_y: ['P/E, P/B tính tới ngay_dinh_gia, thường chậm một phiên so với giá.', 'Thay đổi 1 tháng, 3 tháng, từ đầu năm, 1 năm và mức cao thấp 52 tuần do nguồn tính trên giá đã điều chỉnh cổ tức, chia tách; mức cao thấp 52 tuần có thể tính theo giá đóng cửa nên khác giá cao thấp trong phiên.'], nguon: SOURCE };
   }
 
   // ---------- 3. Số cuối phiên cho bản tin ----------
@@ -251,11 +252,11 @@
     } else miss.push('Khối ngoại');
     let tuDoanh = null; const pi = d.prop.filter(function (r) { return r.code === 'VNINDEX' && (+r.buyingVal || +r.sellingVal); })[0];
     if (pi) {
-      const l = d.prop.filter(function (r) { return /^[A-Z0-9]{3}$/.test(r.code) && num(r.netVal); }).sort(function (a, b) { return b.netVal - a.netVal; }), g = function (r) { return { ma: r.code, rong_ty: ty(+r.netVal) }; };
-      tuDoanh = { san: 'HOSE', mua_ty: ty(+pi.buyingVal), ban_ty: ty(+pi.sellingVal), rong_ty: ty(+pi.netVal), mua_rong_nhieu_nhat: l.filter(function (r) { return r.netVal > 0; }).slice(0, 5).map(g), ban_rong_nhieu_nhat: l.filter(function (r) { return r.netVal < 0; }).slice(-5).reverse().map(g) };
+      const quy = d.prop.filter(function (r) { return r.type === 'ETF' && String(r.floor || 'HOSE').toUpperCase() === 'HOSE'; }), l = d.prop.filter(function (r) { return /^[A-Z0-9]{3}$/.test(r.code) && num(r.netVal); }).sort(function (a, b) { return b.netVal - a.netVal; }), g = function (r) { return { ma: r.code, rong_ty: ty(+r.netVal) }; };
+      tuDoanh = { san: 'HOSE', mua_ty: ty(+pi.buyingVal), ban_ty: ty(+pi.sellingVal), rong_ty: ty(+pi.netVal), rong_gom_etf_ty: quy.length ? ty(+pi.netVal + quy.reduce(function (s, r) { return s + (+r.netVal || 0); }, 0)) : null, pham_vi: 'cổ phiếu HOSE, gồm cả thỏa thuận; báo chí thường ghi số gồm ETF', mua_rong_nhieu_nhat: l.filter(function (r) { return r.netVal > 0; }).slice(0, 5).map(g), ban_rong_nhieu_nhat: l.filter(function (r) { return r.netVal < 0; }).slice(-5).reverse().map(g) };
     } else miss.push('Tự doanh: nguồn thường có sau 16 giờ');
 
-    notes.push('Độ rộng chỉ đếm cổ phiếu có khớp lệnh trong phiên, không gồm ETF và chứng quyền.');
+    notes.push('Độ rộng chỉ đếm cổ phiếu có khớp lệnh trong phiên, không gồm ETF và chứng quyền. Số tăng đã gồm mã trần, số giảm đã gồm mã sàn.');
     return { phien: day, trang_thai: state(day, now), chi_so: chiSo, thanh_khoan: thanhKhoan, do_rong: doRong, khoi_ngoai: ngoai, tu_doanh: tuDoanh, tac_dong_vnindex: tacDong, tang_giam_manh: manh, gia_tri_giao_dich_lon_nhat: lon, nganh: nganh,
       don_vi: 'điểm; giá trị: tỷ đồng; giá: đồng; thay đổi: %', thieu: miss, luu_y: notes, nguon: SOURCE };
   }
@@ -277,7 +278,7 @@
       get('stock_prices', 'type:STOCK~date:' + day, '&sort=code&size=3000' + PRICE, live),
       soft(get('foreigns', 'code:' + Object.keys(TOTALS).join(',') + ',VNINDEX~tradingDate:gte:' + addDays(day, -45) + '~tradingDate:lte:' + day, '&sort=tradingDate&size=400', live), missing, 'Tổng khối ngoại'),
       soft(get('foreigns', 'type:STOCK~tradingDate:' + day, '&size=3000&fields=code,netVal', live), missing, 'Khối ngoại từng mã'),
-      soft(get('proprietary_trading', 'date:' + day, '&size=1000&fields=code,buyingVal,sellingVal,netVal', live), missing, 'Tự doanh từng mã'),
+      soft(get('proprietary_trading', 'date:' + day, '&size=1000&fields=code,type,floor,buyingVal,sellingVal,netVal', live), missing, 'Tự doanh từng mã'),
       capRows(day),
     ]);
     // Vốn hóa của phiên đang chạy thường chưa có: dùng phiên trước, chia cho giá đóng cửa phiên đó để ra số cổ phiếu.
