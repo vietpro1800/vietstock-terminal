@@ -2573,6 +2573,24 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .jvw-rank dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .jvw-rank dd.up { color: var(--up); } .jvw-rank dd.down { color: var(--down); }
 .jvw-rank small { display: block; }
+.jvw .jvw-hit, .jvw-hit { color: var(--down); }
+.jvw p.jvw-hit { margin: 2px 0 0; font-size: var(--fs-sm); }
+.jvw-list { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.jvw-list details { border: 1px solid var(--fa-line); border-radius: var(--radius-sm); padding: 0 var(--sp-3); }
+.jvw-list summary { display: grid; gap: 4px; padding: var(--sp-2) 0; cursor: pointer; list-style: none; }
+.jvw-list summary::-webkit-details-marker { display: none; }
+.jvw-list summary > .jvw-lead { font-size: var(--fs-md); line-height: 1.4; }
+.jvw-list details:not([open]) summary > .jvw-lead { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.jvw-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); color: var(--fa-dim); font-size: var(--fs-sm); }
+.jvw-sum .jvw-st { padding: 0 8px; font-size: var(--fs-sm); }
+.jvw-sum em { font-style: normal; }
+.jvw-sum::after { content: 'Mở'; margin-left: auto; color: var(--fa-tab); }
+.jvw-list details[open] .jvw-sum::after { content: 'Thu gọn'; }
+.jvw-del { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+.jvw-del span { flex: 1 1 180px; }
+.jvw-del button { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--fa-line); border-radius: var(--radius-pill); background: none; color: var(--fa-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.jvw-del button:hover { background: var(--fa-row-a); color: var(--fa-text); }
+.jvw-del button.is-hard { border-color: currentColor; color: var(--down); }
 .jvw-syms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-2); }
 .jvw-syms button { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--fa-line); border-radius: var(--radius-pill); background: none; color: var(--fa-text); font: inherit; font-size: var(--fs-md); cursor: pointer; }
 .jvw-syms button:hover { background: var(--fa-row-a); }

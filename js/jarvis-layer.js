@@ -1,21 +1,23 @@
 // Lớp hình của Jarvis trên Đồ thị kỹ thuật (VST.jarvis): Claude của chủ web đọc nến rồi vẽ qua máy chủ MCP (supabase/functions/vst-mcp/draw.js) vào bảng jarvis_layers
 // (mục 19 supabase/schema.sql); file này tải về, giữ lựa chọn của người dùng và dựng hộp nút "Jarvis". Chỉ tài khoản quản trị (Jarvis chỉ ghi vào tài khoản đó).
-// - Mỗi mã một dòng: layer = { at, tf, day, close, note, items: [{ id, name, points, styles, extendData, ten, why, pct, vis }], studies: [{ id, params }], view } do máy chủ ghi;
-//   view = bài ý kiến đi kèm bản vẽ, hiện ở tab Jarvis cột phải (js/jarvis-view.js)
+// - Mỗi mã một dòng: layer = { at, tf, day, close, note, items: [{ id, name, points, styles, extendData, ten, why, pct, vis }], studies: [{ id, params }] } do máy chủ ghi;
 //   state = { hide, off: [id nét đã xóa hoặc đã sửa thành hình của mình rồi xóa], studies: { uid: null | chỉ báo đã chỉnh }, back: [id lần xóa đã khôi phục] } do trang này ghi;
 //   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý, khôi phục được ở hộp Jarvis.
+// - Bài ý kiến ở bảng jarvis_notes (mục 20 schema.sql, mỗi mã nhiều bài), file này tải, xóa; js/jarvis-view.js hiện ở tab Jarvis cột phải.
 // - Vẽ: js/chart.js (_jarvisSpecs) dùng chung nhóm hình với AI Art. Kéo / đổi màu / sửa một nét thì nó thành hình vẽ của người dùng (dấu src 'jv:<id>'), Jarvis vẽ lại không đụng tới.
 // - Hỏi máy chủ mỗi 20 giây khi trang đang hiện (chỉ cột giờ; có gì mới mới tải nội dung).
 // Hàm thuần (kiểm thử tests/jarvis-layer.test.js): view, userStudies, ago.
 window.VST = window.VST || {};
 
 VST.jarvis = (function () {
-  const TABLE = 'jarvis_layers', SEEN = 'vst.jarvis.seen.v1', EVERY = 20000, OLD_DAYS = 10;
+  const TABLE = 'jarvis_layers', NOTES = 'jarvis_notes', PAGE = 8, SEEN = 'vst.jarvis.seen.v1', EVERY = 20000, OLD_DAYS = 10;
   const rows = {}; // mã → { symbol, updated_at, layer, state, trash, v: view() }
   let list = [], opts = null, on = false, timer = 0, busy = null, first = true, panel = null, anchor = null;
   const subs = []; // tab Ý kiến Jarvis nghe để vẽ lại khi lớp của một mã đổi
   const tell = () => subs.forEach((f) => f());
   const saving = {};
+  const notes = {}; // mã → { list: bài đã tải (mới trước), total }
+  let index = [], sig = null; // index: [{ symbol, at, kind }] mọi bài, mới trước (không kèm nội dung); sig: dấu hiệu để biết có bài mới / bớt bài
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
@@ -62,20 +64,45 @@ VST.jarvis = (function () {
     return busy;
   }
   async function pollOnce() {
-    const c = client(), r = await c.from(TABLE).select('symbol, updated_at, at:layer->>at, vat:layer->view->>at').order('updated_at', { ascending: false }).limit(60);
+    const c = client(), r = await c.from(TABLE).select('symbol, updated_at, at:layer->>at').order('updated_at', { ascending: false }).limit(60);
     if (r.error) throw r.error;
     const before = {}; list.forEach((x) => { before[x.symbol] = x; });
     list = r.data || [];
     const open = CV().symbols(), want = list.filter((x) => (open.indexOf(x.symbol) >= 0 || rows[x.symbol]) && !saving[x.symbol] && (!rows[x.symbol] || rows[x.symbol].updated_at !== x.updated_at)).map((x) => x.symbol);
     const fresh = first ? [] : list.filter((x) => x.at && (!before[x.symbol] || before[x.symbol].at !== x.at)).map((x) => x.symbol); // Jarvis vừa vẽ khi trang đang mở
+    const wrote = await pollNotes().catch(() => []); // bảng bài lỗi thì nét vẽ vẫn chạy
     first = false;
     if (want.length) await load(want, fresh);
+    const chat = wrote.filter((s) => fresh.indexOf(s) < 0); if (chat.length && opts.notice) opts.notice('Jarvis vừa lưu ý kiến ' + chat.join(', ') + '. ' + (chat.some((s) => open.indexOf(s) >= 0) ? 'Đọc ở tab Jarvis bên phải.' : 'Mở mã này rồi vào tab Jarvis để đọc.'));
     if (fresh.length && opts.notice) {
       const here = fresh.filter((s) => open.indexOf(s) >= 0), away = fresh.filter((s) => open.indexOf(s) < 0);
-      const wrote = here.length && list.some((x) => x.symbol === here[0] && x.vat && x.vat === x.at); // bản vẽ kèm ý kiến: chỉ sang tab bên phải
-      opts.notice('Jarvis vừa vẽ ' + here.concat(away).join(', ') + '. ' + (away.length ? 'Bấm nút Jarvis để mở.' : wrote ? 'Ý kiến ở tab Jarvis bên phải.' : 'Bấm nút Jarvis để đọc nhận định.'));
+      opts.notice('Jarvis vừa vẽ ' + here.concat(away).join(', ') + '. ' + (away.length ? 'Bấm nút Jarvis để mở.' : here.length && wrote.indexOf(here[0]) >= 0 ? 'Ý kiến ở tab Jarvis bên phải.' : 'Bấm nút Jarvis để đọc nhận định.'));
     }
     renderBtn(); renderPanel();
+  }
+  // Hỏi bài mới: mỗi lượt chỉ một dòng + số bài; đổi thì mới tải lại danh sách (không nội dung) và nội dung của mã đang mở. Trả các mã vừa có bài mới khi trang đang mở.
+  async function pollNotes() {
+    const c = client(), a = await c.from(NOTES).select('id, updated_at', { count: 'exact' }).order('updated_at', { ascending: false }).limit(1);
+    if (a.error) throw a.error;
+    const s = (a.count || 0) + '|' + ((a.data[0] && a.data[0].id + a.data[0].updated_at) || ''), start = sig === null; if (s === sig) { await openNotes(); return []; }
+    const r = await c.from(NOTES).select('symbol, at').order('at', { ascending: false }).limit(1000); if (r.error) throw r.error;
+    const had = {}; index.forEach((x) => { had[x.symbol + x.at] = 1; }); const neu = start ? [] : r.data.filter((x) => !had[x.symbol + x.at]).map((x) => x.symbol).filter((x, i, l) => l.indexOf(x) === i);
+    index = r.data; Object.keys(notes).forEach((k) => { notes[k].old = true; }); await openNotes(); sig = s;
+    return neu;
+  }
+  const newest = (sym) => { const x = index.find((n) => n.symbol === sym); return x ? x.at : ''; };
+  async function openNotes() { for (const s of CV().symbols()) if (newest(s) ? !notes[s] || notes[s].old : notes[s]) await loadNotes(s, notes[s] ? notes[s].list.length : 0); }
+  async function loadNotes(sym, n) {
+    const r = await client().from(NOTES).select('id, symbol, at, kind, view', { count: 'exact' }).eq('symbol', sym).order('at', { ascending: false }).limit(Math.max(PAGE, n || 0));
+    if (r.error) throw r.error;
+    notes[sym] = { list: r.data || [], total: r.count || 0 };
+  }
+  function moreNotes(sym) { return loadNotes(sym, (notes[sym] ? notes[sym].list.length : 0) + PAGE); }
+  async function removeNote(sym, id) {
+    try {
+      const r = await client().from(NOTES).delete().eq('id', id).select('id'); if (r.error) throw r.error;
+      await loadNotes(sym, notes[sym].list.length); index = index.filter((x) => x.symbol !== sym).concat(notes[sym].list.map((x) => ({ symbol: sym, at: x.at }))).sort((a, b) => (a.at < b.at ? 1 : -1)); sig = '';
+    } catch (e) { if (opts && opts.notice) opts.notice('Chưa xóa được bài. Kiểm tra mạng rồi thử lại.'); }
   }
   // Ghi nhớ bản vẽ đã xem trên máy này. Trả true nếu là bản chưa xem.
   function seen(sym, at) {
@@ -90,7 +117,7 @@ VST.jarvis = (function () {
     let dropped = false;
     (r.data || []).forEach((x) => {
       const old = rows[x.symbol], n = (x.trash || []).length; if (old && JSON.stringify(old.trash) !== JSON.stringify(x.trash) && n) dropped = true;
-      put(x); list.forEach((q) => { if (q.symbol === x.symbol) { q.updated_at = x.updated_at; q.at = obj(x.layer).at; q.vat = obj(obj(x.layer).view).at; } });
+      put(x); list.forEach((q) => { if (q.symbol === x.symbol) { q.updated_at = x.updated_at; q.at = obj(x.layer).at; } });
       const unseen = !!x.v && CV().symbols().indexOf(x.symbol) >= 0 && seen(x.symbol, x.v.at); // bản vẽ chưa xem lần nào ở máy này: thu phóng cho thấy trọn các nét
       CV().refreshJarvis([x.symbol], unseen || !!(fresh && fresh.indexOf(x.symbol) >= 0));
     });
@@ -142,7 +169,7 @@ VST.jarvis = (function () {
     if (!v) h += '<p class="jv-empty">Jarvis chưa vẽ mã này. Vào project Jarvis bên Claude, nhắn ví dụ “vẽ ' + esc(name(sym)) + '”, nét vẽ sẽ tự hiện ở đây.</p>';
     else {
       const scen = v.all.filter((x) => x.pct), net = v.all.filter((x) => !x.pct), gone = v.all.length - v.items.length, live = (x) => v.items.indexOf(x) >= 0, warn = ago(v.day, Date.now());
-      h += '<p class="jv-meta">Vẽ lúc ' + time(v.at) + (v.tf === 'W' ? ', nến tuần' : v.tf === 'M' ? ', nến tháng' : '') + '</p>' + (warn ? '<p class="jv-warn">' + warn + '</p>' : '') + (opts && opts.intraday && opts.intraday() ? '<p class="jv-warn">Khung phút, giờ chỉ hiện các mức ngang. ' + btn('daily', 'Mở khung Ngày') + '</p>' : '') + '<p class="jv-note">' + esc(v.note) + '</p>' + (obj(obj(r.layer).view).at && opts && opts.opinion ? '<p>' + btn('opinion', 'Đọc ý kiến kỹ thuật và cơ bản') + '</p>' : '');
+      h += '<p class="jv-meta">Vẽ lúc ' + time(v.at) + (v.tf === 'W' ? ', nến tuần' : v.tf === 'M' ? ', nến tháng' : '') + '</p>' + (warn ? '<p class="jv-warn">' + warn + '</p>' : '') + (opts && opts.intraday && opts.intraday() ? '<p class="jv-warn">Khung phút, giờ chỉ hiện các mức ngang. ' + btn('daily', 'Mở khung Ngày') + '</p>' : '') + '<p class="jv-note">' + esc(v.note) + '</p>' + (newest(sym) && opts && opts.opinion ? '<p>' + btn('opinion', 'Đọc ý kiến kỹ thuật và cơ bản') + '</p>' : '');
       const li = (x) => '<li class="' + (live(x) ? '' : 'off') + '"><i style="background:' + esc((x.extendData && x.extendData.color) || (x.styles && x.styles.line.color) || '#8a93a6') + '"></i><span><b>' + esc(x.ten) + '</b><small>' + esc(x.why) + '</small></span>' + (live(x) ? btn('off', '×', x.id, 'jv-x') : btn('on', 'Hiện', x.id)) + '</li>';
       if (scen.length) h += '<h4>Kịch bản</h4><ul class="jv-list">' + scen.map(li).join('') + '</ul>';
       if (net.length) h += '<h4>Nét vẽ</h4><ul class="jv-list">' + net.map(li).join('') + '</ul>';
@@ -198,6 +225,7 @@ VST.jarvis = (function () {
     if (!on || !client()) return;
     const open = CV().symbols(), want = list.filter((x) => open.indexOf(x.symbol) >= 0 && !rows[x.symbol]).map((x) => x.symbol);
     if (want.length) load(want).then(() => { renderBtn(); renderPanel(); }, () => {});
+    openNotes().then(tell, () => {});
   }
   // o = { button, symbol(): mã ô đang chọn, open(mã), notice(chữ), opinion(): mở tab Ý kiến Jarvis }; chỉ gọi cho tài khoản quản trị.
   function start(o) {
@@ -212,10 +240,11 @@ VST.jarvis = (function () {
   return {
     start: start, poll: poll, set: set, off: off, studies: studies, symbolChanged: symbolChanged,
     of: (sym) => (rows[sym] && rows[sym].v) || null,
-    row: (sym) => rows[sym] || null, ready: () => !first, onChange: (f) => { subs.push(f); }, written: () => list.filter((x) => x.vat).map((x) => x.symbol),
+    row: (sym) => rows[sym] || null, ready: () => !first, onChange: (f) => { subs.push(f); }, written: () => index.map((x) => x.symbol).filter((x, i, l) => l.indexOf(x) === i),
+    notes: (sym) => notes[sym] || null, newest: newest, moreNotes: moreNotes, removeNote: removeNote,
     view: view, userStudies: userStudies, ago: ago, html: html,
     // Trang xem thử (tests/jarvis-preview.html) nạp sẵn một dòng, không cần máy chủ.
-    demo: function (row, o) { on = true; opts = o; anchor = o.button; anchor.hidden = false; anchor.addEventListener('click', toggle); list = [{ symbol: row.symbol, at: row.layer.at, vat: obj(row.layer.view).at, updated_at: row.updated_at }].concat(o.others || []); put(row); CV().refreshJarvis([row.symbol], true); renderBtn(); },
+    demo: function (row, o) { on = true; opts = o; anchor = o.button; anchor.hidden = false; anchor.addEventListener('click', toggle); list = [{ symbol: row.symbol, at: row.layer.at, updated_at: row.updated_at }].concat(o.others || []); put(row); CV().refreshJarvis([row.symbol], true); renderBtn(); },
   };
 })();
 

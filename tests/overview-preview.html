@@ -8,7 +8,7 @@
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
        tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
        page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm.
-       page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); jarvis=paste: dán JSON một dòng { symbol, layer } vào ô rồi bấm Xem. -->
+       page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); jarvis=paste: dán JSON { symbol, layer, view } vào ô rồi bấm Xem. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
@@ -19,9 +19,11 @@
       const qs = new URLSearchParams(location.search), f = document.getElementById('f');
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
       try { localStorage.removeItem('vst.clock.v1'); } catch (e) { /* bỏ qua */ } // độ lệch giờ đo lúc giả lập giờ làm sai giờ của khung xem thử; web tự đo lại khi mở
-      const jv = qs.get('jarvis'); if (jv) { const S = window.JARVIS_SAMPLE; let rows = [S.row('HPG', S.view()), S.row('VNINDEX', S.view({ close: 1556.94, stop: null, fund: '', rank: null })), S.row('VCB', null)];
-        if (jv === 'paste') rows = [await new Promise(function (ok) { const b = document.createElement('p'); b.innerHTML = '<textarea id="row" aria-label="JSON bản vẽ"></textarea><button id="go">Xem</button>'; document.body.prepend(b); document.getElementById('go').onclick = function () { const r = JSON.parse(document.getElementById('row').value); b.remove(); ok(S.row(r.symbol, null, { layer: r.layer })); }; })];
-        window.__jarvis = S.client(rows); }
+      const jv = qs.get('jarvis'); if (jv) { const S = window.JARVIS_SAMPLE; let rows = [S.row('HPG', S.view()), S.row('VNINDEX', S.view()), S.row('VCB', null)];
+        let notes = [S.note('HPG', S.view()), S.note('HPG', S.chat(), 'chat'), S.note('HPG', S.view({ at: '2026-11-16T09:00:00Z', day: '2026-11-16', close: 20.5, stop: 19.5, stance: 'mua', lead: 'Bài mẫu cũ: mua khi giữ được 19,5.' })), S.note('VNINDEX', S.view({ close: 1556.94, stop: null, fund: '', rank: null }))];
+        for (let i = 1; i <= +qs.get('n'); i++) notes.push(S.note('HPG', S.view({ at: new Date(Date.parse('2026-10-20T09:00:00Z') - i * 3 * 86400000).toISOString(), day: '2026-10-01', close: 21, lead: 'Bài mẫu cũ số ' + i + '.' }))); // n=12: thử nút xem thêm
+        if (jv === 'paste') rows = [await new Promise(function (ok) { const b = document.createElement('p'); b.innerHTML = '<textarea id="row" aria-label="JSON bản vẽ"></textarea><button id="go">Xem</button>'; document.body.prepend(b); document.getElementById('go').onclick = function () { const r = JSON.parse(document.getElementById('row').value); b.remove(); notes = r.view ? [S.note(r.symbol, r.view)] : []; ok(S.row(r.symbol, null, r.layer && { layer: r.layer })); }; })];
+        window.__jarvis = S.client(rows, notes); }
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
       let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
