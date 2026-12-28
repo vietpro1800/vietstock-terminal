@@ -213,6 +213,11 @@ VST.auth.guard().then(function (ctx) {
 
   buildControls();
   buildCells();
+  // Nút "Jarvis": nét vẽ của Claude (js/jarvis-layer.js), chỉ tài khoản quản trị vì Jarvis chỉ ghi vào tài khoản đó.
+  if (VST.jarvis && hasCharts && ctx.profile && ctx.profile.role === 'admin') VST.jarvis.start({
+    button: $('jarvis-btn'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); }, notice: showNotice,
+    intraday: function () { return /^(\d+)$/.test(cur().tfKey); }, daily: function () { cur().tfKey = 'D'; cur().range = null; savePrefs(); renderTf(); loadChart(state.active, false); },
+  });
   renderActive();
   selectSymbol(cur().symbol);
   // Khung ứng dụng (js/shell.js) gọi để đổi mã khi đã mở sẵn dashboard, không tải lại trang.
@@ -826,7 +831,7 @@ VST.auth.guard().then(function (ctx) {
       const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools, autoBtn: null }, {
         valueMarks: true,
         isActive: () => state.active === +el.dataset.i,
-        onStudiesChange: function (list) { state.cells[+el.dataset.i].studies = list; savePrefs(); },
+        onStudiesChange: function (list) { const cc = state.cells[+el.dataset.i]; cc.studies = VST.jarvis ? VST.jarvis.studies(cc.symbol, list) : list; savePrefs(); }, // chỉ báo Jarvis bật (uid jv_…) không lưu vào ô
         // Nút thu gọn tên chỉ báo (góc trên trái ô): nhớ theo từng ô.
         legendHidden: !!c.legendHidden,
         onLegendChange: function (hidden) { state.cells[+el.dataset.i].legendHidden = hidden; savePrefs(); },
@@ -1094,6 +1099,7 @@ VST.auth.guard().then(function (ctx) {
       syncAlertLines(); // đường cảnh báo giá theo mã mới (vẽ cùng dữ liệu)
       if (r.view.setPatternMark) r.view.setPatternMark(pat.mark);
       r.view.setData(symbol, bars, tf, keepView);
+      if (VST.jarvis && !keepView) VST.jarvis.symbolChanged();
       if (i === state.active) framePattern(r.view, symbol, c.tfKey);
       loadCompare(i);
       if (bars.length) {

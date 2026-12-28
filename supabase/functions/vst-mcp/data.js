@@ -1,9 +1,9 @@
-// Số liệu cho máy chủ MCP riêng (VST.mcp): các việc chỉ đọc mà Claude gọi được. Hàm thuần + tải số từ API finfo VNDirect (cùng nguồn trang web đang dùng).
+// Số liệu cho máy chủ MCP riêng (VST.mcp): các việc Claude gọi được (chỉ đọc; riêng draw.js ghi lớp hình lên Đồ thị kỹ thuật). Hàm thuần + tải số từ API finfo VNDirect (cùng nguồn trang web đang dùng).
 // File này có ba công cụ đầu (kết quả quý, giá và định giá, số cuối phiên) và phần dùng chung; vĩ mô, chỉ báo, tâm lý, dải định giá ở more.js;
-// Xếp hạng cơ bản, danh mục giả lập của tài khoản quản trị ở mine.js.
+// Xếp hạng cơ bản, danh mục giả lập của tài khoản quản trị ở mine.js; đọc nến và vẽ lên đồ thị ở draw.js.
 //   VST.mcp.tools                     danh sách công cụ (tên, mô tả, lược đồ tham số) để index.ts trả cho tools/list; thêm công cụ mới = thêm một dòng vào TOOLS hoặc VST.mcp.add([…]).
 //   VST.mcp.kit                       hàm dùng chung cho more.js, mine.js.
-//   VST.mcp.host                      index.ts gắn vào: { rest(đường dẫn) → dòng, file(bucket, tên) → ArrayBuffer }, chỉ đọc cơ sở dữ liệu; trình duyệt không có.
+//   VST.mcp.host                      index.ts gắn vào: { rest(đường dẫn) → dòng, file(bucket, tên) → ArrayBuffer, rpc(tên, tham số), sign(chữ) }: đọc cơ sở dữ liệu, rpc chỉ ba hàm jarvis_*; trình duyệt không có.
 //   VST.mcp.call(tên, tham số, now?)  → Promise<đối tượng JSON>. Tham số sai → ném Error có .user = true (câu báo cho người dùng).
 // Quy ước trả lời: luôn có `nguon`, ngày / quý của số liệu; số nào nguồn không có thì để null VÀ ghi vào `thieu`, không ước lượng thay.
 // Chạy được ở Deno (index.ts), Node (tests/mcp-data.test.js) và trình duyệt (tests/mcp-preview.html). Cần VST.exchanges, VST.universe, VST.flow (thiếu universe thì bỏ phần ngành).
@@ -323,8 +323,8 @@
       description: 'Bộ số một phiên của thị trường Việt Nam để viết bản tin: chỉ số, thanh khoản, độ rộng, khối ngoại, tự doanh, mã tác động VN-Index, mã tăng giảm mạnh, giá trị giao dịch lớn nhất, ngành. Mặc định phiên gần nhất; trong giờ giao dịch là số tạm tính.',
       inputSchema: { type: 'object', additionalProperties: false, properties: { ngay: str('Ngày của phiên, dạng 2026-12-25. Bỏ trống: phiên gần nhất'), so_ma: { type: 'integer', minimum: 1, maximum: 30, description: 'Số mã trong mỗi danh sách, mặc định 10' }, gtgd_toi_thieu_ty: { type: 'number', minimum: 0, maximum: 1000, description: 'Chỉ xếp hạng tăng giảm các mã có giá trị khớp lệnh từ mức này (tỷ đồng), mặc định 5' } } } },
   ];
-  const GUIDE = 'Số liệu từ web ThảoChi Stock, chỉ đọc: cổ phiếu và thị trường Việt Nam, chỉ báo kỹ thuật, định giá, tâm lý thị trường, vĩ mô, hàng hóa, cùng Xếp hạng cơ bản và danh mục giả lập của chủ web. Khi viết từ số liệu này: dùng đúng số và đơn vị đã trả, ghi ngày hoặc kỳ của số liệu; mục nằm trong "thieu" hoặc có giá trị null là nguồn không có, nói rõ là thiếu, không tự điền hay ước lượng; "trang_thai" là đang trong phiên thì nói rõ số tạm tính; đọc "luu_y" trước khi kết luận.';
-  const card = function (t) { return { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }; };
+  const GUIDE = 'Số liệu từ web ThảoChi Stock: cổ phiếu và thị trường Việt Nam, chỉ báo kỹ thuật, định giá, tâm lý thị trường, vĩ mô, hàng hóa, cùng Xếp hạng cơ bản và danh mục giả lập của chủ web. Khi viết từ số liệu này: dùng đúng số và đơn vị đã trả, ghi ngày hoặc kỳ của số liệu; mục nằm trong "thieu" hoặc có giá trị null là nguồn không có, nói rõ là thiếu, không tự điền hay ước lượng; "trang_thai" là đang trong phiên thì nói rõ số tạm tính; đọc "luu_y" trước khi kết luận. Vẽ lên Đồ thị kỹ thuật của chủ web: doc_nen để đọc nến, doc_net_ve để xem nét đang có, rồi ve_do_thi; chỉ vẽ nét có ý nghĩa, không xóa nét của chủ web khi chưa hỏi.';
+  const card = function (t) { return { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: Object.assign({ title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }, t.annotations) }; };
   VST.mcp = {
     guide: GUIDE, build: { quarter: buildQuarter, prices: buildPrices, session: buildSession }, qBack: qBack, qParse: qParse,
     tools: TOOLS.map(card), host: null,

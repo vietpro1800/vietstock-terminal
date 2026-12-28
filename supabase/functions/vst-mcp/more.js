@@ -1,6 +1,7 @@
 // Công cụ MCP về chỉ báo kỹ thuật, tâm lý thị trường, dải định giá và vĩ mô (nạp sau data.js; quy ước trả lời như data.js: có nguồn, có ngày, thiếu thì null + `thieu`).
 // Phép tính dùng đúng các file js/ của web (chart-studies, fear-greed, pe-bands, macro, macro-vn, commodity, consult) nên ra cùng số với trang.
 //   Nến ngày: dchart VNDirect (như web), hỏng thì API finfo. Giá cổ phiếu trong nến là nghìn đồng, trả ra đổi sang đồng.
+//   Mã ngoài Việt Nam (chi_bao_ky_thuat, doc_nen): Yahoo (Mỹ), Binance rồi Coinbase (coin, vàng PAXG), Frankfurter (Forex, bạc); nến đặt mốc 0 giờ UTC của ngày giao dịch như trang web.
 //   Vĩ mô: kho macro_store, vn_macro của web (máy chủ tự làm mới), chỉ đọc qua VST.mcp.host.
 // Kiểm thử: node tests/mcp-more.test.js
 (function (root) {
@@ -26,8 +27,65 @@
     if (!rows.length) throw new Error('không có nến');
     return rows.map(function (r) { return { time: sec(String(r.date).slice(0, 10)), open: +(ix ? r.open : r.adOpen), high: +(ix ? r.high : r.adHigh), low: +(ix ? r.low : r.adLow), close: +(ix ? r.close : r.adClose), volume: +r.nmVolume || 0 }; });
   };
+  // ---------- Nến ngày mã ngoài Việt Nam ----------
+  const worldOf = function (s) { return INDEXES[s] || FUT.test(s) || !VST.assets ? null : VST.assets.world(s); };
+  const BROWSER = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' };
+  const FEED = {}; // mã → nguồn vừa dùng, để ghi vào câu trả lời
+  async function yahoo(w, from, now) {
+    const q = '/v8/finance/chart/' + encodeURIComponent(w.yahoo) + '?period1=' + sec(from) + '&period2=' + (Math.floor(now / 1000) + 86400) + '&interval=1d&includePrePost=false'; let j = null, err = null;
+    for (const h of ['query1', 'query2']) { try { j = await json('https://' + h + '.finance.yahoo.com' + q, BROWSER); break; } catch (e) { err = e; } }
+    const r = j && j.chart && j.chart.result && j.chart.result[0], v = r && r.indicators && r.indicators.quote && r.indicators.quote[0]; if (!v || !r.timestamp) throw err || new Error('không có nến');
+    const n4 = function (x) { return x == null ? null : Math.round(x * 1e4) / 1e4; };
+    return r.timestamp.map(function (t, i) { const c = n4(v.close[i]), o = n4(v.open[i]) || c; return { time: Math.floor((t + (+r.meta.gmtoffset || 0)) / 86400) * 86400, open: o, high: Math.max(n4(v.high[i]) || c, o, c), low: Math.min(n4(v.low[i]) || c, o, c), close: c, volume: +v.volume[i] || 0 }; }).filter(function (b) { return b.close > 0; });
+  }
+  async function binance(w, from, now) {
+    const out = []; let t = sec(from) * 1000;
+    for (let i = 0; i < 6; i++) {
+      const l = await json('https://data-api.binance.vision/api/v3/klines?symbol=' + w.pair + '&interval=1d&startTime=' + t + '&endTime=' + now + '&limit=1000'); if (!Array.isArray(l)) throw new Error('dữ liệu lạ');
+      l.forEach(function (r) { out.push({ time: Math.floor(r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] || 0 }); });
+      if (l.length < 1000) break; t = l[l.length - 1][0] + 1;
+    }
+    if (!out.length) throw new Error('không có nến'); return out;
+  }
+  async function coinbase(w, from, now) { // Binance có thể từ chối máy chủ đặt ở Mỹ
+    const p = w.pair.replace(/USDT$/, '') + '-USD', end = Math.floor(now / 1000), starts = []; for (let t = sec(from); t < end && starts.length < 14; t += 300 * 86400) starts.push(t);
+    const got = await K.pool(starts, 4, function (t) { return json('https://api.exchange.coinbase.com/products/' + p + '/candles?granularity=86400&start=' + new Date(t * 1000).toISOString() + '&end=' + new Date(Math.min(end, t + 299 * 86400) * 1000).toISOString(), BROWSER); });
+    const out = []; got.forEach(function (l) { if (l instanceof Error) throw l; l.forEach(function (r) { out.push({ time: r[0], open: +r[3], high: +r[2], low: +r[1], close: +r[4], volume: +r[5] || 0 }); }); });
+    if (!out.length) throw new Error('không có nến'); return out;
+  }
+  async function reference(w, from) {
+    const A = VST.assets, l = w.src === 'ref' ? A.refSeries(await json('https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + w.quote + '&from=' + from), w.quote) : A.ecbSeries(await json('https://api.frankfurter.dev/v1/' + from + '..?base=' + w.base + '&symbols=' + w.quote), w.quote);
+    if (!l.length) throw new Error('không có nến'); return A.closesToBars(l);
+  }
+  async function worldBars(w, from, now) {
+    if (w.src === 'us') { FEED[w.symbol] = 'Yahoo Finance, chậm khoảng 15 phút, đã điều chỉnh chia tách'; return yahoo(w, from, now); }
+    if (w.src === 'binance') {
+      try { const l = await binance(w, from, now); FEED[w.symbol] = 'Binance ' + w.pair; return l; } catch (e) { const l = await coinbase(w, from, now); FEED[w.symbol] = 'Coinbase ' + w.pair.replace(/USDT$/, '') + '-USD (Binance không trả lời), giá lệch nhẹ so với đồ thị trên web'; return l; }
+    }
+    if (w.src === 'ecb' || w.src === 'ref') { FEED[w.symbol] = 'Frankfurter, tỷ giá tham chiếu mỗi ngày một giá nên nến không có bóng và khối lượng'; return reference(w, from); }
+    throw bad(w.name + ' chưa đọc được nến từ máy chủ. Đang đọc được: cổ phiếu và chỉ số Việt Nam, chứng khoán Mỹ, coin, vàng thế giới (XAUUSD), Forex, bạc.');
+  }
+  // Mã của mọi thị trường theo cách Đồ thị kỹ thuật hiểu: mã Việt Nam trước, rồi "GOLD", "BTC", "AAPL", "EUR/USD"…
+  function anyCode(v) {
+    const s = String(v == null ? '' : v).trim().toUpperCase(), plain = s.replace(/[\s\-]/g, ''), a = { VNI: 'VNINDEX', HNXINDEX: 'HNX', UPCOMINDEX: 'UPCOM' }[plain] || plain, info = (VST.universe && VST.universe.info) || {};
+    if (INDEXES[a] || FUT.test(a) || info[a]) return a;
+    const c = VST.assets ? VST.assets.canonical(s, function (x) { return !!info[x]; }) : a;
+    return worldOf(c) ? c : code(v);
+  }
+  const usDay = function (now) { return new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };
+  // Nến cuối của mã ngoài Việt Nam còn đang chạy: coin, vàng theo ngày UTC; Mỹ tới 16 giờ 15 New York; tỷ giá tham chiếu thì luôn đã chốt.
+  const unitOf = function (w) { return w.type === 'fx' ? 'giá: ' + w.symbol.slice(3) + ' cho 1 ' + w.symbol.slice(0, 3) : w.src === 'us' && /index/i.test(w.kind || '') ? 'giá: điểm' : 'giá: USD'; };
+  function worldLive(w, day, now) {
+    if (w.src === 'binance') return day === K.iso(now);
+    if (w.src !== 'us') return false;
+    const p = new Date(now).toLocaleTimeString('en-GB', { timeZone: 'America/New_York' }).split(':');
+    return day === usDay(now) && +p[0] * 60 + +p[1] < 16 * 60 + 15;
+  }
+
   // Nến ngày cũ → mới từ ngày `from`; bỏ dòng hỏng, trùng ngày. Hỏi hai nguồn đều hỏng thì ném lỗi.
   function bars(s, from, now) {
+    const w = worldOf(s);
+    if (w) return K.memo('bars|' + s + '|' + from, 2 * MIN, async function () { const at = {}; (await worldBars(w, from, now)).forEach(function (b) { if (b.close > 0 && b.low > 0) at[b.time] = b; }); return Object.keys(at).map(Number).sort(function (x, y) { return x - y; }).map(function (t) { return at[t]; }); });
     return K.memo('bars|' + s + '|' + from, inHours(now) ? MIN : 10 * MIN, async function () {
       let l; try { l = await dchart(s, from, now); } catch (e) { if (FUT.test(s)) throw e; l = await finfo(s, from); }
       const at = {}; l.forEach(function (b) { if (b.close > 0 && b.high > 0 && b.low > 0 && b.open > 0) at[dayOf(b.time)] = b; });
@@ -44,7 +102,7 @@
   const closed = function (l, now) { const t = vnNow(now), n = l.length; return n && dayOf(l[n - 1].time) === t.date && t.min < 15 * 60 + 15 ? l.slice(0, -1) : l; };
   const running = function (l, now) { return l.length !== closed(l, now).length; };
   function empty(s) { return bad('Nguồn không có nến ngày của mã ' + s + '. Kiểm tra lại mã.'); }
-  const need = function (p, s) { return p.then(function (l) { if (!l.length) throw empty(s); return l; }, function () { throw empty(s); }); };
+  const need = function (p, s) { return p.then(function (l) { if (!l.length) throw empty(s); return l; }, function (e) { throw e && e.user ? e : empty(s); }); };
 
   // ---------- 4. Chỉ báo kỹ thuật ----------
   const BASIC = ['sma(20)', 'sma(50)', 'sma(200)', 'rsi', 'macd', 'boll', 'dmi', 'supertrend', 'atr', 'mfi', 'stoch', 'cmf', 'techrating'];
@@ -79,13 +137,13 @@
       return { nhom: S.CATS.map(function (c) { return { nhom: c.label, chi_bao: S.LIST.filter(function (s) { return s.cat === c.id && !NOT_HERE[s.id]; }).map(function (s) { return s.id + ': ' + s.name + (s.params.length ? ' (' + s.params.filter(function (x) { return !x.options; }).map(function (x) { return x.label + ' ' + x.def; }).join(', ') + ')' : ''); }) }; }),
         thieu: ['Các chỉ báo chỉ vẽ hình, không ra số nên không đọc được ở đây: ' + S.LIST.filter(function (s) { return NOT_HERE[s.id]; }).map(function (s) { return s.name; }).join('; ')], nguon: 'Danh sách chỉ báo của trang Đồ thị kỹ thuật, web ThảoChi Stock' };
     }
-    const s = code(a.ma), tf = tfOf(a.khung), n = K.count(a.so_phien, 1, 60), ix = !!INDEXES[s] || FUT.test(s), miss = [], notes = [], val = ix ? function (v) { return rnd(v, Math.abs(v) >= 1 ? 2 : 4); } : tidy;
+    const s = anyCode(a.ma), w = worldOf(s), tf = tfOf(a.khung), n = K.count(a.so_phien, 1, 60), ix = !!w || !!INDEXES[s] || FUT.test(s), miss = [], notes = [], val = ix ? function (v) { return rnd(v, Math.abs(v) >= 1 ? 2 : 4); } : tidy;
     const list = ask ? ask.split(/[;\n]+|,(?![^()]*\))/).map(function (x) { return x.trim(); }).filter(Boolean) : BASIC;
     if (list.length > 20) throw bad('Mỗi lần hỏi tối đa 20 chỉ báo.');
     const studies = list.map(readStudy), t = vnNow(now), from = addDays(t.date, tf === 'ngay' ? -1100 : tf === 'tuan' ? -2600 : -5600);
-    const day = await need(bars(s, from, now), s), k = ix ? 1 : 1000, live = running(day, now);
+    const day = await need(bars(s, from, now), s), k = ix ? 1 : 1000, live = w ? worldLive(w, dayOf(day[day.length - 1].time), now) : running(day, now);
     const l = group(day, tf).map(function (b) { return { time: b.time, open: b.open * k, high: b.high * k, low: b.low * k, close: b.close * k, volume: b.volume }; }), end = l.length - 1, b = l[end], p = l[end - 1];
-    const bench = studies.some(function (x) { return x.s.ext === 'bench'; }) && s !== 'VNINDEX' ? await bars('VNINDEX', from, now).catch(function () { return null; }) : null;
+    const bench = studies.some(function (x) { return x.s.ext === 'bench'; }) && s !== 'VNINDEX' && !w ? await bars('VNINDEX', from, now).catch(function () { return null; }) : null;
     const fr = studies.some(function (x) { return x.s.ext === 'foreign'; }) && !ix && tf === 'ngay' ? await K.get('foreigns', 'code:' + s + '~tradingDate:gte:' + from, '&sort=tradingDate:asc&size=2000&fields=code,tradingDate,netVal', 10 * MIN).catch(function () { return null; }) : null;
     const extOf = function (x) {
       if (!x.s.ext) return undefined;
@@ -105,15 +163,15 @@
     const year = day.slice(-250), hi = Math.max.apply(null, year.map(function (x) { return x.high; })), lo = Math.min.apply(null, year.map(function (x) { return x.low; }));
     // Hội chẩn 6 vai trò của web: chỉ chấm trên nến ngày.
     let cons = null; const cc = VST.config && VST.config.consult;
-    if (tf === 'ngay' && VST.consult && cc && !FUT.test(s)) { const c = VST.consult.analyze(day, cc, { now: Math.floor(now / 1000) }); if (c) cons = { ket_luan: c.verdict, diem: c.cards.reduce(function (o, x) { o[x.label] = x.score; return o; }, {}), cach_doc: 'điểm 0 đến 1, càng cao càng thuận lợi cho việc mua; kết luận theo quy tắc cố định của khung Phân tích trên web' }; else miss.push('Hội chẩn: cần ít nhất ' + VST.consult.MIN_BARS + ' phiên'); }
+    if (tf === 'ngay' && VST.consult && cc && !w && !FUT.test(s)) { const c = VST.consult.analyze(day, cc, { now: Math.floor(now / 1000) }); if (c) cons = { ket_luan: c.verdict, diem: c.cards.reduce(function (o, x) { o[x.label] = x.score; return o; }, {}), cach_doc: 'điểm 0 đến 1, càng cao càng thuận lợi cho việc mua; kết luận theo quy tắc cố định của khung Phân tích trên web' }; else miss.push('Hội chẩn: cần ít nhất ' + VST.consult.MIN_BARS + ' phiên'); }
     if (live) notes.push('Nến cuối đang chạy, chỉ báo còn đổi tới khi đóng cửa.');
     if (tf !== 'ngay') notes.push('Nến ' + TF[tf] + ' cuối gồm các phiên tới ' + dayOf(b.time) + ', có thể chưa trọn kỳ.');
     if (!ix) notes.push('Giá đã điều chỉnh cổ tức và chia tách. Trang Đồ thị kỹ thuật ghi giá theo nghìn đồng, ở đây theo đồng.');
     if (list === BASIC) notes.push('Đây là bộ chỉ báo mặc định; web có ' + S.LIST.length + ' chỉ báo, xem tên bằng chi_bao = "danh sach".');
-    return { ma: INDEXES[s] || s, khung: TF[tf], phien: dayOf(b.time), trang_thai: K.state(dayOf(b.time), now), don_vi: ix ? 'giá: điểm' : 'giá: đồng',
+    return { ma: INDEXES[s] || s, khung: TF[tf], phien: dayOf(b.time), trang_thai: w ? (live ? 'nến cuối đang chạy, số tạm tính' : 'đã chốt') : K.state(dayOf(b.time), now), don_vi: w ? unitOf(w) : ix ? 'giá: điểm' : 'giá: đồng',
       nen_cuoi: { mo_cua: val(b.open), cao_nhat: val(b.high), thap_nhat: val(b.low), dong_cua: val(b.close), khoi_luong: b.volume, thay_doi_pct: p ? rnd((b.close / p.close - 1) * 100) : null },
       vung_250_phien: year.length >= 200 ? { cao_nhat: val(hi * k), thap_nhat: val(lo * k), cach_dinh_pct: rnd((day[day.length - 1].close / hi - 1) * 100, 1) } : null,
-      chi_bao: out, hoi_chan: cons, thieu: miss, luu_y: notes, nguon: 'Nến ngày VNDirect, công thức chỉ báo của web ThảoChi Stock' };
+      chi_bao: out, hoi_chan: cons, thieu: miss, luu_y: notes, nguon: 'Nến ngày ' + (w ? FEED[s] || w.exchange : 'VNDirect') + '; công thức chỉ báo của web ThảoChi Stock' };
   }
 
   // ---------- 5. Sợ hãi & Tham lam ----------
@@ -304,8 +362,8 @@
   M.build.study = readStudy; M.build.perShare = perShare; M.build.group = group;
   M.add([
     { name: 'chi_bao_ky_thuat', title: 'Chỉ báo kỹ thuật', run: technical,
-      description: 'Chỉ báo kỹ thuật của một cổ phiếu Việt Nam, chỉ số (VNINDEX, VN30, HNX, UPCOM) hoặc hợp đồng VN30F1M: đường trung bình, RSI, MACD, Bollinger, ADX, Supertrend… và kết luận hội chẩn của web. Chọn được hơn 110 chỉ báo của trang Đồ thị kỹ thuật, khung ngày, tuần, tháng, kèm chuỗi các phiên gần đây.',
-      inputSchema: obj({ ma: str('Mã, ví dụ HPG, VNINDEX, VN30F1M'), chi_bao: str('Tên chỉ báo, cách nhau dấu phẩy, tham số trong ngoặc: "rsi(14), ema(50), macd(12,26,9), ichimoku". Bỏ trống: bộ mặc định. "danh sach": liệt kê mọi chỉ báo'), khung: { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến, mặc định ngay' }, so_phien: { type: 'integer', minimum: 1, maximum: 60, description: 'Số nến gần nhất trong chuỗi giá trị, mặc định 1 (chỉ nến cuối và nến trước)' } }) },
+      description: 'Chỉ báo kỹ thuật của một cổ phiếu Việt Nam, chỉ số (VNINDEX, VN30, HNX, UPCOM), hợp đồng VN30F1M, chứng khoán Mỹ, coin, vàng thế giới hoặc cặp tiền: đường trung bình, RSI, MACD, Bollinger, ADX, Supertrend… và kết luận hội chẩn của web. Chọn được hơn 110 chỉ báo của trang Đồ thị kỹ thuật, khung ngày, tuần, tháng, kèm chuỗi các phiên gần đây.',
+      inputSchema: obj({ ma: str('Mã, ví dụ HPG, VNINDEX, VN30F1M, AAPL, BTC, XAUUSD, EURUSD'), chi_bao: str('Tên chỉ báo, cách nhau dấu phẩy, tham số trong ngoặc: "rsi(14), ema(50), macd(12,26,9), ichimoku". Bỏ trống: bộ mặc định. "danh sach": liệt kê mọi chỉ báo'), khung: { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến, mặc định ngay' }, so_phien: { type: 'integer', minimum: 1, maximum: 60, description: 'Số nến gần nhất trong chuỗi giá trị, mặc định 1 (chỉ nến cuối và nến trước)' } }) },
     { name: 'so_hai_tham_lam', title: 'Sợ hãi & Tham lam', run: mood,
       description: 'Điểm Sợ hãi & Tham lam 0 đến 100 của thị trường chứng khoán Việt Nam hoặc của một cổ phiếu, do web tự tính, kèm điểm từng thành phần và so với phiên trước, tuần trước, tháng trước.',
       inputSchema: obj({ ma: str('Mã cổ phiếu. Bỏ trống: cả thị trường (VN-Index)'), so_phien: { type: 'integer', minimum: 1, maximum: 120, description: 'Số phiên trong diễn biến, mặc định 1' } }) },
@@ -325,4 +383,5 @@
       inputSchema: obj({ nhom: { type: 'string', enum: VST.commodity ? VST.commodity.GROUPS.map(function (g) { return g.label; }) : undefined, description: 'Bỏ trống: mọi nhóm' } }) },
   ]);
   M.tools.find(function (t) { return t.name === 'chi_bao_ky_thuat'; }).inputSchema.required = undefined;
+  Object.assign(K, { obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
 })(typeof window !== 'undefined' ? window : globalThis);

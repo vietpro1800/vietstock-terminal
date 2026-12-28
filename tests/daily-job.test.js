@@ -36,7 +36,7 @@ test('một nhóm thiếu quá nửa giá thì báo lỗi, để lượt sau là
 test('index.ts không chứa khóa, mọi file ghim cùng một commit; SQL chặn anon', () => {
   const rev = files[0][1], g = (f) => cp.spawnSync('git', ['show', rev + ':' + f], { cwd: ROOT, encoding: 'utf8' }); ok(/^[0-9a-f]{40}$/.test(rev), rev);
   if (g('CLAUDE.md').status === 0) { files.forEach((m) => ok(g(m[2]).status === 0, 'commit ghim không có ' + m[2])); const f = 'supabase/functions/vst-daily/job.js'; ok(g(f).stdout === fs.readFileSync(path.join(ROOT, f), 'utf8'), 'job.js đã đổi: đẩy lên, đổi REV trong index.ts rồi triển khai lại vst-daily'); }
-  ok(files.length === 14 && new Set(files.map((m) => m[1])).size === 1); ok(!/service_role|SERVICE_ROLE|sb_secret/i.test(idx)); const s = sql.slice(sql.indexOf('-- 18. '));
+  ok(files.length === 14 && new Set(files.map((m) => m[1])).size === 1); ok(!/service_role|SERVICE_ROLE|sb_secret/i.test(idx)); const s = sql.slice(sql.indexOf('-- 18. ')).split('\n-- 19. ')[0];
   ok(/enable row level security/.test(s) && /revoke all on public\.daily_scan from anon, authenticated/.test(s)); ok((s.match(/perform public\.daily_job_check\(p_token\)/g) || []).length === 2); ok(!/create policy/.test(s));
 });
 

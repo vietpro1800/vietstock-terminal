@@ -1847,3 +1847,168 @@ grant execute on function public.daily_state(text, date) to anon;
 grant execute on function public.daily_put(text, date, jsonb) to anon;
 
 select cron.schedule('daily-scan', '* 9-15 * * 1-5', 'select public.daily_tick()');
+
+-- 19. Lớp hình của Jarvis trên Đồ thị kỹ thuật (edge function vst-mcp ghi, dashboard.html đọc: js/jarvis-layer.js) --
+-- Claude của chủ web vẽ qua máy chủ MCP. Mỗi mã một dòng, chỉ của tài khoản quản trị:
+--   layer = bản vẽ Jarvis vừa gửi { v, at, items, studies, note… }, chỉ máy chủ ghi (jarvis_draw);
+--   state = lựa chọn của người dùng trên web { hidden, off: [id nét đã xóa], studies, back: [id lần xóa đã khôi phục] }, chủ dòng tự ghi; vẽ mới thì làm lại từ đầu, giữ `back`;
+--   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý (jarvis_drop), giữ 20 lần gần nhất để khôi phục trên web.
+-- Nét người dùng tự vẽ vẫn ở chart_drawings; jarvis_drop là đường duy nhất máy chủ MCP chạm vào bảng đó và luôn chép nét bị xóa vào trash trong cùng một giao dịch.
+create table if not exists public.jarvis_layers (
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  symbol      text not null check (symbol ~ '^[A-Z0-9.^=_-]{1,16}$'),
+  layer       jsonb not null default '{}'::jsonb check (jsonb_typeof(layer) = 'object' and length(layer::text) <= 120000),
+  state       jsonb not null default '{}'::jsonb check (jsonb_typeof(state) = 'object' and length(state::text) <= 20000),
+  trash       jsonb not null default '[]'::jsonb check (jsonb_typeof(trash) = 'array'),
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, symbol)
+);
+
+comment on table public.jarvis_layers is 'Lớp hình Jarvis (Claude qua MCP) vẽ trên Đồ thị kỹ thuật của tài khoản quản trị, theo mã.';
+
+create or replace function public.stamp_jarvis_layer()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.user_id := old.user_id;
+  new.symbol := old.symbol;
+  new.updated_at := clock_timestamp();
+  return new;
+end;
+$$;
+
+revoke execute on function public.stamp_jarvis_layer() from public, anon, authenticated;
+
+drop trigger if exists jarvis_layers_stamp on public.jarvis_layers;
+create trigger jarvis_layers_stamp
+  before update on public.jarvis_layers
+  for each row execute function public.stamp_jarvis_layer();
+
+alter table public.jarvis_layers enable row level security;
+revoke all on public.jarvis_layers from anon, authenticated;
+grant select on public.jarvis_layers to authenticated;
+grant update (state) on public.jarvis_layers to authenticated;
+
+drop policy if exists "Đọc lớp hình Jarvis của mình" on public.jarvis_layers;
+create policy "Đọc lớp hình Jarvis của mình"
+  on public.jarvis_layers for select to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Ẩn hiện lớp hình Jarvis của mình" on public.jarvis_layers;
+create policy "Ẩn hiện lớp hình Jarvis của mình"
+  on public.jarvis_layers for update to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+-- Tài khoản nhận hình: đúng một quản trị đang hoạt động; không có hoặc có từ hai thì từ chối, không đoán.
+create or replace function public.jarvis_owner()
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  ids uuid[];
+begin
+  select array_agg(id) into ids from public.profiles where role = 'admin' and status = 'active';
+  if coalesce(array_length(ids, 1), 0) <> 1 then
+    raise exception 'Cần đúng một tài khoản quản trị đang hoạt động.' using errcode = 'P0001';
+  end if;
+  return ids[1];
+end;
+$$;
+
+-- Mọi thứ đang có trên đồ thị một mã: nét người dùng vẽ (kèm mốc sửa gần nhất), lớp Jarvis, nét đã xóa.
+create or replace function public.jarvis_read(p_symbol text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'items', coalesce(d.items, '[]'::jsonb), 'items_at', d.updated_at,
+    'layer', coalesce(j.layer, '{}'::jsonb), 'state', coalesce(j.state, '{}'::jsonb), 'trash', coalesce(j.trash, '[]'::jsonb))
+  from (select public.jarvis_owner() as id) o
+  left join public.chart_drawings d on d.user_id = o.id and d.symbol = p_symbol
+  left join public.jarvis_layers j on j.user_id = o.id and j.symbol = p_symbol;
+$$;
+
+-- Thay bản vẽ của Jarvis cho một mã. Không đụng nét người dùng tự vẽ.
+create or replace function public.jarvis_draw(p_symbol text, p_layer jsonb)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  u uuid := public.jarvis_owner();
+  t timestamptz;
+begin
+  if not exists (select 1 from public.jarvis_layers where user_id = u and symbol = p_symbol)
+     and (select count(*) from public.jarvis_layers where user_id = u) >= 300 then
+    raise exception 'Jarvis đã vẽ 300 mã, chưa vẽ thêm mã mới được.' using errcode = 'P0001';
+  end if;
+  insert into public.jarvis_layers as j (user_id, symbol, layer)
+  values (u, p_symbol, p_layer)
+  on conflict (user_id, symbol) do update
+    set layer = excluded.layer,
+        state = case when j.state ? 'back' then jsonb_build_object('back', j.state -> 'back') else '{}'::jsonb end
+  returning updated_at into t;
+  return t;
+end;
+$$;
+
+-- Xóa vài nét người dùng tự vẽ (vị trí trong danh sách, từ 0) sau khi người dùng đồng ý với Jarvis; chép vào trash rồi mới xóa.
+-- Trả 'ok', hoặc 'changed' khi hình vẽ đã đổi từ lúc Jarvis đọc (không xóa gì).
+create or replace function public.jarvis_drop(p_symbol text, p_idx int[], p_base timestamptz, p_why text, p_yes text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  u uuid := public.jarvis_owner();
+  r public.chart_drawings;
+  gone jsonb;
+  kept jsonb;
+  bin jsonb;
+  n int := coalesce(array_length(p_idx, 1), 0);
+begin
+  if n < 1 or n > 10 or coalesce(length(btrim(p_yes)), 0) < 1 or coalesce(length(btrim(p_why)), 0) < 1 then
+    raise exception 'Thiếu nét, lý do hoặc lời đồng ý.' using errcode = 'P0001';
+  end if;
+  select * into r from public.chart_drawings where user_id = u and symbol = p_symbol for update;
+  if not found or r.updated_at is distinct from p_base then
+    return 'changed';
+  end if;
+  select coalesce(jsonb_agg(e order by k) filter (where (k - 1)::int = any (p_idx)), '[]'::jsonb),
+         coalesce(jsonb_agg(e order by k) filter (where not ((k - 1)::int = any (p_idx))), '[]'::jsonb)
+    into gone, kept
+    from jsonb_array_elements(r.items) with ordinality as x(e, k);
+  if jsonb_array_length(gone) <> n then
+    return 'changed';
+  end if;
+  insert into public.jarvis_layers (user_id, symbol) values (u, p_symbol) on conflict (user_id, symbol) do nothing;
+  select trash into bin from public.jarvis_layers where user_id = u and symbol = p_symbol for update;
+  while jsonb_array_length(bin) >= 20 loop
+    bin := bin - 0;
+  end loop;
+  update public.jarvis_layers
+    set trash = bin || jsonb_build_array(jsonb_build_object('id', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), 'at', clock_timestamp(), 'why', left(p_why, 300), 'yes', left(p_yes, 200), 'items', gone))
+    where user_id = u and symbol = p_symbol;
+  update public.chart_drawings set items = kept where user_id = u and symbol = p_symbol;
+  return 'ok';
+end;
+$$;
+
+revoke execute on function public.jarvis_owner() from public, anon, authenticated;
+revoke execute on function public.jarvis_read(text) from public, anon, authenticated;
+revoke execute on function public.jarvis_draw(text, jsonb) from public, anon, authenticated;
+revoke execute on function public.jarvis_drop(text, int[], timestamptz, text, text) from public, anon, authenticated;
+grant execute on function public.jarvis_read(text) to service_role;
+grant execute on function public.jarvis_draw(text, jsonb) to service_role;
+grant execute on function public.jarvis_drop(text, int[], timestamptz, text, text) to service_role;

@@ -1,19 +1,23 @@
-// Máy chủ MCP riêng của web ThảoChi Stock (Supabase Edge Function, Deno): Claude gọi để lấy số liệu thị trường, chỉ đọc.
+// Máy chủ MCP riêng của web ThảoChi Stock (Supabase Edge Function, Deno): Claude gọi để lấy số liệu thị trường và vẽ lên Đồ thị kỹ thuật.
 // Địa chỉ: POST /functions/v1/vst-mcp/<mã bí mật>, hoặc POST /functions/v1/vst-mcp kèm header Authorization: Bearer <mã> | x-api-key: <mã>.
 //
 // Mã bí mật do cơ sở dữ liệu tự sinh khi admin bấm "Tạo địa chỉ" ở trang Quản trị; máy chủ chỉ giữ bản băm SHA-256 (bảng mcp_keys, mục 17
 // supabase/schema.sql). Đổi mã thì mã cũ hết hiệu lực ngay. KHÔNG ghi mã, đường dẫn hay header ra nhật ký.
 // Mã này mở được: số liệu thị trường công khai, kho vĩ mô của web, kết quả tính sẵn cả thị trường (daily_scan), và HAI phần riêng của tài khoản quản trị: Xếp hạng cơ bản (file FiinPro) và danh mục giả lập (mine.js).
-// Không đọc email, Nhật ký lệnh, danh mục hay dữ liệu của tài khoản khác. Chỉ có lệnh đọc (host bên dưới chỉ GET bảng trong TABLES và file trong bucket powerrank).
+// Không đọc email, Nhật ký lệnh, danh mục hay dữ liệu của tài khoản khác. Đọc: host bên dưới chỉ GET bảng trong TABLES và file trong bucket powerrank.
+// Ghi: đúng một chỗ, hình trên Đồ thị kỹ thuật của tài khoản quản trị, qua ba hàm SQL jarvis_read / jarvis_draw / jarvis_drop (mục 19 schema.sql). Ai có mã thì vẽ được lớp Jarvis
+// và xóa được nét của chủ web (hai bước, luôn có bản để khôi phục), nên mã phải giữ kín như mật khẩu.
 // Giới hạn lượt gọi đếm trong cơ sở dữ liệu (hàm mcp_check): mỗi phút và mỗi ngày.
 //
 // Giao thức: MCP qua Streamable HTTP, không giữ phiên, trả JSON. Hiểu cả bản cũ (initialize, 2025-03-26 → 2025-11-25) lẫn bản 2026-07-28 (server/discover).
-// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
+// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, draw.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/config.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/exchanges.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/universe.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/us-universe.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/assets.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/flow.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/market-clock.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/indicators.js';
@@ -36,16 +40,17 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/more.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/mine.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/scan.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/draw.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '2.1.0' };
+const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '3.0.0' };
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], MODERN = '2026-07-28';
 const ORIGINS = ['https://claude.ai', 'https://claude.com'];
 const KEY = /^tc[0-9a-f]{48}$/;
 const META = 'io.modelcontextprotocol/';
-const MAX_BODY = 20_000;
+const MAX_BODY = 40_000;
 
 // Đường đọc cơ sở dữ liệu cho more.js, mine.js, scan.js: chỉ các bảng và bucket ghi ở đây, chỉ đọc.
 const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios|daily_scan)\?select=/;
@@ -59,6 +64,12 @@ M.host = {
   rest: async (path: string) => { if (!TABLES.test(path)) throw new Error('bảng lạ'); return (await read('/rest/v1/' + path)).json(); },
   list: async (bucket: string, prefix: string) => { if (bucket !== 'powerrank') throw new Error('bucket lạ'); return ((await (await read('/storage/v1/object/list/' + bucket, { method: 'POST', body: JSON.stringify({ prefix, limit: 100 }), headers: { 'Content-Type': 'application/json' } })).json()) as { name: string }[]).map((x) => x.name); },
   file: async (bucket: string, name: string) => { if (bucket !== 'powerrank' || !/^shared\/[\w.-]+$/.test(name)) throw new Error('file lạ'); return (await read('/storage/v1/object/' + bucket + '/' + name)).arrayBuffer(); },
+  rpc: async (name: string, body: unknown) => { if (!/^jarvis_(read|draw|drop)$/.test(name)) throw new Error('hàm lạ'); return (await read('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })).json(); },
+  // Chữ ký cho mã xác nhận xóa nét: chỉ máy chủ tạo và kiểm được.
+  sign: async (text: string) => {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('jarvis|' + SERVICE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
+  },
 };
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };

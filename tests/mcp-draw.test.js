@@ -1,0 +1,113 @@
+// Kiểm thử công cụ đọc nến và vẽ của máy chủ MCP (supabase/functions/vst-mcp/draw.js) với nguồn giả: node tests/mcp-draw.test.js
+// In một kết quả mẫu: node tests/mcp-draw.test.js <tên công cụ> '<tham số JSON>'
+const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+globalThis.window = globalThis;
+const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/index.ts'), 'utf8');
+Array.from(src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).forEach((m) => require(path.join(ROOT, m[1])));
+const M = VST.mcp, DAY = 86400000, NOW = Date.parse('2026-12-28T10:00:00Z');
+let pass = 0, failn = 0; const jobs = [], test = (n, f) => jobs.push([n, f]);
+const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); };
+const ok = (x, m) => { if (!x) throw new Error(m || 'sai'); };
+const rejects = async (p, re) => { try { await p; } catch (e) { if (!e.user || !re.test(e.message)) throw new Error('lỗi khác: ' + e.message); return; } throw new Error('đáng ra phải lỗi ' + re); };
+const iso = (t) => new Date(t).toISOString().slice(0, 10), LAST = Date.parse('2026-12-28');
+// Giá đi theo sóng để đỉnh đáy biết trước: chu kỳ 40 ngày, biên 10%.
+function series(all, base) { const out = []; for (let t = Date.parse('2022-01-03'); t <= LAST; t += DAY) { if (!all && !(new Date(t).getUTCDay() % 6)) continue; const p = base * (1 + 0.1 * Math.sin((out.length / 40) * 2 * Math.PI)); out.push({ t: t, o: p, h: p * 1.004, l: p * 0.996, c: p * 1.001, v: 1000 + out.length }); } return out; }
+const net = { binance: true }, asked = []; const res = (j) => ({ ok: true, json: async () => j });
+globalThis.fetch = async (u) => {
+  u = decodeURIComponent(String(u)); asked.push(u); const q = (k) => (new RegExp('[?&]' + k + '=([^&]*)').exec(u) || [])[1];
+  if (u.includes('dchart')) { const l = q('symbol') === 'XXX' ? [] : series(false, 25).filter((b) => b.t / 1000 >= +q('from')); return res({ s: 'ok', t: l.map((b) => b.t / 1000), o: l.map((b) => b.o), h: l.map((b) => b.h), l: l.map((b) => b.l), c: l.map((b) => b.c), v: l.map((b) => b.v) }); }
+  if (u.includes('yahoo')) { const l = series(false, 200).filter((b) => b.t / 1000 >= +q('period1')); return res({ chart: { result: [{ meta: { gmtoffset: -18000 }, timestamp: l.map((b) => b.t / 1000 + 14.5 * 3600), indicators: { quote: [{ open: l.map((b) => b.o), high: l.map((b) => b.h), low: l.map((b) => b.l), close: l.map((b) => b.c), volume: l.map((b) => b.v) }] } }] } }); }
+  if (u.includes('binance')) { if (!net.binance) throw new Error('451'); return res(series(true, 90000).filter((b) => b.t >= +q('startTime')).slice(0, 1000).map((b) => [b.t, '' + b.o, '' + b.h, '' + b.l, '' + b.c, '' + b.v])); }
+  if (u.includes('coinbase')) { const a = Date.parse(q('start')), z = Date.parse(q('end')); return res(series(true, 90000).filter((b) => b.t >= a && b.t <= z).reverse().map((b) => [b.t / 1000, b.l, b.h, b.o, b.c, b.v])); }
+  if (u.includes('frankfurter')) { const rates = {}; series(false, 1.1).forEach((b) => { rates[iso(b.t)] = { JPY: b.c * 100 }; }); return res({ rates: rates }); }
+  return res({ data: [], totalPages: 1 });
+};
+const db = { items: [], at: '2026-12-28T01:00:00Z', layer: {}, state: {}, trash: [], drop: null, reply: 'ok' }, sent = [];
+M.host = {
+  rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; } return db.reply; },
+  sign: async (t) => require('crypto').createHmac('sha256', 'k').update(t).digest('hex'),
+};
+const call = (n, a, now) => M.call(n, a, now || NOW);
+const line = (o) => Object.assign({ loai: 'duong_xu_huong', diem: [{ ngay: '2026-09-01', gia: 23000 }, { ngay: '2026-10-28', gia: 23500 }], ly_do: 'nối hai đáy', chu: 'Hỗ trợ' }, o);
+const plan = (o) => Object.assign({ ma: 'HPG', nhan_dinh: 'Giá đi trong kênh.', net: [line()] }, o);
+
+test('đọc nến mọi thị trường: đúng đơn vị, đỉnh đáy nằm đúng nến, nói rõ nguồn', async () => {
+  for (const [ma, base, unit, from] of [['HPG', 25000, /đồng/, /VNDirect/], ['VNINDEX', 25, /điểm/, /VNDirect/], ['aapl', 200, /USD/, /Yahoo/], ['BTC', 90000, /USD/, /Binance/], ['vàng', 90000, /USD/, /Binance PAXG/], ['USD/JPY', 110, /JPY/, /Frankfurter/]]) {
+    const r = await call('doc_nen', { ma: ma, so_nen: 100 }); ok(Math.abs(r.dong_cua_cuoi / base - 1) < 0.12, ma + ' ' + r.dong_cua_cuoi); ok(unit.test(r.don_vi), ma + r.don_vi); ok(from.test(r.nguon), ma + r.nguon); eq(r.nen.length, 100, ma); eq(r.nen[99][0], r.nen_cuoi);
+    const by = {}; r.nen.forEach((b) => { by[b[0]] = b; }); ok(r.dinh_day.length >= 4 && r.dinh_day.length <= 8, ma + ' ' + r.dinh_day.length); r.dinh_day.forEach((x) => { if (by[x.ngay]) eq(x.gia, by[x.ngay][x.loai === 'đỉnh' ? 2 : 3], ma + x.ngay); });
+  }
+  const live = (await call('doc_nen', { ma: 'BTC' })).trang_thai; ok(/đang chạy/.test(live), live); ok(/chốt/.test((await call('doc_nen', { ma: 'USDJPY' })).trang_thai));
+});
+test('Binance chặn thì lấy Coinbase và ghi rõ; nguồn không có thì báo câu dễ hiểu', async () => {
+  net.binance = false; const r = await call('doc_nen', { ma: 'ETH', so_nen: 10 }); ok(/Coinbase ETH-USD/.test(r.nguon), r.nguon); eq(r.nen.length, 10); net.binance = true;
+  await rejects(call('doc_nen', { ma: 'USOIL' }), /chưa đọc được nến/); await rejects(call('doc_nen', { ma: 'XXX' }), /không có nến/);
+});
+test('nến tuần: đỉnh đáy ghi đúng ngày xảy ra, không phải ngày cuối tuần', async () => {
+  const w = await call('doc_nen', { ma: 'HPG', khung: 'tuan', so_nen: 60 }), day = {}; series(false, 25).forEach((b) => { day[iso(b.t)] = b; });
+  w.dinh_day.forEach((x) => eq(x.gia, Math.round(day[x.ngay][x.loai === 'đỉnh' ? 'h' : 'l'] * 1000), x.ngay)); ok(w.dinh_day.some((x) => new Date(x.ngay).getUTCDay() !== 5));
+});
+test('chỉ báo kỹ thuật đọc được cả mã Mỹ, coin; mã Việt Nam như cũ', async () => {
+  const a = await call('chi_bao_ky_thuat', { ma: 'AAPL', chi_bao: 'rsi, sma(50)' }); eq([a.ma, a.chi_bao.length, a.hoi_chan], ['AAPL', 2, null]); ok(/USD/.test(a.don_vi));
+  const h = await call('chi_bao_ky_thuat', { ma: 'HPG', chi_bao: 'rsi' }); ok(h.nen_cuoi.dong_cua > 20000 && h.hoi_chan, 'hội chẩn');
+});
+test('vẽ: đổi đồng sang nghìn đồng, ngày nghỉ dời về phiên trước, mốc thời gian là 0 giờ UTC', async () => {
+  const r = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-06', gia: 23000 }, { ngay: '2026-10-28', gia: 23500 }] }), { loai: 'muc_ngang', diem: [{ ngay: '2026-08-03', gia: 27500 }], chu: 'Kháng cự 27,5', ly_do: 'đỉnh cũ', mau: 'đỏ' }], chi_bao: ['rsi(21)'] }));
+  const y = db.layer, a = y.items[0]; eq([a.name, a.points[0].value, iso(a.points[0].timestamp), a.points[0].timestamp % DAY, a.extendData.extend, a.vis], ['vstAutoLine', 23, '2026-09-04', 0, 'right', 'day']);
+  eq([y.items[1].extendData.axis, y.items[1].extendData.color, y.items[1].points[0].value, y.items[1].points[1].value, y.items[1].vis], [true, '#f23645', 27.5, 27.5, undefined]); eq(y.studies, [{ id: 'rsi', params: Object.assign(VST.chartStudies.defaults('rsi'), { period: 21, len: undefined }) }].map((x) => ({ id: x.id, params: y.studies[0].params }))); ok(Object.values(y.studies[0].params).includes(21));
+  ok(r.canh_bao.some((x) => /không có phiên/.test(x))); eq(new Set(y.items.map((x) => x.id)).size, 2); ok(/symbol=HPG/.test(r.xem_tai)); eq(r.net_cua_chu_web_giu_nguyen, 0);
+});
+test('mỗi loại nét vẽ được với đúng số điểm, tên hình có thật trên web', async () => {
+  const chart = fs.readFileSync(path.join(ROOT, 'js/chart.js'), 'utf8'), l = series(false, 25).slice(-120), names = {};
+  for (const m of chart.matchAll(/T\('(\w+)', '([^']+)', '/g)) names[m[1]] = m[2];
+  Object.keys(names).forEach((k) => eq(M.draw.NAMES[k], names[k], k));
+  for (const k of Object.keys(M.draw.KINDS)) {
+    const d = M.draw.KINDS[k]; ok(names[d.name] || /^vstAuto/.test(d.name), k);
+    const pts = Array.from({ length: d.n }, (_, i) => { const b = l[i * 14 + 3]; return { ngay: iso(b.t), gia: Math.round((i % 2 ? b.h : b.l) * 1000) }; });
+    await call('ve_do_thi', plan({ net: [{ loai: k, diem: pts, ly_do: 'thử', chu: 'Chữ', nhan: pts.map((_, i) => 'Đ' + i) }] })); const x = db.layer.items[0]; eq(x.name, d.name, k); ok(x.points.length >= d.n && x.points.every((p) => p.value > 20 && p.value < 30), k);
+    await rejects(call('ve_do_thi', plan({ net: [{ loai: k, diem: pts.concat(Array(15).fill(pts[0])), ly_do: 'x' }] })), /cần .* điểm/);
+  }
+});
+test('kịch bản: nối từ giá cuối, ngày tương lai, ghi "Jarvis ước lượng", tổng không quá 100', async () => {
+  const sc = (o) => Object.assign({ ten: 'Tăng', xac_suat: 45, ly_do: 'giữ được đáy', diem: [{ ngay: '2027-01-15', gia: 26500 }, { ngay: '2027-02-20', gia: 28000 }] }, o);
+  const r = await call('ve_do_thi', plan({ net: [], kich_ban: [sc(), sc({ ten: 'Giảm', xac_suat: 30, diem: [{ ngay: '2027-01-30', gia: 22000 }] })] })), [u, d] = db.layer.items;
+  eq([u.points.length, iso(u.points[0].timestamp), u.points[0].value, u.extendData.title, u.extendData.arrow, u.extendData.color, d.extendData.color, u.pct], [3, '2026-12-28', db.layer.close, 'Tăng 45% (Jarvis ước lượng)', true, '#089981', '#f23645', 45].map((v) => typeof v === 'number' && v > 20 && v < 30 ? +v.toPrecision(10) : v)); ok(/2026-12-28/.test(r.luu_y[0]));
+  await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ xac_suat: 60 }), sc({ xac_suat: 60 })] })), /120%/); await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ ly_do: '' })] })), /thiếu ly_do/);
+  await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ diem: [{ ngay: '2026-12-01', gia: 26000 }] })] })), /sau nến cuối/); await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ diem: [{ ngay: '2029-01-01', gia: 26000 }] })] })), /quá xa/);
+});
+test('chặn sai đơn vị, điểm ở tương lai, thiếu lý do, quá nhiều nét, quá nhiều chỉ báo; không ghi gì khi sai', async () => {
+  const n = sent.filter((x) => x[0] === 'jarvis_draw').length;
+  await rejects(call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-01', gia: 23 }, { ngay: '2026-10-28', gia: 23.5 }] })] })), /đơn vị/); await rejects(call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-01', gia: 23000 }, { ngay: '2027-01-28', gia: 23500 }] })] })), /sau nến cuối/);
+  await rejects(call('ve_do_thi', plan({ net: [line({ ly_do: '' })] })), /ly_do/); await rejects(call('ve_do_thi', plan({ net: Array(21).fill(line()) })), /Tối đa 20/); await rejects(call('ve_do_thi', plan({ chi_bao: ['rsi', 'macd', 'atr'] })), /Tối đa 2/);
+  await rejects(call('ve_do_thi', plan({ nhan_dinh: '' })), /nhan_dinh/); await rejects(call('ve_do_thi', plan({ net: [] })), /xoa_het/); await rejects(call('ve_do_thi', plan({ net: [line({ loai: 'hinh_tron' })] })), /loai nhận/); await rejects(call('ve_do_thi', plan({ net: [line({ mau: 'hồng' })] })), /Màu nhận/);
+  await rejects(call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-10-28', gia: 23000 }, { ngay: '2026-09-01', gia: 23500 }] })] })), /ngày cũ tới ngày mới/); eq(sent.filter((x) => x[0] === 'jarvis_draw').length, n);
+  await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq(db.layer, {});
+});
+test('cảnh báo khi điểm neo xa nến hoặc đường bị nến xuyên qua', async () => {
+  const r = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-01', gia: 20000 }, { ngay: '2026-10-28', gia: 25000 }] })] })); ok(r.canh_bao.some((x) => /cách nến/.test(x)), JSON.stringify(r.canh_bao));
+  const t = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-06-01', gia: 25000 }, { ngay: '2026-10-28', gia: 25000 }] })] })); ok(t.canh_bao.some((x) => /bên kia đường/.test(x)), JSON.stringify(t.canh_bao));
+});
+test('đọc nét cũ: đánh số, đổi về đồng, nhận ra nét Jarvis chủ web đã chỉnh, nét đã bị xóa khỏi lớp', async () => {
+  db.items = [{ name: 'segment', points: [{ timestamp: Date.parse('2026-09-01'), value: 23.1 }, { timestamp: Date.parse('2026-10-28'), value: 23.6 }] }, { name: 'vstAutoLine', points: [{ timestamp: Date.parse('2026-09-01'), value: 27.5 }], extendData: { text: 'Kháng cự', src: 'jv:abc-1' }, lock: true }];
+  await call('ve_do_thi', plan()); db.state = { off: [db.layer.items[0].id] };
+  const r = await call('doc_net_ve', { ma: 'HPG' }); eq(r.net_cua_chu_web.map((x) => [x.so, x.loai, x.diem[0].gia, x.khoa]), [[1, 'Đường xu hướng', 23100, undefined], [2, 'Đường có nhãn', 27500, true]].map((x) => x.map((v) => v === undefined ? null : v)).map((x) => x)); ok(/Jarvis/.test(r.net_cua_chu_web[1].nguon_goc)); eq(r.lop_jarvis.net[0].chu_web_da_xoa, true); db.state = {};
+});
+test('xóa nét của chủ web: phải qua hai bước, có lời đồng ý, đúng nét, còn hạn', async () => {
+  const a = { ma: 'HPG', so: [2], ly_do: 'mức này đã bị phá' }, n = () => sent.filter((x) => x[0] === 'jarvis_drop').length, r = await call('xoa_net_cu', a);
+  eq([r.chua_xoa, r.se_xoa.length, n()], [true, 1, 0]); ok(/CHƯA xóa/.test(r.luu_y[0]));
+  await rejects(call('xoa_net_cu', Object.assign({ ma_xac_nhan: r.ma_xac_nhan }, a)), /loi_dong_y/); const yes = { ma_xac_nhan: r.ma_xac_nhan, loi_dong_y: 'ừ xóa đi' };
+  await rejects(call('xoa_net_cu', Object.assign({}, a, yes, { so: [1] })), /Mã xác nhận sai/); await rejects(call('xoa_net_cu', Object.assign({}, a, yes), NOW + 61 * 60000), /hết hạn/); await rejects(call('xoa_net_cu', Object.assign({}, a, yes, { ma_xac_nhan: 'zzzzzzzz-000' })), /Mã xác nhận sai/);
+  db.at = '2026-12-28T02:00:00Z'; await rejects(call('xoa_net_cu', Object.assign({}, a, yes)), /đã đổi/); db.at = '2026-12-28T01:00:00Z'; eq(n(), 0);
+  db.reply = 'changed'; await rejects(call('xoa_net_cu', Object.assign({}, a, yes)), /chưa xóa gì/); db.reply = 'ok';
+  const d = await call('xoa_net_cu', Object.assign({}, a, yes)); eq(d.da_xoa.length, 1); eq(sent[sent.length - 1], ['jarvis_drop', { p_symbol: 'HPG', p_idx: [1], p_base: db.at, p_why: a.ly_do, p_yes: 'ừ xóa đi' }]);
+  await rejects(call('xoa_net_cu', { ma: 'HPG', so: [9], ly_do: 'x' }), /số thứ tự/);
+});
+test('chú thích quyền: đọc là đọc, vẽ là ghi, xóa là phá hủy; mô tả, kết quả đủ trường', async () => {
+  const t = (n) => M.tools.find((x) => x.name === n).annotations; eq([t('doc_nen').readOnlyHint, t('doc_net_ve').readOnlyHint, t('ve_do_thi').readOnlyHint, t('ve_do_thi').destructiveHint, t('xoa_net_cu').readOnlyHint, t('xoa_net_cu').destructiveHint, t('gia_dinh_gia').readOnlyHint], [true, true, false, false, false, true, true]);
+  ok(!/chỉ đọc/.test(M.guide)); for (const n of ['doc_nen', 'doc_net_ve']) { const r = await call(n, { ma: 'HPG' }); ok(r.nguon && Array.isArray(r.thieu), n); ok(JSON.stringify(r).length < 20000, n + ' dài'); }
+});
+
+(async () => {
+  if (process.argv[2]) { console.log(JSON.stringify(await call(process.argv[2], JSON.parse(process.argv[3] || '{}')), null, 1)); return; }
+  for (const [n, f] of jobs) { try { await f(); pass++; } catch (e) { failn++; console.log('✗ ' + n + '\n  ' + (e.stack || e.message).split('\n').slice(0, 3).join('\n  ')); } }
+  console.log(pass + '/' + (pass + failn) + ' bài kiểm tra đạt.'); process.exit(failn ? 1 : 0);
+})();

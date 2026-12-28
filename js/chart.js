@@ -1635,6 +1635,7 @@ window.VST = window.VST || {};
       if (e) out.extendData = e;
     } else if (tool && tool.text === 'obj' && ed && typeof ed.text === 'string') {
       out.extendData = { text: ed.text.slice(0, 300) };
+      if (typeof ed.src === 'string' && /^jv:/.test(ed.src)) out.extendData.src = ed.src.slice(0, 300); // nét Jarvis người dùng đã sửa
     } else if (tool && tool.text === 'plain' && typeof ed === 'string') {
       out.extendData = ed.slice(0, 300);
     } else if (d.name === 'vstBarsPattern' && ed && Array.isArray(ed.bars)) {
@@ -1657,9 +1658,9 @@ window.VST = window.VST || {};
     if (!ed || typeof ed !== 'object') return null;
     const e = {};
     if (HEX.test(ed.color || '')) e.color = ed.color;
-    ['dash', 'toEdge', 'border', 'plain', 'circle'].forEach((k) => { if (ed[k] === true) e[k] = true; });
+    ['dash', 'toEdge', 'border', 'plain', 'circle', 'axis', 'arrow', 'tail'].forEach((k) => { if (ed[k] === true) e[k] = true; });
     if (ed.extend === 'right' || ed.extend === true) e.extend = ed.extend;
-    ['text', 'title', 'src'].forEach((k) => { if (typeof ed[k] === 'string' && ed[k]) e[k] = ed[k].slice(0, 300); });
+    ['text', 'title', 'src', 'short'].forEach((k) => { if (typeof ed[k] === 'string' && ed[k]) e[k] = ed[k].slice(0, 300); });
     if (['start', 'end', 'mid', 'edge'].indexOf(ed.textAt) >= 0) e.textAt = ed.textAt;
     if (ed.pos === 'above' || ed.pos === 'below') e.pos = ed.pos;
     if (ed.shape === 'none') e.shape = 'none';
@@ -1675,6 +1676,12 @@ window.VST = window.VST || {};
     const p = (s.points && s.points[0]) || {};
     const v = Number(p.value);
     return (s._k || '') + '|' + s.name + '|' + p.timestamp + '|' + (isFinite(v) ? v.toPrecision(4) : '');
+  }
+
+  // Độ dài một nến (ms) để đổi ngày tương lai ra số nến, như cách thư viện kéo dài trục thời gian.
+  function periodMs(tf, raw) {
+    const p = periodOf(tf), u = { minute: 60000, hour: 3600000, day: 86400000, week: 604800000, month: 2629800000, year: 31557600000 }[p.type];
+    return u ? u * (p.span || 1) : raw && raw.length > 1 ? raw[raw.length - 1].timestamp - raw[raw.length - 2].timestamp : 86400000;
   }
 
   const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -2385,6 +2392,7 @@ window.VST = window.VST || {};
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
       this.resetView();
       if (symbolChanged) this._restoreDrawings(); else this._applyVis();
+      this._syncJarvisStudies();
       if (this.studies && this.studies.some((x) => x.vis || x.tf || (S.get(x.id) && S.get(x.id).ext))) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
       this._updateLegend(null);
       this._placeWatermark();
@@ -2836,7 +2844,8 @@ window.VST = window.VST || {};
       const o = this.chart.getOverlays({ id: id })[0];
       if (!o) return;
       const t = toolOf(o.name), lv = this._lineLevel(o);
-      const cur = () => this.chart.getOverlays({ id: id })[0];
+      const jv = o.groupId === AUTO_GROUP && /^jv:/.test((o.extendData && o.extendData.src) || '');
+      const cur = () => this.chart.getOverlays({ id: id })[0], mine = () => this._own(cur()); // hình AI Art / Jarvis: sửa thì thành hình vẽ của người dùng
       const items = [];
       if (t && t.text) items.push({ label: 'Sửa chữ', run: () => { const c = cur(); if (c) this._editText(c.id, false); } });
       // Đường xu hướng: kéo dài như TradingView (không / sang phải / hai phía) = đổi giữa đoạn thẳng, tia, đường thẳng.
@@ -2846,8 +2855,8 @@ window.VST = window.VST || {};
       }
       const grp = this._intraTf() ? 'intra' : 'day';
       items.push({ label: grp === 'intra' ? 'Chỉ hiện ở khung phút, giờ' : 'Chỉ hiện ở khung ngày trở lên', checked: this._vis[id] === grp,
-        run: () => { const c = cur(); if (c) this._setVis(c.id, this._vis[c.id] === grp ? null : grp); } });
-      items.push({ label: 'Sửa tọa độ…', run: () => { const c = cur(); if (c) this.openCoords(c.id); } });
+        run: () => { const c = mine(); if (c) this._setVis(c.id, this._vis[c.id] === grp ? null : grp); } });
+      items.push({ label: 'Sửa tọa độ…', run: () => { const c = mine(); if (c) this.openCoords(c.id); } });
       items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
       // Thứ tự hiển thị (như "Thứ tự hiển thị" của TradingView): hình chồng lên nhau thì đưa hình này lên trên / xuống dưới cùng.
       const zs = this.chart.getOverlays({ groupId: DRAW_GROUP }).map((q) => q.zLevel || 0);
@@ -2859,7 +2868,8 @@ window.VST = window.VST || {};
       items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
       if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
       else if (this._trendAlert(o)) items.push({ label: 'Đặt cảnh báo khi giá cắt đường này', run: () => { const ta = this._trendAlert(cur()); if (ta) this.opts.onLineAlert(ta); } });
-      items.push({ label: 'Xóa', run: () => { const c = cur(); if (c) this.chart.removeOverlay({ id: c.id }); } });
+      if (jv) items.push({ label: 'Ẩn mọi nét của Jarvis', run: () => VST.jarvis.set(this.symbol, { hide: true }) });
+      items.push({ label: jv ? 'Xóa nét này của Jarvis' : 'Xóa', run: () => { const c = cur(); if (c) this.chart.removeOverlay({ id: c.id }); } });
       this._menuAt(items, x, y, () => this._renderDrawBar());
     }
 
@@ -4251,7 +4261,7 @@ window.VST = window.VST || {};
         '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
         '<div class="cs-body"><ul class="cs-tree-list">' + (rows.length ? rows.map((r) =>
           '<li class="cs-tree-row' + (r.visible ? '' : ' off') + (r.id === this._selected ? ' sel' : '') + '" data-id="' + esc(r.id) + '">' +
-          '<span class="cs-tree-name"><b>' + esc(r.label) + '</b>' + (r.auto ? '<em>AI Art</em>' : '') +
+          '<span class="cs-tree-name"><b>' + esc(r.label) + '</b>' + (r.jarvis ? '<em>Jarvis</em>' : r.auto ? '<em>AI Art</em>' : '') +
           '<small>' + esc(r.text ? '“' + r.text + '” · ' : '') + esc(when(r.time)) + '</small></span>' +
           '<button type="button" data-act="vis" title="' + (r.visible ? 'Ẩn hình này' : 'Hiện hình này') + '" aria-label="' + (r.visible ? 'Ẩn hình này' : 'Hiện hình này') + '">' + icon(r.visible ? ICON.eye : ICON.eyeOff) + '</button>' +
           '<button type="button" data-act="lock" class="' + (r.lock ? 'on' : '') + '" title="' + (r.lock ? 'Mở khóa' : 'Khóa') + '" aria-label="' + (r.lock ? 'Mở khóa' : 'Khóa') + '" aria-pressed="' + r.lock + '">' + icon(r.lock ? ICON.lock : ICON.unlock) + '</button>' +
@@ -4835,7 +4845,7 @@ window.VST = window.VST || {};
       const patch = {};
       patch[field] = text;
       // Hình AI Art giữ các thông tin hiển thị khác (màu, nhãn, kéo dài…), chỉ thay chữ.
-      const ext = t.text === 'plain' ? text : AUTO_TOOLS[o.name] ? Object.assign({}, o.extendData, patch) : patch;
+      const ext = t.text === 'plain' ? text : AUTO_TOOLS[o.name] || (o.extendData && o.extendData.src) ? Object.assign({}, o.extendData, patch) : patch;
       this.chart.overrideOverlay({ id: o.id, extendData: ext });
       this._saveDrawings();
       return true;
@@ -4862,6 +4872,7 @@ window.VST = window.VST || {};
       this._hidden = !this._hidden;
       this.chart.overrideOverlay({ groupId: DRAW_GROUP, visible: !this._hidden });
       this._applyVis();
+      if (this._jarvis()) this._scheduleAuto(); // nét của Jarvis ẩn / hiện cùng hình vẽ
       this._renderTools();
     }
 
@@ -4928,6 +4939,7 @@ window.VST = window.VST || {};
 
     _hideAuto(sig) {
       if (!this.symbol || typeof sig !== 'string') return;
+      if (/^jv:/.test(sig)) { if (VST.jarvis) VST.jarvis.off(this.symbol, sig.slice(3)); return; } // nét của Jarvis: js/jarvis-layer.js nhớ
       const cur = readJson(AUTO_KEY, {}) || {};
       const hide = cur.hide && typeof cur.hide === 'object' ? cur.hide : {};
       const list = Array.isArray(hide[this.symbol]) ? hide[this.symbol] : [];
@@ -5123,7 +5135,8 @@ window.VST = window.VST || {};
       const width = this.els.main.clientWidth || 800, wide = width >= 700;
       const room = on.indexOf('plan') >= 0 ? (wide ? Math.min(AUTO_RIGHT, Math.round(width * 0.35)) : Math.max(100, Math.round(width * 0.3))) : 0;
       // Cột nhãn nằm giữa nến cuối và kịch bản để nhãn không che các nến gần nhất. Màn hẹp dùng nhãn ngắn, cột hẹp.
-      const col = !on.some((k) => EDGE_KEYS.indexOf(k) >= 0) ? 0 : wide ? 168 : room ? 54 : 76;
+      const jvRoom = this._jarvisRoom(width, wide); // chỗ cho kịch bản và nhãn của Jarvis bên phải nến cuối
+      const col = Math.max(jvRoom - room, !on.some((k) => EDGE_KEYS.indexOf(k) >= 0) ? 0 : wide ? 168 : room ? 54 : 76);
       // Chỉ đặt lại khi đổi (đặt lại mỗi lần làm mới sẽ kéo biểu đồ về cuối khi người xem đang cuộn xem nến cũ).
       if (room + col !== (this._auto.off || 0)) this.chart.setOffsetRightDistance(room + col || 12);
       this._auto.room = room;
@@ -5149,14 +5162,14 @@ window.VST = window.VST || {};
       try { r = A.analyze(raw, opts); } catch (e) { console.error('AI Art:', e); r = null; }
       this._auto.result = r;
       this._renderAutoPanel();
-      if (!r || !on.length) return;
-      const list = [];
-      try { this._autoFigures(r, on, raw, { rsi: rsiS, macd: macdS }, list); } catch (e) { console.error('AI Art:', e); }
+      const list = this._jarvisSpecs(raw);
+      if ((!r || !on.length) && !list.length) return;
+      if (r && on.length) { try { this._autoFigures(r, on, raw, { rsi: rsiS, macd: macdS }, list); } catch (e) { console.error('AI Art:', e); } }
       // Bỏ hình người dùng đã xóa, và hình đã sửa (bản sửa nằm trong hình vẽ của họ, có cùng dấu src).
       const hide = new Set(this._autoHidden());
       this.chart.getOverlays({ groupId: DRAW_GROUP }).forEach((o) => { if (o.extendData && typeof o.extendData.src === 'string') hide.add(o.extendData.src); });
       const min = this._auto.min || 0;
-      const specs = list.map((s) => { s._sig = autoSig(s); return s; }).filter((s) => !hide.has(s._sig) && !(s._m && s._m.conf != null && s._m.conf < min));
+      const specs = list.map((s) => { s._sig = s._sig || autoSig(s); return s; }).filter((s) => !hide.has(s._sig) && !(s._m && s._m.conf != null && s._m.conf < min));
       specs.forEach((s) => { if (s._m) this._auto.meta[s._sig] = s._m; });
       if (A.setLabels) A.setLabels(this.chart, specs, raw, this._auto.room, wide);
       const wantAnim = Array.isArray(animKeys) && animKeys.length && !reducedMotion();
@@ -5190,13 +5203,84 @@ window.VST = window.VST || {};
         },
         onPressedMoveEnd: (e) => { const id = e.overlay.id; setTimeout(() => this._own(this.chart.getOverlays({ id: id })[0]), 0); },
         onRightClick: (e) => this._onOverlayRight(e),
-        onDoubleClick: (e) => { const t = toolOf(e.overlay.name); if (t && t.text) this._editText(e.overlay.id, false); },
+        onDoubleClick: (e) => {
+          const t = toolOf(e.overlay.name);
+          if (t && t.text) this._editText(e.overlay.id, false);
+          else if (s._k === 'jarvis') { const c = this._own(this.chart.getOverlays({ id: e.overlay.id })[0]); if (c) this.openCoords(c.id); }
+        },
         onRemoved: (e) => {
           if (this._selected === e.overlay.id) this._selected = null;
           // Người dùng xóa hình (phím Delete / nút xóa): nhớ theo mã để lần sau không vẽ lại.
           if (!this._auto.quiet) { this._hideAuto(e.overlay.extendData && e.overlay.extendData.src); this._renderTools(); }
         },
       });
+    }
+
+    // ---------- Lớp hình của Jarvis (js/jarvis-layer.js: Claude vẽ qua máy chủ MCP, chỉ tài khoản quản trị) ----------
+    // Dùng chung đường vẽ với AI Art: nhãn xếp chung không đè nhau, chọn / kéo / đổi màu được, sửa lần đầu thì thành hình vẽ của người dùng (dấu src 'jv:<id>').
+    _jarvis() { return VST.jarvis && this.symbol ? VST.jarvis.of(this.symbol) : null; }
+
+    _jarvisSpecs(raw) {
+      const J = this._jarvis(), n = raw.length;
+      if (!J || J.hide || this._hidden || n < 2) return [];
+      return J.items.filter((x) => this._visOk(x.vis)).map((x) => {
+        const e = Object.assign({}, x.extendData), pts = x.points.map((p) => Object.assign({}, p));
+        // Mức ngang: neo điểm cuối vào nến cuối của khung đang xem để kéo dài sang phải ở mọi khung.
+        if (e.axis && pts.length === 2) { pts[1].timestamp = raw[n - 1].timestamp; pts[0].timestamp = Math.max(raw[0].timestamp, Math.min(pts[0].timestamp, raw[n - 2].timestamp)); }
+        if (e.textAt === 'edge' || e.toEdge || e.tail) e.edge = 0;
+        return { _k: 'jarvis', _sig: 'jv:' + x.id, _m: { name: x.ten, why: x.why ? [x.why] : [], jv: true, vis: x.vis }, name: x.name, points: pts, styles: x.styles, extendData: e };
+      });
+    }
+
+    // Khoảng trống bên phải nến cuối (px): đủ cho các ngày tương lai của kịch bản + cột nhãn, tối đa nửa khung. Giữ nguyên khi người xem thu phóng để đồ thị không nhảy.
+    _jarvisRoom(width, wide) {
+      const J = this._jarvis(), raw = this._raw, n = raw.length;
+      if (!J || J.hide || this._hidden || n < 2) { this._jvRoom = null; return 0; }
+      const key = [this.symbol, this.tf, J.at, Math.round(width / 40), this._jvFitN || 0].join('|');
+      if (this._jvRoom && this._jvRoom.key === key) return this._jvRoom.px;
+      const step = periodMs(this.tf, raw), last = raw[n - 1].timestamp, items = J.items.filter((x) => this._visOk(x.vis));
+      const far = items.reduce((m, x) => x.points.reduce((k, p) => Math.max(k, p.timestamp), m), last), bs = this.chart.getBarSpace(), bar = (bs && bs.bar) || 6;
+      const label = items.some((x) => x.extendData && (x.extendData.tail || x.extendData.textAt === 'edge' || x.extendData.toEdge));
+      const px = Math.round(Math.min(width * 0.5, ((far - last) / step) * bar + (label ? (wide ? 130 : 60) : 12)));
+      this._jvRoom = { key: key, px: px };
+      return px;
+    }
+
+    // Chỉ báo Jarvis bật cho mã đang xem (uid 'jv_…'): thêm khi mở mã đó, gỡ khi sang mã khác; không lưu vào cấu hình ô (js/app.js lọc ra).
+    _syncJarvisStudies() {
+      if (!this.studies || !VST.jarvis) return;
+      const J = this._jarvis(), mine = this.studies.filter((x) => !/^jv_/.test(x.uid)), sig = (x) => x.id + JSON.stringify(x.params || {});
+      const add = J && !J.hide ? S.normalizeList(J.studies).filter((x) => !mine.some((m) => !m.hidden && sig(m) === sig(x))) : [];
+      const next = mine.concat(add).slice(0, MAX_STUDIES);
+      this._jvOn = add.map((x) => x.uid);
+      if (JSON.stringify(next) === JSON.stringify(this.studies)) return;
+      this.setStudies(next);
+      const h = this._history;
+      if (h && h.stack.length) h.stack[h.index] = this._snap(); // không thành một bước hoàn tác
+    }
+
+    // Lớp Jarvis của mã này vừa đổi (js/jarvis-layer.js gọi). fit: thu phóng để thấy trọn các nét.
+    refreshJarvis(fit) {
+      if (this._dead || !this.chart) return;
+      this._jvRoom = null;
+      this._syncJarvisStudies();
+      if (fit) this.fitJarvis(); else this._scheduleAuto();
+    }
+
+    fitJarvis() {
+      const J = this._jarvis(), raw = this._raw, n = raw.length, size = this.chart.getSize(CANDLE_PANE, 'main');
+      if (!J || n < 2 || !size || !size.width) return;
+      const step = periodMs(this.tf, raw), last = raw[n - 1].timestamp, items = J.items.filter((x) => this._visOk(x.vis) && !(x.extendData && x.extendData.axis));
+      const ts = items.reduce((l, x) => l.concat(x.points.map((p) => p.timestamp)), [last]), t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
+      let past = 0; for (let i = n - 1; i >= 0 && raw[i].timestamp >= t0; i--) past++;
+      past = Math.max(size.width < 500 ? 45 : 90, Math.min(400, past + 6));
+      const label = size.width >= 700 ? 130 : 60;
+      this.chart.setBarSpace(Math.max(1.5, Math.min(24, (size.width - label) / (past + (t1 - last) / step))));
+      this._jvFitN = (this._jvFitN || 0) + 1;
+      clearTimeout(this._auto.timer);
+      this._renderAuto();
+      this.chart.scrollToRealTime();
+      this.autoScale();
     }
 
     // Ô nhỏ ở góc trên biểu đồ: tên hình, độ tin cậy và lý do (rê chuột hoặc chạm vào hình AI Art).
@@ -5222,6 +5306,7 @@ window.VST = window.VST || {};
         c.textContent = 'Tin cậy ' + m.conf;
         el.appendChild(c);
       }
+      if (m.jv) { const c = document.createElement('span'); c.className = 'ca-conf ca-jv'; c.textContent = 'Jarvis'; el.appendChild(c); }
       if (m.why && m.why.length) {
         const p = document.createElement('small');
         p.textContent = m.why.join(', ');
@@ -5238,6 +5323,8 @@ window.VST = window.VST || {};
       if (!o || o.groupId !== AUTO_GROUP) return o;
       const d = cleanDrawing(this._serialize(o));
       if (!d) return o;
+      const jv = this._auto.meta && this._auto.meta[o.extendData && o.extendData.src];
+      if (jv && jv.vis) d.vis = jv.vis;
       const wasSel = this._selected === o.id;
       this._auto.quiet = true;
       this.chart.removeOverlay({ id: o.id });
@@ -6203,6 +6290,21 @@ window.VST = window.VST || {};
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;
   ChartView.reloadDrawings = reloadDrawings;
+  // Lớp Jarvis của các mã vừa đổi: mọi ô đang xem mã đó vẽ lại.
+  ChartView.refreshJarvis = function (syms, fit) { VIEWS.forEach((v) => { if (!v._dead && v.symbol && syms.indexOf(v.symbol) >= 0) v.refreshJarvis(fit); }); };
+  // Chỉ báo Jarvis uid có đang bật ở ô nào xem mã này không (trùng chỉ báo của người dùng thì không thêm).
+  ChartView.shows = function (sym, uid) { return VIEWS.some((v) => !v._dead && v.symbol === sym && (v._jvOn || []).indexOf(uid) >= 0); };
+  ChartView.symbols = function () { return Array.from(new Set(VIEWS.filter((v) => !v._dead && v.symbol).map((v) => v.symbol))); };
+  // Thêm lại hình đã bị xóa vào hình vẽ của một mã (khôi phục). Trả số hình thêm được.
+  ChartView.addDrawings = function (sym, items) {
+    const cur = loadDrawings(sym).map(cleanDrawing).filter(Boolean), have = new Set(cur.map((d) => JSON.stringify(d)));
+    const add = (items || []).map(cleanDrawing).filter((d) => d && !have.has(JSON.stringify(d)));
+    if (!add.length) return 0;
+    saveDrawings(sym, cur.concat(add));
+    if (VST.chartSync) VST.chartSync.touch(sym);
+    reloadDrawings([sym]);
+    return add.length;
+  };
   // Dòng cho hộp "Danh sách hình vẽ": tên công cụ, chữ (nếu có), khóa / ẩn, thời điểm điểm đầu. Hàm thuần.
   function drawingRows(list) {
     return (list || []).map((o, i) => {
@@ -6212,11 +6314,11 @@ window.VST = window.VST || {};
       if (typeof text !== 'string') text = '';
       text = text.replace(/\s+/g, ' ').trim();
       if (text.length > 40) text = text.slice(0, 39) + '…';
-      const auto = !!(AUTO_TOOLS[o.name] || (ext && typeof ext === 'object' && ext.src));
+      const auto = !!(AUTO_TOOLS[o.name] || (ext && typeof ext === 'object' && ext.src)), jv = !!(ext && typeof ext === 'object' && /^jv:/.test(ext.src || ''));
       return {
         id: o.id, index: i,
-        label: TOOLS[o.name] ? TOOLS[o.name].label : AUTO_TOOLS[o.name] ? 'Hình AI Art' : t ? (t.label || o.name) : o.name,
-        text: text, auto: auto, lock: !!o.lock, visible: o.visible !== false,
+        label: TOOLS[o.name] ? TOOLS[o.name].label : AUTO_TOOLS[o.name] ? (jv ? 'Hình Jarvis' : 'Hình AI Art') : t ? (t.label || o.name) : o.name,
+        text: text, auto: auto, jarvis: jv, lock: !!o.lock, visible: o.visible !== false,
         time: o.points && o.points[0] && o.points[0].timestamp != null ? o.points[0].timestamp : null,
       };
     });

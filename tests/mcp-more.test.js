@@ -70,10 +70,10 @@ M.host = {
   file: async (b, n) => { eq(n, 'shared/1797177297960-v1.json.gz', 'bản mới nhất'); const z = zlib.gzipSync(JSON.stringify({ v: 1, savedAt: 1797177297960, kinds: { corp: pack('corp'), bank: pack('bank') } })); return z.buffer.slice(z.byteOffset, z.byteOffset + z.length); },
 };
 
-test('danh sách công cụ: tên hợp lệ, chỉ đọc, mô tả và lược đồ đủ', () => {
-  eq(M.tools.length, 15); eq(new Set(M.tools.map((t) => t.name)).size, 15);
-  M.tools.forEach((t) => { ok(/^[a-z_]{3,40}$/.test(t.name), t.name); ok(t.annotations.readOnlyHint === true && t.annotations.destructiveHint === false && t.description.length > 60 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false, t.name); (t.inputSchema.required || []).forEach((k) => ok(t.inputSchema.properties[k])); });
-  ok(files.length === 25 && files.indexOf('js/chart-super.js') < files.indexOf('js/chart-studies.js') && files.indexOf('js/config.js') < files.indexOf('js/exchanges.js'), 'thứ tự nạp');
+test('danh sách công cụ: tên hợp lệ, chỉ hai công cụ được ghi, mô tả và lược đồ đủ', () => {
+  eq(M.tools.length, 19); eq(new Set(M.tools.map((t) => t.name)).size, 19); const W = ['ve_do_thi', 'xoa_net_cu'];
+  M.tools.forEach((t) => { ok(/^[a-z_]{3,40}$/.test(t.name), t.name); ok(t.annotations.readOnlyHint === !W.includes(t.name) && t.annotations.destructiveHint === (t.name === 'xoa_net_cu') && t.description.length > 60 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false, t.name); (t.inputSchema.required || []).forEach((k) => ok(t.inputSchema.properties[k])); });
+  ok(files.length === 28 && files.indexOf('js/chart-super.js') < files.indexOf('js/chart-studies.js') && files.indexOf('js/config.js') < files.indexOf('js/exchanges.js'), 'thứ tự nạp');
 });
 test('chỉ báo: trùng công thức của web, giá đổi sang đồng; tham số trong ngoặc', async () => {
   const r = await M.call('chi_bao_ky_thuat', { ma: 'hpg', chi_bao: 'rsi(14), EMA(50), macd(12,26,9), Bollinger' }, NOW), l = bars('HPG', '2023-12-24').map((b) => Object.assign({}, b, { open: b.open * 1000, high: b.high * 1000, low: b.low * 1000, close: b.close * 1000 })), S = VST.chartStudies, at = (id, p, k) => S.compute(id, l, p)[l.length - 1][k];
