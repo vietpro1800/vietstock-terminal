@@ -11,7 +11,7 @@
 </head>
 <body class="dash fa">
   <!-- Trang thử lớp hình Jarvis, không đăng nhập, không máy chủ: nến thật VNDirect (?s=HPG, mặc định) hoặc nến giả (?demo=1); nét vẽ mẫu đặt theo đỉnh đáy của chính dãy nến.
-       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
+       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?old=1 kịch bản kiểu cũ (3 điểm, lưu nét đứt) để xem bản vẽ trước đây còn hiện đúng; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
   <main class="fa-layout"><section class="fa-main panel" id="box">
     <div class="fa-toolbar"><button id="jarvis-btn" type="button" class="fa-ind-btn fa-auto-btn" hidden>Jarvis <b class="ca-count" hidden></b></button></div>
     <div class="fa-body"><div id="draw-tools" class="fa-tools draw-tools"></div><div id="chart-grid" class="fa-grid" data-layout="1"></div></div>
@@ -39,34 +39,33 @@
       const G = '#089981', R = '#f23645', Y = '#d9a400', B = '#2962ff', V = '#9c5cff';
       const items = [
         { name: 'vstAutoLine', ten: 'Đường nối hai đáy', why: 'Hai đáy gần nhất, giá đang phản ứng quanh đường này.', points: [P(l1, 'low'), P(l2, 'low')], extendData: { color: G, size: 2, extend: 'right', text: 'Hỗ trợ xiên', textAt: 'edge' }, vis: 'day' },
-        { name: 'vstAutoLine', ten: 'Kháng cự ' + vi(bars[h1].high), why: 'Đỉnh lớn nhất 5 tháng, vượt được mới xác nhận tăng.', points: [P(h1, 'high'), { timestamp: T(n - 1), value: bars[h1].high }], extendData: { color: R, size: 2, extend: 'right', text: 'Kháng cự ' + vi(bars[h1].high), textAt: 'edge', axis: true } },
         { name: 'vstAutoZone', ten: 'Vùng cầu', why: 'Giá bật lên từ vùng này với khối lượng lớn.', points: [{ timestamp: T(l2 - 4), value: bars[l2].low * 1.015 }, { timestamp: T(n - 1), value: bars[l2].low * 0.99 }], extendData: { color: B, border: true, toEdge: true, text: 'Vùng cầu' }, vis: 'day' },
         { name: 'vstAutoMark', ten: 'Nến đảo chiều', why: 'Râu dưới dài sau nhịp giảm.', points: [P(l2, 'low')], extendData: { color: Y, text: 'Đảo chiều', pos: 'below' }, vis: 'day' },
         { name: 'vstFib', ten: 'Fibonacci nhịp gần nhất', why: 'Đo mức hồi của nhịp vừa rồi.', points: [P(Math.min(l2, h2), l2 < h2 ? 'low' : 'high'), P(Math.max(l2, h2), l2 < h2 ? 'high' : 'low')], styles: { line: { color: V, size: 1, style: 'solid' } }, vis: 'day' },
-        { name: 'vstAutoPath', ten: 'Tăng · 45% (Jarvis ước lượng)', why: 'Giữ được vùng cầu và đà bán yếu dần.', pct: 45, points: [P(n - 1, 'close'), F(12, c * 1.04), F(20, c * 1.015), F(45, c * 1.12)], extendData: { color: G, dash: true, size: 2, arrow: true, tail: true, title: 'Tăng 45% (Jarvis ước lượng)', short: 'Tăng 45% (ước lượng)' }, vis: 'day' },
-        { name: 'vstAutoPath', ten: 'Đi ngang · 30% (Jarvis ước lượng)', why: 'Khối lượng còn thấp.', pct: 30, points: [P(n - 1, 'close'), F(15, c * 1.02), F(30, c * 0.985), F(45, c * 1.005)], extendData: { color: Y, dash: true, size: 2, arrow: true, tail: true, title: 'Đi ngang 30% (Jarvis ước lượng)', short: 'Đi ngang 30% (ước lượng)' }, vis: 'day' },
-        { name: 'vstAutoPath', ten: 'Giảm · 25% (Jarvis ước lượng)', why: 'Thủng vùng cầu thì đường nối đáy mất hiệu lực.', pct: 25, points: [P(n - 1, 'close'), F(10, c * 0.97), F(40, c * 0.9)], extendData: { color: R, dash: true, size: 2, arrow: true, tail: true, title: 'Giảm 25% (Jarvis ước lượng)', short: 'Giảm 25% (ước lượng)' }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Tăng · 45% (Jarvis ước lượng)', why: 'Giữ được vùng cầu và đà bán yếu dần.', pct: 45, points: [P(n - 1, 'close'), F(4, c * 0.97), F(9, c * 1.035), F(15, c * 1.005), F(24, c * 1.085), F(30, c * 1.045), F(45, c * 1.12)], extendData: { color: G, size: 2, arrow: true, tail: true, title: 'Tăng 45% (Jarvis ước lượng)', short: 'Tăng 45% (ước lượng)' }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Đi ngang · 30% (Jarvis ước lượng)', why: 'Khối lượng còn thấp.', pct: 30, points: [P(n - 1, 'close'), F(5, c * 1.025), F(12, c * 0.985), F(22, c * 1.03), F(31, c * 0.98), F(45, c * 1.01)], extendData: { color: Y, size: 2, arrow: true, tail: true, title: 'Đi ngang 30% (Jarvis ước lượng)', short: 'Đi ngang 30% (ước lượng)' }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Giảm · 25% (Jarvis ước lượng)', why: 'Thủng vùng cầu thì đường nối đáy mất hiệu lực.', pct: 25, points: [P(n - 1, 'close'), F(5, c * 0.935), F(11, c * 0.975), F(22, c * 0.9), F(29, c * 0.93), F(43, c * 0.86)], extendData: { color: R, size: 2, arrow: true, tail: true, title: 'Giảm 25% (Jarvis ước lượng)', short: 'Giảm 25% (ước lượng)' }, vis: 'day' },
       ];
+      if (Q.get('old')) items.forEach((x) => { if (x.pct) { x.points = [x.points[0], x.points[2], x.points[3], x.points[x.points.length - 1]]; x.extendData.dash = true; x.extendData.size = 2; } });
       if (Q.get('all')) { // mọi loại nét của ve_do_thi, để soi lỗi vẽ
         const st = { line: { color: Y, size: 2, style: 'solid' } }, z = Array.from({ length: 7 }, (_, i) => P(n - 100 + i * 14, i % 2 ? 'high' : 'low'));
         [['parallelStraightLine', 3], ['vstRegression', 2], ['vstPitchfork', 3], ['vstFibExt', 3], ['vstHeadShoulders', 7], ['vstTrianglePattern', 4], ['vstXabcd', 5], ['vstAbcd', 4], ['vstElliottImpulse', 6], ['vstElliottCorrection', 4], ['vstAnchoredVwap', 1], ['vstFrvp', 2], ['vstArrow', 2]]
           .forEach((k) => items.push({ name: k[0], ten: k[0], why: 'thử', points: z.slice(0, k[1]), styles: st, vis: 'day' }));
-        items.push({ name: 'vstNote', ten: 'Ghi chú', why: 'thử', points: [z[3]], extendData: { text: 'Ghi chú của Jarvis' }, styles: st, vis: 'day' }, { name: 'vstAutoPath', ten: 'Hai đáy', why: 'thử', points: z.slice(1, 6), extendData: { color: B, size: 2, title: 'Hai đáy', labels: ['', 'Đáy 1', '', 'Đáy 2', ''] }, vis: 'day' });
+        items.push({ name: 'vstAutoLine', ten: 'Kháng cự ' + vi(bars[h1].high), why: 'Đỉnh lớn nhất 5 tháng, vượt được mới xác nhận tăng.', points: [P(h1, 'high'), { timestamp: T(n - 1), value: bars[h1].high }], extendData: { color: R, size: 2, extend: 'right', text: 'Kháng cự ' + vi(bars[h1].high), textAt: 'edge', axis: true } }, { name: 'vstNote', ten: 'Ghi chú', why: 'thử', points: [z[3]], extendData: { text: 'Ghi chú của Jarvis' }, styles: st, vis: 'day' }, { name: 'vstAutoPath', ten: 'Hai đáy', why: 'thử', points: z.slice(1, 6), extendData: { color: B, size: 2, title: 'Hai đáy', labels: ['', 'Đáy 1', '', 'Đáy 2', ''] }, vis: 'day' });
       }
       if (Q.get('hpg')) {
         VST.universe.info[SYM] = VST.universe.info.HPG;
         const D = (d) => Date.parse(d + 'T00:00:00Z'), pt = (l) => l.map((x) => ({ timestamp: D(x[0]), value: x[1] }));
         const L = (ten, why, l, c, o) => ({ name: 'vstAutoLine', ten: ten, why: why, points: pt(l), extendData: Object.assign({ color: c, size: 2, extend: 'right', text: ten, textAt: 'edge' }, o), vis: 'day' });
-        const S = (ten, pct, why, l, c) => ({ name: 'vstAutoPath', ten: ten + ' · ' + pct + '% (Jarvis ước lượng)', why: why, pct: pct, points: pt([['2026-12-28', 17.8]].concat(l)), extendData: { color: c, dash: true, size: 2, arrow: true, tail: true, title: ten + ' ' + pct + '% (Jarvis ước lượng)', short: ten + ' ' + pct + '% (ước lượng)' }, vis: 'day' });
+        const S = (ten, pct, why, l, c) => ({ name: 'vstAutoPath', ten: ten + ' · ' + pct + '% (Jarvis ước lượng)', why: why, pct: pct, points: pt([['2026-12-28', 17.8]].concat(l)), extendData: { color: c, size: 2, arrow: true, tail: true, title: ten + ' ' + pct + '% (Jarvis ước lượng)', short: ten + ' ' + pct + '% (ước lượng)' }, vis: 'day' });
         items.splice(0, items.length,
           L('Đỉnh thấp dần', 'Ba đỉnh 3/8, 27/8 và 5/11 gần như thẳng hàng.', [['2026-08-03', 22.65], ['2026-11-05', 21.9]], '#ff8a00', { dash: true }),
           L('Kháng cự xiên', 'Nối đỉnh 5/11 với đỉnh hồi 10/12.', [['2026-11-05', 21.9], ['2026-12-10', 20.25]], R, { extend: undefined, textAt: 'end' }),
           { name: 'vstAutoZone', ten: 'Cản 19,35 - 19,6', why: 'Các đáy 2/10, 26/11 và 9/12 đều ở đây, nay đã thủng.', points: pt([['2026-10-02', 19.6], ['2026-12-28', 19.35]]), extendData: { color: R, border: true, toEdge: true, text: 'Cản 19,35 - 19,6' }, vis: 'day' },
-          L('Mốc đo 17,3', 'Biên độ vùng đi ngang trừ tiếp từ chỗ thủng.', [['2026-12-22', 17.3], ['2026-12-28', 17.3]], B, { dash: true, axis: true }),
           { name: 'vstAutoMark', ten: 'Thủng nền', why: 'Phiên đầu tiên đóng cửa dưới 19,35.', points: pt([['2026-12-22', 19.2]]), extendData: { color: R, text: 'Thủng nền', pos: 'below' }, vis: 'day' },
-          S('Hồi tới cản', 45, 'RSI 22, giá cách vùng vừa phá khoảng 9%.', [['2027-01-08', 18.7], ['2027-01-13', 18.35], ['2027-01-22', 19.4]], G),
-          S('Giảm tiếp', 35, 'Khối lượng ba phiên giảm trên trung bình 20 phiên.', [['2027-01-06', 18.15], ['2027-01-14', 17.3], ['2027-01-22', 16.8]], R),
-          S('Đi ngang', 20, 'Tạo nền nếu lượng bán giảm dần.', [['2027-01-07', 17.45], ['2027-01-14', 18.1], ['2027-01-22', 17.75]], '#8a93a6'));
+          S('Hồi tới cản', 45, 'RSI 22, giá cách vùng vừa phá khoảng 9%.', [['2026-12-30', 18.45], ['2027-01-05', 17.95], ['2027-01-11', 19], ['2027-01-14', 18.5], ['2027-01-20', 19.35], ['2027-01-22', 18.95], ['2027-01-28', 19.55]], G),
+          S('Giảm tiếp', 35, 'Khối lượng ba phiên giảm trên trung bình 20 phiên.', [['2026-12-31', 17], ['2027-01-06', 17.65], ['2027-01-13', 16.55], ['2027-01-18', 17.05], ['2027-01-27', 15.95]], R),
+          S('Đi ngang', 20, 'Tạo nền nếu lượng bán giảm dần.', [['2027-01-06', 18.2], ['2027-01-12', 17.5], ['2027-01-15', 18], ['2027-01-21', 17.3], ['2027-01-28', 17.8]], '#8a93a6'));
       }
       items.forEach((x, i) => { x.id = 'thu-' + i; });
       const el = document.createElement('section'); el.className = 'fa-chart fa-cell active';

@@ -70,12 +70,30 @@ test('mỗi loại nét vẽ được với đúng số điểm, tên hình có 
     await rejects(call('ve_do_thi', plan({ net: [{ loai: k, diem: pts.concat(Array(15).fill(pts[0])), ly_do: 'x' }] })), /cần .* điểm/);
   }
 });
-test('kịch bản: nối từ giá cuối, ngày tương lai, ghi "Jarvis ước lượng", tổng không quá 100', async () => {
-  const sc = (o) => Object.assign({ ten: 'Tăng', xac_suat: 45, ly_do: 'giữ được đáy', diem: [{ ngay: '2027-01-15', gia: 26500 }, { ngay: '2027-02-20', gia: 28000 }] }, o);
-  const r = await call('ve_do_thi', plan({ net: [], kich_ban: [sc(), sc({ ten: 'Giảm', xac_suat: 30, diem: [{ ngay: '2027-01-30', gia: 22000 }] })] })), [u, d] = db.layer.items;
-  eq([u.points.length, iso(u.points[0].timestamp), u.points[0].value, u.extendData.title, u.extendData.arrow, u.extendData.color, d.extendData.color, u.pct], [3, '2026-12-28', db.layer.close, 'Tăng 45% (Jarvis ước lượng)', true, '#089981', '#f23645', 45].map((v) => typeof v === 'number' && v > 20 && v < 30 ? +v.toPrecision(10) : v)); ok(/2026-12-28/.test(r.luu_y[0]));
-  await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ xac_suat: 60 }), sc({ xac_suat: 60 })] })), /120%/); await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ ly_do: '' })] })), /thiếu ly_do/);
-  await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ diem: [{ ngay: '2026-12-01', gia: 26000 }] })] })), /sau nến cuối/); await rejects(call('ve_do_thi', plan({ kich_ban: [sc({ diem: [{ ngay: '2029-01-01', gia: 26000 }] })] })), /quá xa/);
+const P = (l) => l.map((x) => ({ ngay: x[0], gia: x[1] }));
+// Nguồn giả: giá cuối ~25.000 đ, ATR ~0,8% (biên nến 0,8%).
+test('kịch bản: nối từ giá cuối, 5 đến 8 đỉnh đáy xen kẽ, nét liền, ghi "Jarvis ước lượng", tổng không quá 100', async () => {
+  await call('ve_do_thi', plan({ net: [], kich_ban: [] })).catch(() => {});
+  const c = Math.round(((await call('doc_nen', { ma: 'HPG' })).dong_cua_cuoi)), A = (await call('doc_nen', { ma: 'HPG' })).atr14, K = (l) => { let v = c; return P(l.map((x) => [x[0], Math.round(v += x[1] * A)])); };
+  const up = K([['2026-12-31', 2], ['2027-01-06', -1.2], ['2027-01-14', 3], ['2027-01-19', -1.5], ['2027-01-28', 3.4]]), dn = K([['2026-12-30', -2], ['2027-01-05', 1], ['2027-01-13', -3.2], ['2027-01-15', 1.3], ['2027-01-25', -2.5]]);
+  const sc = (o) => Object.assign({ ten: 'Tăng', xac_suat: 45, ly_do: 'giữ được đáy', diem: up }, o), dnS = (o) => sc(Object.assign({ ten: 'Giảm', xac_suat: 30, diem: dn }, o));
+  const r = await call('ve_do_thi', plan({ net: [], kich_ban: [sc(), dnS()] })), [u, d] = db.layer.items;
+  eq([u.points.length, iso(u.points[0].timestamp), u.points[0].value, u.extendData.title, u.extendData.arrow, u.extendData.dash, u.extendData.color, d.extendData.color, u.pct], [6, '2026-12-28', +db.layer.close.toPrecision(10), 'Tăng 45% (Jarvis ước lượng)', true, undefined, '#089981', '#f23645', 45]); ok(/2026-12-28/.test(r.luu_y[0]));
+  ok(!r.canh_bao.some((x) => /Kịch bản/.test(x)), r.canh_bao.join(' | '));
+  const no = (o, re) => rejects(call('ve_do_thi', plan({ net: [], kich_ban: [].concat(o) })), re);
+  await no([sc({ xac_suat: 60 }), dnS({ xac_suat: 60 })], /120%/); await no(sc({ ly_do: '' }), /thiếu ly_do/);
+  await no(sc({ diem: P([['2026-12-01', 26000]]).concat(up.slice(1)) }), /sau nến cuối/); await no(sc({ diem: up.slice(0, 4).concat(P([['2029-01-01', 26000]])) }), /quá xa/);
+  await no(sc({ diem: up.slice(0, 3) }), /cần 5 đến 8 điểm.*đã nhận 3/); await no(sc({ diem: K([1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ['2027-01-1' + i, i % 2 ? 2 : -1])) }), /đã nhận 9/);
+  await no(sc({ diem: K([['2026-12-31', 1], ['2027-01-06', 1], ['2027-01-14', -1], ['2027-01-19', 1], ['2027-01-28', -1]]) }), /không phải đỉnh hay đáy/);
+  await no([sc(), dnS({ diem: K([['2026-12-31', 1.8], ['2027-01-06', -3], ['2027-01-13', 1], ['2027-01-18', -3], ['2027-01-20', 1.2]]) })], /gần trùng nhau ở nhịp đầu/);
+  const w = async (l) => (await call('ve_do_thi', plan({ net: [], kich_ban: [sc({ diem: K(l) })] }))).canh_bao.join(' | ');
+  ok(/răng cưa/.test(await w([['2026-12-30', 2], ['2027-01-01', -1], ['2027-01-05', 2], ['2027-01-07', -1], ['2027-01-11', 2]]))); ok(/quá nhanh/.test(await w([['2026-12-29', 6], ['2027-01-06', -1.2], ['2027-01-14', 3], ['2027-01-19', -1.5], ['2027-01-28', 3.4]])));
+  ok(/nhỏ hơn dao động/.test(await w([['2026-12-31', 2], ['2027-01-06', -0.3], ['2027-01-14', 3], ['2027-01-19', -1.5], ['2027-01-28', 3.4]])));
+});
+test('đường ngang ở một mức giá: không gợi ý trong mô tả, vẽ thì nhắc bỏ', async () => {
+  const t = M.tools.find((x) => x.name === 've_do_thi'); ok(/Không vẽ đường ngang/.test(t.description)); ok(!/muc_ngang \(/.test(t.description)); ok(!/Kháng cự 27,5/.test(JSON.stringify(t.inputSchema))); ok(/xen kẽ/.test(t.description));
+  const r = await call('ve_do_thi', plan({ net: [{ loai: 'muc_ngang', diem: [{ ngay: '2026-08-03', gia: 27500 }], ly_do: 'đỉnh cũ' }] })); ok(r.canh_bao.some((x) => /không muốn các đường ngang/.test(x)));
+  const f = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-04', gia: 23000 }, { ngay: '2026-10-28', gia: 23010 }] })] })); ok(f.canh_bao.some((x) => /không muốn các đường ngang/.test(x)), 'đường xu hướng nằm ngang');
 });
 test('chặn sai đơn vị, điểm ở tương lai, thiếu lý do, quá nhiều nét, quá nhiều chỉ báo; không ghi gì khi sai', async () => {
   const n = sent.filter((x) => x[0] === 'jarvis_draw').length;

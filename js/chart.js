@@ -5241,6 +5241,7 @@ window.VST = window.VST || {};
         // Mức ngang: neo điểm cuối vào nến cuối của khung đang xem để kéo dài sang phải ở mọi khung.
         if (e.axis && pts.length === 2) { pts[1].timestamp = raw[n - 1].timestamp; pts[0].timestamp = Math.max(raw[0].timestamp, Math.min(pts[0].timestamp, raw[n - 2].timestamp)); }
         if (e.textAt === 'edge' || e.toEdge || e.tail) e.edge = 0;
+        if (e.tail) { e.dash = false; e.size = 1.8; } // kịch bản luôn nét liền, kể cả bản vẽ cũ lưu nét đứt
         return { _k: 'jarvis', _sig: 'jv:' + x.id, _m: { name: x.ten, why: x.why ? [x.why] : [], jv: true, vis: x.vis }, name: x.name, points: pts, styles: x.styles, extendData: e };
       });
     }

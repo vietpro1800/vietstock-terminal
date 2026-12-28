@@ -35,4 +35,4 @@ function draw(bars, on, W) {
   });
   return { figs: figs, specs: specs, W: W, H: H, X: X, Y: Y, bars: bars, vis: vis };
 }
-module.exports = { draw: draw };
+module.exports = { draw: draw, OV: OV };

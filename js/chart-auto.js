@@ -1746,6 +1746,12 @@ VST.chartAuto = (function () {
     return poly([to, { x: to.x - L * Math.cos(ang - w), y: to.y - L * Math.sin(ang - w) }, { x: to.x - L * Math.cos(ang + w), y: to.y - L * Math.sin(ang + w) }], color, 'ff');
   }
 
+  // Đầu mũi tên hở, nét mảnh như công cụ vẽ tay (đường kịch bản của Jarvis).
+  function openHead(from, to, color, size) {
+    const ang = Math.atan2(to.y - from.y, to.x - from.x), L = 10, w = 0.5, wing = (k) => ({ x: to.x - L * Math.cos(ang + k * w), y: to.y - L * Math.sin(ang + k * w) });
+    return line([wing(-1), to, wing(1)], color, { size: size });
+  }
+
   const base = { totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, lock: true };
   const live = (e) => !e.fixed; // nét chính nhận chuột (chọn, kéo) khi hình không phải loại chỉ xem
 
@@ -1827,7 +1833,7 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
-        if (e.arrow) figs.push(arrowHead(c[c.length - 2], c[c.length - 1], col));
+        if (e.arrow) figs.push((e.tail ? openHead : arrowHead)(c[c.length - 2], c[c.length - 1], col, e.size || 1.5));
         // Nhãn từng điểm: điểm cao hơn hai bên (y nhỏ hơn) → phía trên; hai điểm sát nhau thì nhãn sau dời ra xa để không đè.
         const marks = [];
         (e.labels || []).forEach((t, k) => {
