@@ -77,7 +77,7 @@ test('CSS cùng số với JS, trang có nạp file trước app.js', function (
   const css = read('css/style.css');
   if (!css.includes('clamp(' + S.MIN_SIDE + 'px, var(--side-w), calc(100% - ' + (S.MIN_MAIN + 4) + 'px))')) throw new Error('CSS lệch số');
   const h = read('dashboard.html');
-  if (!(h.indexOf('js/side-resize.js') > 0 && h.indexOf('js/side-resize.js') < h.indexOf('js/app.js'))) throw new Error('thứ tự nạp');
+  if (!(h.indexOf('js/side-resize.js') > 0 && h.indexOf('js/side-resize.js') < h.indexOf('js/app.js?v='))) throw new Error('thứ tự nạp');
 });
 console.log('\n' + pass + ' đạt, ' + fail + ' hỏng');
 if (fail) process.exit(1);
