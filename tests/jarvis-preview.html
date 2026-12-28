@@ -54,12 +54,13 @@
         items.push({ name: 'vstNote', ten: 'Ghi chú', why: 'thử', points: [z[3]], extendData: { text: 'Ghi chú của Jarvis' }, styles: st, vis: 'day' }, { name: 'vstAutoPath', ten: 'Hai đáy', why: 'thử', points: z.slice(1, 6), extendData: { color: B, size: 2, title: 'Hai đáy', labels: ['', 'Đáy 1', '', 'Đáy 2', ''] }, vis: 'day' });
       }
       if (Q.get('hpg')) {
+        VST.universe.info[SYM] = VST.universe.info.HPG;
         const D = (d) => Date.parse(d + 'T00:00:00Z'), pt = (l) => l.map((x) => ({ timestamp: D(x[0]), value: x[1] }));
         const L = (ten, why, l, c, o) => ({ name: 'vstAutoLine', ten: ten, why: why, points: pt(l), extendData: Object.assign({ color: c, size: 2, extend: 'right', text: ten, textAt: 'edge' }, o), vis: 'day' });
         const S = (ten, pct, why, l, c) => ({ name: 'vstAutoPath', ten: ten + ' · ' + pct + '% (Jarvis ước lượng)', why: why, pct: pct, points: pt([['2026-12-28', 17.8]].concat(l)), extendData: { color: c, dash: true, size: 2, arrow: true, tail: true, title: ten + ' ' + pct + '% (Jarvis ước lượng)', short: ten + ' ' + pct + '% (ước lượng)' }, vis: 'day' });
         items.splice(0, items.length,
           L('Đỉnh thấp dần', 'Ba đỉnh 3/8, 27/8 và 5/11 gần như thẳng hàng.', [['2026-08-03', 22.65], ['2026-11-05', 21.9]], '#ff8a00', { dash: true }),
-          L('Kháng cự xiên', 'Nối đỉnh 5/11 với đỉnh hồi 10/12.', [['2026-11-05', 21.9], ['2026-12-10', 20.25]], R),
+          L('Kháng cự xiên', 'Nối đỉnh 5/11 với đỉnh hồi 10/12.', [['2026-11-05', 21.9], ['2026-12-10', 20.25]], R, { extend: undefined, textAt: 'end' }),
           { name: 'vstAutoZone', ten: 'Cản 19,35 - 19,6', why: 'Các đáy 2/10, 26/11 và 9/12 đều ở đây, nay đã thủng.', points: pt([['2026-10-02', 19.6], ['2026-12-28', 19.35]]), extendData: { color: R, border: true, toEdge: true, text: 'Cản 19,35 - 19,6' }, vis: 'day' },
           L('Mốc đo 17,3', 'Biên độ vùng đi ngang trừ tiếp từ chỗ thủng.', [['2026-12-22', 17.3], ['2026-12-28', 17.3]], B, { dash: true, axis: true }),
           { name: 'vstAutoMark', ten: 'Thủng nền', why: 'Phiên đầu tiên đóng cửa dưới 19,35.', points: pt([['2026-12-22', 19.2]]), extendData: { color: R, text: 'Thủng nền', pos: 'below' }, vis: 'day' },
@@ -69,7 +70,7 @@
       }
       items.forEach((x, i) => { x.id = 'thu-' + i; });
       const el = document.createElement('section'); el.className = 'fa-chart fa-cell active';
-      el.innerHTML = '<div class="fa-head"><h2><span class="fa-c-sym">' + SYM + '</span></h2><div class="legend fa-legend"></div></div><div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>';
+      el.innerHTML = '<div class="fa-head"><h2><span class="fa-c-sym">' + (Q.get('hpg') ? 'HPG' : SYM) + '</span></h2><div class="legend fa-legend"></div></div><div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>';
       document.getElementById('chart-grid').appendChild(el); const tools = document.createElement('div'); tools.className = 'fa-tset'; document.getElementById('draw-tools').appendChild(tools);
       const k = Q.get('tf') || 'D', tf = VST.config.timeframes[k], W = (l) => { const o = []; let g = null, key = null; l.forEach((b) => { const w = Math.floor((b.time / 86400 + 3) / 7); if (w !== key) { key = w; g = Object.assign({}, b); o.push(g); } else { g.high = Math.max(g.high, b.high); g.low = Math.min(g.low, b.low); g.close = b.close; g.volume += b.volume; } }); return o; };
       const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true, isActive: () => true, onStudiesChange: (l) => { window.__saved = VST.jarvis.studies(SYM, l); } });
