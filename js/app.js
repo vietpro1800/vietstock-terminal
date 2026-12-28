@@ -602,6 +602,9 @@ VST.auth.guard().then(function (ctx) {
     bindLayouts();
     bindFullscreen();
     bindToolsToggle();
+    // Kéo ranh giới giữa biểu đồ và cột phải (js/side-resize.js), nhớ trên trình duyệt này.
+    VST.sideResize.bind(document.querySelector('.fa-layout'), document.querySelector('.fa-side'),
+      () => rt.forEach((r) => { if (r && r.view) r.view.resize(); }));
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
