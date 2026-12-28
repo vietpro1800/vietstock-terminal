@@ -1737,3 +1737,113 @@ grant  execute on function public.mcp_new_key()     to authenticated;
 grant  execute on function public.mcp_key_off()     to authenticated;
 grant  execute on function public.mcp_key_info()    to authenticated;
 grant  execute on function public.mcp_check(text)   to service_role;
+
+-- 18. Kết quả tính sẵn cả thị trường mỗi phiên (edge function vst-daily ghi, vst-mcp đọc) --
+-- Lọc mã, điểm mua Quant, mẫu hình của mọi cổ phiếu, tính một lần sau giờ đóng cửa từ số liệu công khai; giữ 30 ngày, mỗi phiên khoảng 1 MB.
+-- Mỗi phiên nhiều phần (ds, c0…, m0…, quant, xong; xem supabase/functions/vst-daily/job.js). Không tài khoản nào đọc, ghi thẳng: RLS bật và cố ý không có policy.
+create table if not exists public.daily_scan (
+  day  date not null,
+  part text not null check (part ~ '^[a-z]+[0-9]{0,2}$'),
+  at   timestamptz not null default now(),
+  body text not null check (length(body) <= 2000000),
+  primary key (day, part)
+);
+alter table public.daily_scan enable row level security;
+revoke all on public.daily_scan from anon, authenticated;
+grant select on public.daily_scan to service_role;
+
+-- Mã riêng của lịch này, sinh một lần trong cơ sở dữ liệu.
+do $$
+begin
+  if not exists (select 1 from vault.secrets where name = 'daily_job_token') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'daily_job_token', 'Mã để lịch pg_cron gọi hàm vst-daily (tính sẵn mỗi phiên)');
+  end if;
+end;
+$$;
+
+create or replace function public.daily_job_check(p_token text)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_token is null or not exists (select 1 from vault.decrypted_secrets where name = 'daily_job_token' and decrypted_secret = p_token) then
+    raise exception 'Không có quyền.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Phiên p_day đã có những phần nào, kèm hai phần mà lượt tính sau cần.
+create or replace function public.daily_state(p_token text, p_day date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.daily_job_check(p_token);
+  return (select jsonb_build_object('parts', coalesce(jsonb_agg(part), '[]'::jsonb), 'ds', max(body) filter (where part = 'ds'), 'tam', max(body) filter (where part = 'tam'))
+    from public.daily_scan where day = p_day);
+end;
+$$;
+
+-- Ghi các phần { phần: chữ } của một phiên. Đủ phiên ('xong') thì bỏ phần tạm và các phiên quá 30 ngày.
+create or replace function public.daily_put(p_token text, p_day date, p_rows jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n int;
+begin
+  perform public.daily_job_check(p_token);
+  if p_day is null or p_day > (now() at time zone 'Asia/Ho_Chi_Minh')::date or p_day < (now() at time zone 'Asia/Ho_Chi_Minh')::date - 7 then
+    raise exception 'Ngày không hợp lệ.' using errcode = '22023';
+  end if;
+  insert into public.daily_scan (day, part, body)
+    select p_day, key, value from jsonb_each_text(p_rows)
+    on conflict (day, part) do update set body = excluded.body, at = now();
+  get diagnostics n = row_count;
+  if p_rows ? 'xong' then
+    delete from public.daily_scan where (day = p_day and part = 'tam') or day < p_day - 30;
+  end if;
+  return n;
+end;
+$$;
+
+-- 1 phút một lượt từ 16:10; phiên đã đủ thì chỉ là một câu hỏi nhẹ. Sau 17:30 mà vẫn thiếu (ngày nghỉ lễ, nguồn chậm) thì 10 phút một lượt, tới 22:59.
+create or replace function public.daily_tick()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+begin
+  if t::time < time '16:10' or extract(isodow from t) > 5 then return; end if;
+  if t::time > time '17:30' and extract(minute from t)::int % 10 <> 0
+    and not exists (select 1 from public.daily_scan where day = t::date) then return; end if;
+  if exists (select 1 from public.daily_scan where day = t::date and part = 'xong') then return; end if;
+  perform net.http_post(
+    url := 'https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-daily',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-daily-job', (select decrypted_secret from vault.decrypted_secrets where name = 'daily_job_token')),
+    timeout_milliseconds := 15000);
+end;
+$$;
+
+revoke execute on function public.daily_job_check(text) from public, anon, authenticated;
+revoke execute on function public.daily_tick() from public, anon, authenticated;
+-- Hai hàm này ai gọi cũng phải có mã trong Vault, sai mã là bị từ chối (như macro_due, macro_put).
+revoke execute on function public.daily_state(text, date) from public, authenticated;
+revoke execute on function public.daily_put(text, date, jsonb) from public, authenticated;
+grant execute on function public.daily_state(text, date) to anon;
+grant execute on function public.daily_put(text, date, jsonb) to anon;
+
+select cron.schedule('daily-scan', '* 9-15 * * 1-5', 'select public.daily_tick()');

@@ -127,3 +127,12 @@ Máy chủ MCP riêng, chỉ đọc: số liệu thị trường công khai (VND
 (bucket `powerrank`, chỉ bản `shared/`) và danh mục giả lập (`paper_portfolios`). Ai có mã đều đọc được cả hai phần này. Trước đó chạy mục 17 của `supabase/schema.sql`. Triển khai `index.ts` và `shim.ts` với `--no-verify-jwt` (hàm tự kiểm mã bí mật).
 Số liệu nằm ở `data.js`, `more.js`, `mine.js` và các file `js/` của web, lấy đúng commit ghi trong `index.ts`: sửa thì đẩy lên main, thay mã commit ở các dòng `import`, chạy `node tests/mcp-fn.test.js`, `node tests/mcp-more.test.js`, rồi triển khai lại.
 Lấy địa chỉ và mã ở trang Quản trị, khối "Kết nối Claude". Mã chỉ hiện một lần; đừng đưa vào kho, nhật ký hay ghi chú.
+
+## vst-daily (tính sẵn cả thị trường mỗi phiên)
+
+Sau giờ đóng cửa, hàm này tải giá công khai của VNDirect, chạy bộ lọc mã, điểm mua Quant và quét mẫu hình bằng chính các file `js/` của web rồi ghi vào bảng `daily_scan`; máy chủ MCP `vst-mcp` đọc lại.
+Lịch `daily-scan` trong Supabase gọi hàm mỗi phút từ 16:10 các ngày thường, mỗi lượt làm một phần, khoảng 12 phút là xong; ngày nghỉ lễ không có giá mới thì không ghi gì. Mỗi phiên dưới 1 MB, giữ 30 ngày.
+
+- Chỉ gọi được bằng mã của lịch (Supabase tự sinh trong Vault). Triển khai với `--no-verify-jwt`, không cần khóa bí mật nào.
+- Xem đã tính tới đâu: `select day, part, at, length(body) from daily_scan order by at desc;`
+- Tạm dừng: `select cron.unschedule('daily-scan');`. Bật lại: chạy lại mục 18 của `supabase/schema.sql`.

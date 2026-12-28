@@ -3,50 +3,52 @@
 //
 // Mã bí mật do cơ sở dữ liệu tự sinh khi admin bấm "Tạo địa chỉ" ở trang Quản trị; máy chủ chỉ giữ bản băm SHA-256 (bảng mcp_keys, mục 17
 // supabase/schema.sql). Đổi mã thì mã cũ hết hiệu lực ngay. KHÔNG ghi mã, đường dẫn hay header ra nhật ký.
-// Mã này mở được: số liệu thị trường công khai, kho vĩ mô của web, và HAI phần riêng của tài khoản quản trị: Xếp hạng cơ bản (file FiinPro) và danh mục giả lập (mine.js).
+// Mã này mở được: số liệu thị trường công khai, kho vĩ mô của web, kết quả tính sẵn cả thị trường (daily_scan), và HAI phần riêng của tài khoản quản trị: Xếp hạng cơ bản (file FiinPro) và danh mục giả lập (mine.js).
 // Không đọc email, Nhật ký lệnh, danh mục hay dữ liệu của tài khoản khác. Chỉ có lệnh đọc (host bên dưới chỉ GET bảng trong TABLES và file trong bucket powerrank).
 // Giới hạn lượt gọi đếm trong cơ sở dữ liệu (hàm mcp_check): mỗi phút và mỗi ngày.
 //
 // Giao thức: MCP qua Streamable HTTP, không giữ phiên, trả JSON. Hiểu cả bản cũ (initialize, 2025-03-26 → 2025-11-25) lẫn bản 2026-07-28 (server/discover).
-// Số liệu và công cụ nằm ở data.js, more.js, mine.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
+// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/config.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/exchanges.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/universe.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/flow.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/market-clock.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/indicators.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/chart-super.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/chart-studies.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/consult.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/fear-greed.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/pe-bands.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/macro.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/macro-vn.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/commodity.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/powerrank.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/powerrank-review.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/asset-quality.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/valuation.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/backtest.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/js/paper.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/supabase/functions/vst-mcp/data.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/supabase/functions/vst-mcp/more.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/884585f2199890d0d126b741340d227c9e4aafaa/supabase/functions/vst-mcp/mine.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/config.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/exchanges.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/universe.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/flow.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/market-clock.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/indicators.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/chart-super.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/chart-studies.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/consult.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/fear-greed.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/pe-bands.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/macro.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/macro-vn.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/commodity.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/powerrank.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/powerrank-review.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/asset-quality.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/valuation.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/backtest.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/paper.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/scan.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/data.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/more.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/mine.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-mcp/scan.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '2.0.0' };
+const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '2.1.0' };
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], MODERN = '2026-07-28';
 const ORIGINS = ['https://claude.ai', 'https://claude.com'];
 const KEY = /^tc[0-9a-f]{48}$/;
 const META = 'io.modelcontextprotocol/';
 const MAX_BODY = 20_000;
 
-// Đường đọc cơ sở dữ liệu cho more.js, mine.js: chỉ các bảng và bucket ghi ở đây, chỉ đọc.
-const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios)\?select=/;
+// Đường đọc cơ sở dữ liệu cho more.js, mine.js, scan.js: chỉ các bảng và bucket ghi ở đây, chỉ đọc.
+const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios|daily_scan)\?select=/;
 const AUTH = { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE };
 async function read(path: string, init?: RequestInit): Promise<Response> {
   const r = await fetch(BASE + path, { ...init, headers: { ...AUTH, ...((init && init.headers) || {}) }, signal: AbortSignal.timeout(15000) });
