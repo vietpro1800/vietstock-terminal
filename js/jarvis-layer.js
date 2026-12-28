@@ -1,6 +1,7 @@
 // Lớp hình của Jarvis trên Đồ thị kỹ thuật (VST.jarvis): Claude của chủ web đọc nến rồi vẽ qua máy chủ MCP (supabase/functions/vst-mcp/draw.js) vào bảng jarvis_layers
 // (mục 19 supabase/schema.sql); file này tải về, giữ lựa chọn của người dùng và dựng hộp nút "Jarvis". Chỉ tài khoản quản trị (Jarvis chỉ ghi vào tài khoản đó).
-// - Mỗi mã một dòng: layer = { at, tf, day, close, note, items: [{ id, name, points, styles, extendData, ten, why, pct, vis }], studies: [{ id, params }] } do máy chủ ghi;
+// - Mỗi mã một dòng: layer = { at, tf, day, close, note, items: [{ id, name, points, styles, extendData, ten, why, pct, vis }], studies: [{ id, params }], view } do máy chủ ghi;
+//   view = bài ý kiến đi kèm bản vẽ, hiện ở tab Jarvis cột phải (js/jarvis-view.js)
 //   state = { hide, off: [id nét đã xóa hoặc đã sửa thành hình của mình rồi xóa], studies: { uid: null | chỉ báo đã chỉnh }, back: [id lần xóa đã khôi phục] } do trang này ghi;
 //   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý, khôi phục được ở hộp Jarvis.
 // - Vẽ: js/chart.js (_jarvisSpecs) dùng chung nhóm hình với AI Art. Kéo / đổi màu / sửa một nét thì nó thành hình vẽ của người dùng (dấu src 'jv:<id>'), Jarvis vẽ lại không đụng tới.
@@ -12,6 +13,8 @@ VST.jarvis = (function () {
   const TABLE = 'jarvis_layers', SEEN = 'vst.jarvis.seen.v1', EVERY = 20000, OLD_DAYS = 10;
   const rows = {}; // mã → { symbol, updated_at, layer, state, trash, v: view() }
   let list = [], opts = null, on = false, timer = 0, busy = null, first = true, panel = null, anchor = null;
+  const subs = []; // tab Ý kiến Jarvis nghe để vẽ lại khi lớp của một mã đổi
+  const tell = () => subs.forEach((f) => f());
   const saving = {};
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,7 +62,7 @@ VST.jarvis = (function () {
     return busy;
   }
   async function pollOnce() {
-    const c = client(), r = await c.from(TABLE).select('symbol, updated_at, at:layer->>at').order('updated_at', { ascending: false }).limit(60);
+    const c = client(), r = await c.from(TABLE).select('symbol, updated_at, at:layer->>at, vat:layer->view->>at').order('updated_at', { ascending: false }).limit(60);
     if (r.error) throw r.error;
     const before = {}; list.forEach((x) => { before[x.symbol] = x; });
     list = r.data || [];
@@ -69,7 +72,8 @@ VST.jarvis = (function () {
     if (want.length) await load(want, fresh);
     if (fresh.length && opts.notice) {
       const here = fresh.filter((s) => open.indexOf(s) >= 0), away = fresh.filter((s) => open.indexOf(s) < 0);
-      opts.notice('Jarvis vừa vẽ ' + here.concat(away).join(', ') + '. Bấm nút Jarvis để ' + (away.length ? 'mở và ' : '') + 'đọc nhận định.');
+      const wrote = here.length && list.some((x) => x.symbol === here[0] && x.vat && x.vat === x.at); // bản vẽ kèm ý kiến: chỉ sang tab bên phải
+      opts.notice('Jarvis vừa vẽ ' + here.concat(away).join(', ') + '. ' + (away.length ? 'Bấm nút Jarvis để mở.' : wrote ? 'Ý kiến ở tab Jarvis bên phải.' : 'Bấm nút Jarvis để đọc nhận định.'));
     }
     renderBtn(); renderPanel();
   }
@@ -86,7 +90,7 @@ VST.jarvis = (function () {
     let dropped = false;
     (r.data || []).forEach((x) => {
       const old = rows[x.symbol], n = (x.trash || []).length; if (old && JSON.stringify(old.trash) !== JSON.stringify(x.trash) && n) dropped = true;
-      put(x); list.forEach((q) => { if (q.symbol === x.symbol) { q.updated_at = x.updated_at; q.at = obj(x.layer).at; } });
+      put(x); list.forEach((q) => { if (q.symbol === x.symbol) { q.updated_at = x.updated_at; q.at = obj(x.layer).at; q.vat = obj(obj(x.layer).view).at; } });
       const unseen = !!x.v && CV().symbols().indexOf(x.symbol) >= 0 && seen(x.symbol, x.v.at); // bản vẽ chưa xem lần nào ở máy này: thu phóng cho thấy trọn các nét
       CV().refreshJarvis([x.symbol], unseen || !!(fresh && fresh.indexOf(x.symbol) >= 0));
     });
@@ -124,6 +128,7 @@ VST.jarvis = (function () {
   // ---------- Nút và hộp ----------
   const active = () => (opts && opts.symbol ? opts.symbol() : null);
   function renderBtn() {
+    tell();
     if (!anchor) return;
     const r = rows[active()], n = r && r.v && !r.v.hide ? r.v.items.length : 0, c = anchor.querySelector('.ca-count');
     anchor.classList.toggle('on', n > 0); c.textContent = n || ''; c.hidden = !n;
@@ -137,7 +142,7 @@ VST.jarvis = (function () {
     if (!v) h += '<p class="jv-empty">Jarvis chưa vẽ mã này. Vào project Jarvis bên Claude, nhắn ví dụ “vẽ ' + esc(name(sym)) + '”, nét vẽ sẽ tự hiện ở đây.</p>';
     else {
       const scen = v.all.filter((x) => x.pct), net = v.all.filter((x) => !x.pct), gone = v.all.length - v.items.length, live = (x) => v.items.indexOf(x) >= 0, warn = ago(v.day, Date.now());
-      h += '<p class="jv-meta">Vẽ lúc ' + time(v.at) + (v.tf === 'W' ? ', nến tuần' : v.tf === 'M' ? ', nến tháng' : '') + '</p>' + (warn ? '<p class="jv-warn">' + warn + '</p>' : '') + (opts && opts.intraday && opts.intraday() ? '<p class="jv-warn">Khung phút, giờ chỉ hiện các mức ngang. ' + btn('daily', 'Mở khung Ngày') + '</p>' : '') + '<p class="jv-note">' + esc(v.note) + '</p>';
+      h += '<p class="jv-meta">Vẽ lúc ' + time(v.at) + (v.tf === 'W' ? ', nến tuần' : v.tf === 'M' ? ', nến tháng' : '') + '</p>' + (warn ? '<p class="jv-warn">' + warn + '</p>' : '') + (opts && opts.intraday && opts.intraday() ? '<p class="jv-warn">Khung phút, giờ chỉ hiện các mức ngang. ' + btn('daily', 'Mở khung Ngày') + '</p>' : '') + '<p class="jv-note">' + esc(v.note) + '</p>' + (obj(obj(r.layer).view).at && opts && opts.opinion ? '<p>' + btn('opinion', 'Đọc ý kiến kỹ thuật và cơ bản') + '</p>' : '');
       const li = (x) => '<li class="' + (live(x) ? '' : 'off') + '"><i style="background:' + esc((x.extendData && x.extendData.color) || (x.styles && x.styles.line.color) || '#8a93a6') + '"></i><span><b>' + esc(x.ten) + '</b><small>' + esc(x.why) + '</small></span>' + (live(x) ? btn('off', '×', x.id, 'jv-x') : btn('on', 'Hiện', x.id)) + '</li>';
       if (scen.length) h += '<h4>Kịch bản</h4><ul class="jv-list">' + scen.map(li).join('') + '</ul>';
       if (net.length) h += '<h4>Nét vẽ</h4><ul class="jv-list">' + net.map(li).join('') + '</ul>';
@@ -180,6 +185,7 @@ VST.jarvis = (function () {
       case 'clear': set(sym, { off: v.all.map((x) => x.id), studies: { jv_1: null, jv_2: null } }); break;
       case 'all': set(sym, { hide: false, off: [], studies: {} }); break;
       case 'fit': CV().refreshJarvis([sym], true); close(); break;
+      case 'opinion': close(); opts.opinion(); break;
       case 'daily': close(); opts.daily(); break;
       case 'restore': restore(sym, id); break;
       case 'open': close(); opts.open(id); break;
@@ -193,7 +199,7 @@ VST.jarvis = (function () {
     const open = CV().symbols(), want = list.filter((x) => open.indexOf(x.symbol) >= 0 && !rows[x.symbol]).map((x) => x.symbol);
     if (want.length) load(want).then(() => { renderBtn(); renderPanel(); }, () => {});
   }
-  // o = { button, symbol(): mã ô đang chọn, open(mã), notice(chữ) }; chỉ gọi cho tài khoản quản trị.
+  // o = { button, symbol(): mã ô đang chọn, open(mã), notice(chữ), opinion(): mở tab Ý kiến Jarvis }; chỉ gọi cho tài khoản quản trị.
   function start(o) {
     if (on || !client()) return;
     on = true; opts = o; anchor = o.button;
@@ -206,9 +212,10 @@ VST.jarvis = (function () {
   return {
     start: start, poll: poll, set: set, off: off, studies: studies, symbolChanged: symbolChanged,
     of: (sym) => (rows[sym] && rows[sym].v) || null,
+    row: (sym) => rows[sym] || null, ready: () => !first, onChange: (f) => { subs.push(f); }, written: () => list.filter((x) => x.vat).map((x) => x.symbol),
     view: view, userStudies: userStudies, ago: ago, html: html,
     // Trang xem thử (tests/jarvis-preview.html) nạp sẵn một dòng, không cần máy chủ.
-    demo: function (row, o) { on = true; opts = o; anchor = o.button; anchor.hidden = false; anchor.addEventListener('click', toggle); list = [{ symbol: row.symbol, at: row.layer.at, updated_at: row.updated_at }].concat(o.others || []); put(row); CV().refreshJarvis([row.symbol], true); renderBtn(); },
+    demo: function (row, o) { on = true; opts = o; anchor = o.button; anchor.hidden = false; anchor.addEventListener('click', toggle); list = [{ symbol: row.symbol, at: row.layer.at, vat: obj(row.layer.view).at, updated_at: row.updated_at }].concat(o.others || []); put(row); CV().refreshJarvis([row.symbol], true); renderBtn(); },
   };
 })();
 

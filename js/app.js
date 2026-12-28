@@ -95,7 +95,9 @@ VST.auth.guard().then(function (ctx) {
   // Cho phép mở thẳng một mã: dashboard.html?symbol=HPG (ví dụ từ trang RRG, Bảng giá).
   const urlParams = new URLSearchParams(location.search);
   const urlSymbol = (urlParams.get('symbol') || '').trim().toUpperCase();
-  const SIDE_TABS = ['watch', 'analysis', 'fund', 'chat', 'news'];
+  // Jarvis (nét vẽ, tab ý kiến): chỉ tài khoản quản trị vì Claude của chủ web chỉ ghi vào tài khoản đó.
+  const jarvisOn = !!(VST.jarvis && window.klinecharts && ctx.profile && ctx.profile.role === 'admin');
+  const SIDE_TABS = ['watch', 'analysis', 'fund', 'chat', 'news'].concat(jarvisOn && VST.jarvisView ? 'jarvis' : []);
   const MAX_CELLS = 4;
   // Mã mặc định cho ô mới khi chia ô (bỏ mã đã có ở ô khác).
   const CELL_SYMBOLS = ['VNINDEX', 'VN30', 'VN30F1M', 'HPG', 'FPT', 'VCB'];
@@ -149,6 +151,7 @@ VST.auth.guard().then(function (ctx) {
     state.legendNarrow = true;
   }
   const cur = () => state.cells[state.active];
+  let jview = null; // tab Ý kiến Jarvis, chỉ có ở tài khoản quản trị
 
   // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
   const rt = [];
@@ -213,8 +216,23 @@ VST.auth.guard().then(function (ctx) {
 
   buildControls();
   buildCells();
-  // Nút "Jarvis": nét vẽ của Claude (js/jarvis-layer.js), chỉ tài khoản quản trị vì Jarvis chỉ ghi vào tài khoản đó.
-  if (VST.jarvis && hasCharts && ctx.profile && ctx.profile.role === 'admin') VST.jarvis.start({
+  // Nút "Jarvis" (js/jarvis-layer.js) và tab "Ý kiến Jarvis" ở cột phải (js/jarvis-view.js).
+  if (jarvisOn && VST.jarvisView) {
+    jview = VST.jarvisView.mount({
+      tab: $('tab-jarvis'), pane: $('jarvis-view'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); },
+      fmt: function (s, v) { const a = assetOf(s); return VST.fmtPrice(v, a && !a.decimals ? VST.assets.decimalsFor(v) : decOf(s)); },
+      name: function (s) { return VST.assets ? VST.assets.display(s) : s; }, stock: function (s) { return !assetOf(s) && !derivatives[s] && /^[A-Z0-9]{3}$/.test(s) && !!VST.universe.info[s]; },
+      // Giá cuối và giá đóng cửa ngày viết theo chính dãy nến đang xem (đã điều chỉnh cổ tức, chia tách).
+      price: function (s, day) {
+        const r = rt.find((x) => x && x.lastClose && x.lastClose.symbol === s), d = rt.find((x) => x && x.dailyBars && x.dailyBars.symbol === s), t = day ? Date.parse(day + 'T00:00:00Z') / 1000 : 0;
+        const b = d && t && d.dailyBars.bars.find((x) => Math.floor(x.time / 86400) * 86400 === t);
+        return { last: r ? r.lastClose.c : null, base: b ? b.close : null };
+      },
+    });
+    jview.setVisible(!state.sideCollapsed && state.sideTab === 'jarvis');
+  }
+  if (jarvisOn) VST.jarvis.start({
+    opinion: jview && function () { state.sideTab = 'jarvis'; state.sideCollapsed = false; savePrefs(); renderSideTab(); $('tab-jarvis').scrollIntoView({ block: 'nearest' }); },
     button: $('jarvis-btn'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); }, notice: showNotice,
     intraday: function () { return /^(\d+)$/.test(cur().tfKey); }, daily: function () { cur().tfKey = 'D'; cur().range = null; savePrefs(); renderTf(); loadChart(state.active, false); },
   });
@@ -706,6 +724,8 @@ VST.auth.guard().then(function (ctx) {
     $('pane-fund').hidden = state.sideTab !== 'fund';
     $('pane-chat').hidden = state.sideTab !== 'chat';
     $('pane-news').hidden = state.sideTab !== 'news';
+    $('pane-jarvis').hidden = state.sideTab !== 'jarvis';
+    if (jview) jview.setVisible(open && state.sideTab === 'jarvis');
     chat.setVisible(open && state.sideTab === 'chat');
     news.setVisible(open && state.sideTab === 'news');
     analysis.setVisible(open && state.sideTab === 'analysis');
@@ -1107,6 +1127,7 @@ VST.auth.guard().then(function (ctx) {
         r.titleQuote = Object.assign({ symbol: symbol }, VST.chartTools.dayChange(bars, tf));
         if (i === state.active) renderTitle();
         if (i === state.active) snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
+        if (i === state.active && jview) jview.render(); // giá nay, bài đã cũ chưa
       }
       const rg = RANGES.find((x) => x.key === c.range);
       if (!keepView && rg && rg.tf === c.tfKey) r.view.setVisibleDays(rangeDays(rg));

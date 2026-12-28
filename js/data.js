@@ -1150,6 +1150,26 @@ window.VST = window.VST || {};
     };
   })();
   VST.companyNames = companyNames;
+
+  // Quý mới nhất VNDirect đã có báo cáo của một mã: 'Q3/2026' (null nếu không có). Một lệnh nhỏ, nhớ 6 giờ. Dùng cho tab Ý kiến Jarvis (js/jarvis-view.js).
+  const quarterMem = {};
+  VST.latestQuarter = function (symbol) {
+    const m = quarterMem[symbol];
+    if (m && Date.now() - m.at < 6 * 3600000) return m.p;
+    const p = (async function () {
+      let err;
+      for (const base of ['https://api-finfo.vndirect.com.vn/v4/financial_statements', 'https://finfo-api.vndirect.com.vn/v4/financial_statements']) {
+        try {
+          const j = await fetchJson(base + '?q=' + encodeURIComponent('code:' + symbol + '~reportType:QUARTER') + '&sort=fiscalDate&size=1&fields=code,fiscalDate'), d = j && j.data && j.data[0] && String(j.data[0].fiscalDate || '').slice(0, 10);
+          return /^\d{4}-\d\d-\d\d$/.test(d) ? 'Q' + Math.ceil(+d.slice(5, 7) / 3) + '/' + d.slice(0, 4) : null;
+        } catch (e) { err = e; }
+      }
+      throw err;
+    })();
+    quarterMem[symbol] = { at: Date.now(), p: p };
+    p.catch(function () { delete quarterMem[symbol]; });
+    return p;
+  };
   VST.parseCompanyNames = parseCompanyNames;
 
   // Giao dịch khối ngoại theo ngày (một mã, hoặc cả thị trường).

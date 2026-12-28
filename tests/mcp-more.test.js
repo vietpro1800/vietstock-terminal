@@ -70,6 +70,11 @@ M.host = {
   file: async (b, n) => { eq(n, 'shared/1797177297960-v1.json.gz', 'bản mới nhất'); const z = zlib.gzipSync(JSON.stringify({ v: 1, savedAt: 1797177297960, kinds: { corp: pack('corp'), bank: pack('bank') } })); return z.buffer.slice(z.byteOffset, z.byteOffset + z.length); },
 };
 
+test('ve_do_thi kèm ý kiến: số cạnh bài đúng bằng số công cụ Xếp hạng trả', async () => {
+  let layer = null; M.host.rpc = async (n, b) => { if (n === 'jarvis_draw') { layer = b.p_layer; return 'x'; } return { items: [], layer: {} }; }; const c = series('HPG')[DATES.length - 1].c, d = await M.call('xep_hang_co_ban', { ma: 'HPG' }, NOW).catch(() => null), ma = d ? 'HPG' : (await M.call('xep_hang_co_ban', { so_ma: 1 }, NOW)).bang[0].ma, x = d || await M.call('xep_hang_co_ban', { ma: ma }, NOW), px = d ? c : series(ma)[DATES.length - 1].c;
+  await M.call('ve_do_thi', { ma: ma, nhan_dinh: 'x', net: [{ loai: 'muc_ngang', diem: [{ ngay: LAST, gia: px * 1000 }], ly_do: 'x' }], y_kien: { quan_diem: 'cho', tom_tat: 'a', ky_thuat: 'b', co_ban: 'c', ket_luan: 'd', dieu_lam_sai: 'e' } }, NOW); const r = layer.view.rank;
+  eq([r.q, r.score, r.pos, r.pe, r.up, r.sectorPos], [x.ky_so_lieu, x.diem, x.hang, x.pe, x.dinh_gia.chenh_so_gia_pct, x.hang_trong_nganh]); ok(Math.abs(r.fair * 1000 - x.dinh_gia.gia_tri_hop_ly_dong) <= 5);
+});
 test('danh sách công cụ: tên hợp lệ, chỉ hai công cụ được ghi, mô tả và lược đồ đủ', () => {
   eq(M.tools.length, 19); eq(new Set(M.tools.map((t) => t.name)).size, 19); const W = ['ve_do_thi', 'xoa_net_cu'];
   M.tools.forEach((t) => { ok(/^[a-z_]{3,40}$/.test(t.name), t.name); ok(t.annotations.readOnlyHint === !W.includes(t.name) && t.annotations.destructiveHint === (t.name === 'xoa_net_cu') && t.description.length > 60 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false, t.name); (t.inputSchema.required || []).forEach((k) => ok(t.inputSchema.properties[k])); });

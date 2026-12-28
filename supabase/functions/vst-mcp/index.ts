@@ -45,7 +45,7 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/0cea12f
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '3.0.0' };
+const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '3.1.0' };
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], MODERN = '2026-07-28';
 const ORIGINS = ['https://claude.ai', 'https://claude.com'];
 const KEY = /^tc[0-9a-f]{48}$/;
