@@ -152,6 +152,7 @@ VST.auth.guard().then(function (ctx) {
   }
   const cur = () => state.cells[state.active];
   const jvBars = {};
+  let sideGrip = null; // vạch kéo giữa biểu đồ và cột phải (js/side-resize.js)
   let jview = null; // tab Ý kiến Jarvis, chỉ có ở tài khoản quản trị
 
   // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
@@ -602,6 +603,9 @@ VST.auth.guard().then(function (ctx) {
     bindLayouts();
     bindFullscreen();
     bindToolsToggle();
+    // Kéo ranh giới giữa biểu đồ và cột phải (js/side-resize.js), nhớ trên trình duyệt này.
+    sideGrip = VST.sideResize.bind(document.querySelector('.fa-layout'), document.querySelector('.fa-side'),
+      () => rt.forEach((r) => { if (r && r.view) r.view.resize(); }));
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
@@ -723,6 +727,7 @@ VST.auth.guard().then(function (ctx) {
       b.title = (b.dataset.title || (b.dataset.title = b.title)) + (on && open ? ' (chạm lần nữa để thu gọn cột)' : '');
     });
     document.querySelector('.fa-layout').classList.toggle('side-collapsed', !open);
+    if (sideGrip) sideGrip.narrow();
     $('side-body').hidden = !open;
     $('pane-watch').hidden = state.sideTab !== 'watch';
     $('pane-analysis').hidden = state.sideTab !== 'analysis';
