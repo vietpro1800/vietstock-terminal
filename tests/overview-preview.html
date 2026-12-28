@@ -7,16 +7,21 @@
   <title>Xem thử trang Tổng quan (giá thật, không đăng nhập) · ThảoChi Stock</title>
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
        tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
-       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm. -->
+       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm.
+       page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); jarvis=paste: dán JSON một dòng { symbol, layer } vào ô rồi bấm Xem. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
   <iframe id="f" title="Xem thử"></iframe>
+  <script src="jarvis-sample.js"></script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), f = document.getElementById('f');
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
       try { localStorage.removeItem('vst.clock.v1'); } catch (e) { /* bỏ qua */ } // độ lệch giờ đo lúc giả lập giờ làm sai giờ của khung xem thử; web tự đo lại khi mở
+      const jv = qs.get('jarvis'); if (jv) { const S = window.JARVIS_SAMPLE; let rows = [S.row('HPG', S.view()), S.row('VNINDEX', S.view({ close: 1556.94, stop: null, fund: '', rank: null })), S.row('VCB', null)];
+        if (jv === 'paste') rows = [await new Promise(function (ok) { const b = document.createElement('p'); b.innerHTML = '<textarea id="row" aria-label="JSON bản vẽ"></textarea><button id="go">Xem</button>'; document.body.prepend(b); document.getElementById('go').onclick = function () { const r = JSON.parse(document.getElementById('row').value); b.remove(); ok(S.row(r.symbol, null, { layer: r.layer })); }; })];
+        window.__jarvis = S.client(rows); }
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
       let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
@@ -47,6 +52,7 @@
       function stub() {
         VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};
+        if (window.parent.__jarvis) { VST.auth.client = window.parent.__jarvis; VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'admin', email: 'x', pages: [] } }); }; }
       }
     })();
   </script>

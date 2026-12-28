@@ -1850,7 +1850,7 @@ select cron.schedule('daily-scan', '* 9-15 * * 1-5', 'select public.daily_tick()
 
 -- 19. Lớp hình của Jarvis trên Đồ thị kỹ thuật (edge function vst-mcp ghi, dashboard.html đọc: js/jarvis-layer.js) --
 -- Claude của chủ web vẽ qua máy chủ MCP. Mỗi mã một dòng, chỉ của tài khoản quản trị:
---   layer = bản vẽ Jarvis vừa gửi { v, at, items, studies, note… }, chỉ máy chủ ghi (jarvis_draw);
+--   layer = bản vẽ Jarvis vừa gửi { v, at, items, studies, note, view (ý kiến đi kèm)… }, chỉ máy chủ ghi (jarvis_draw);
 --   state = lựa chọn của người dùng trên web { hidden, off: [id nét đã xóa], studies, back: [id lần xóa đã khôi phục] }, chủ dòng tự ghi; vẽ mới thì làm lại từ đầu, giữ `back`;
 --   trash = nét của người dùng mà Jarvis đã xóa sau khi được đồng ý (jarvis_drop), giữ 20 lần gần nhất để khôi phục trên web.
 -- Nét người dùng tự vẽ vẫn ở chart_drawings; jarvis_drop là đường duy nhất máy chủ MCP chạm vào bảng đó và luôn chép nét bị xóa vào trash trong cùng một giao dịch.

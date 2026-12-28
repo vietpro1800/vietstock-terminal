@@ -2550,6 +2550,32 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .jv-panel button:hover { background: var(--fa-row-a); }
 .jv-panel .jv-x { flex: none; width: 36px; padding: 0; border: 0; color: var(--fa-dim); font-size: 18px; }
 .jv-foot, .jv-syms { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Tab "Ý kiến Jarvis" ở cột phải (js/jarvis-view.js): bài kỹ thuật và cơ bản Claude viết kèm bản vẽ. Chữ dài nên cỡ và giãn dòng theo bài đọc, không theo bảng số. */
+.fa-rail button[hidden] { display: none; }
+.jvw-dot { position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--fa-tab); }
+.jvw-dot[hidden] { display: none; }
+.jvw { min-width: 0; padding: 0 2px var(--sp-3); font-size: var(--fs-base); line-height: 1.55; color: var(--fa-text); overflow-wrap: anywhere; }
+.jvw p { margin: 0 0 var(--sp-2); }
+.jvw h3 { margin: var(--sp-4) 0 var(--sp-1); padding-top: var(--sp-3); border-top: 1px solid var(--fa-line); font-size: var(--fs-base); font-weight: 700; }
+.jvw-top { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.jvw-top strong { font-size: var(--fs-lg); }
+.jvw-st { padding: 2px 12px; border: 1px solid currentColor; border-radius: var(--radius-pill); font-size: var(--fs-md); font-weight: 700; }
+.jvw-st.is-mua { color: var(--up); } .jvw-st.is-cho { color: var(--ref); } .jvw-st.is-tranh { color: var(--down); }
+.jvw .jvw-lead { font-weight: 600; }
+.jvw .jvw-meta { color: var(--fa-dim); font-size: var(--fs-sm); line-height: 1.45; }
+.jvw-old, .jvw-wrong { margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--fa-row-a); }
+.jvw-old { display: grid; gap: 2px; font-size: var(--fs-md); line-height: 1.45; }
+.jvw-old b { color: var(--ref); } .jvw-old.is-hard b { color: var(--down); }
+.jvw-wrong p { margin: 2px 0 0; }
+.jvw-rank { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: var(--sp-2) 0; border: 1px solid var(--fa-line); border-radius: var(--radius-sm); background: var(--fa-line); overflow: hidden; }
+.jvw-rank div { padding: 6px 10px; background: var(--fa-panel); }
+.jvw-rank dt, .jvw-rank small { color: var(--fa-dim); font-size: var(--fs-xs); line-height: 1.35; }
+.jvw-rank dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.jvw-rank dd.up { color: var(--up); } .jvw-rank dd.down { color: var(--down); }
+.jvw-rank small { display: block; }
+.jvw-syms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-2); }
+.jvw-syms button { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--fa-line); border-radius: var(--radius-pill); background: none; color: var(--fa-text); font: inherit; font-size: var(--fs-md); cursor: pointer; }
+.jvw-syms button:hover { background: var(--fa-row-a); }
 /* Hiệu ứng bàn tay vẽ (chart.js _animateAuto): lớp canvas phủ khung biểu đồ + bàn tay cầm bút, đầu bút ở góc dưới trái. */
 .ca-draw { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; }
 .ca-hand {
@@ -3097,6 +3123,7 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .chat-list { flex: 1; min-height: 0; height: auto; }
   body.fa .chat-note { display: none; }
   body.fa .news { flex: 1; min-height: 0; }
+  body.fa .jvw { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   body.fa .news-list { flex: 1; min-height: 0; max-height: none; }
   body.fa .board-scroll { flex: 1; min-height: 0; max-height: none; }
   body.fa .ob-head, body.fa .ob-book, body.fa .ob-sub, body.fa .ob-sum { flex: none; }

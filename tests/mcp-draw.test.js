@@ -82,6 +82,28 @@ test('chặn sai đơn vị, điểm ở tương lai, thiếu lý do, quá nhi�
   await rejects(call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-10-28', gia: 23000 }, { ngay: '2026-09-01', gia: 23500 }] })] })), /ngày cũ tới ngày mới/); eq(sent.filter((x) => x[0] === 'jarvis_draw').length, n);
   await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq(db.layer, {});
 });
+const op = (o) => Object.assign({ quan_diem: 'cho', tom_tat: 'Rẻ nhưng chưa dừng giảm.', ky_thuat: '**Đoạn một.**\n\n  Đoạn   hai. ', co_ban: 'Lợi nhuận tăng.', ket_luan: 'Chờ.', dieu_lam_sai: 'Đóng cửa trên 27,5.', gia_lam_sai: 27500 }, o);
+test('ý kiến đi cùng bản vẽ: giữ đoạn, đổi đơn vị, kèm số Xếp hạng máy chủ tự lấy, quý mới nhất', async () => {
+  const real = M.call, f0 = globalThis.fetch; let r;
+  M.call = (n, a, t) => (n === 'xep_hang_co_ban' ? Promise.resolve({ ky_so_lieu: 'Q3/2026', phien_gia: '2026-12-28', diem: 70, hang: 5, tong_so_ma: 1400, nganh: 'Thép', hang_trong_nganh: '1/9', pe: 6, pb: 1, gia_dong: 25025, dinh_gia: { gia_tri_hop_ly_dong: 30125, thap_nhat_dong: 11385, cao_nhat_dong: 50000, chenh_so_gia_pct: 20.4 } }) : real(n, a, t));
+  globalThis.fetch = async (u, o) => (/financial_statements/.test(String(u)) ? res({ data: [{ code: 'HPG', fiscalDate: '2026-09-30' }], totalPages: 1 }) : f0(u, o));
+  try { r = await call('ve_do_thi', plan({ y_kien: op({ quan_diem: 'Chờ' }) })); } finally { M.call = real; globalThis.fetch = f0; }
+  const v = db.layer.view; eq([v.stance, v.tech, v.fund, v.stop, v.q, v.at, v.day, v.rank.fair, v.rank.lo, v.rank.up, v.miss], ['cho', 'Đoạn một.\nĐoạn hai.', 'Lợi nhuận tăng.', 27.5, 'Q3/2026', db.layer.at, '2026-12-28', 30.13, 11.39, 20.4, undefined]); ok(v.close === db.layer.close && v.atr > 0 && v.atr < 0.1); eq([r.y_kien.quan_diem, r.y_kien.so_hien_canh_bai.gia_tri_hop_ly_dong, r.canh_bao.filter((x) => /y_kien/.test(x))], ['Chờ', 30130, []]);
+  ok(require(path.join(ROOT, 'js/jarvis-view.js')).clean(db.layer), 'web đọc được'); const back = (await call('doc_net_ve', { ma: 'HPG' })).lop_jarvis.y_kien; eq([back.quan_diem, back.co_ban, back.gia_lam_sai, back.ky_so_xep_hang], ['Chờ', 'Lợi nhuận tăng.', 27500, 'Q3/2026']);
+});
+test('ý kiến: nguồn số lỗi thì vẫn lưu và ghi thiếu; thiếu phần cơ bản hoặc quên bài thì nhắc, giữ bài cũ', async () => {
+  const r = await call('ve_do_thi', plan({ y_kien: op({ co_ban: undefined }) })); ok(/Xếp hạng/.test(db.layer.view.miss[0]) && db.layer.view.rank === undefined); ok(r.canh_bao.some((x) => /co_ban/.test(x))); eq(r.y_kien.thieu.length, 1);
+  const q = await call('ve_do_thi', plan(), NOW + 3600000); ok(q.canh_bao.some((x) => /Chưa có y_kien.*giữ bài cũ/.test(x))); eq([db.layer.view.lead, db.layer.view.at < db.layer.at], ['Rẻ nhưng chưa dừng giảm.', true]);
+  const w = await call('ve_do_thi', plan({ y_kien: op({ quan_diem: 'mua' }) })); ok(w.canh_bao.some((x) => /cùng chiều/.test(x)));
+  await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq(db.layer, {}); await call('ve_do_thi', plan()); eq(db.layer.view, undefined);
+});
+test('ý kiến cho chỉ số, coin: chỉ kỹ thuật, không hỏi Xếp hạng', async () => {
+  const p = { ma: 'BTC', nhan_dinh: 'x', net: [{ loai: 'muc_ngang', diem: [{ ngay: '2026-11-02', gia: 95000 }], ly_do: 'x' }], y_kien: op({ gia_lam_sai: 99000 }) }, r = await call('ve_do_thi', p), v = db.layer.view; eq([v.fund, v.rank, v.miss, v.stop], [undefined, undefined, undefined, 99000]); ok(r.canh_bao.some((x) => /không có số Xếp hạng/.test(x)));
+});
+test('ý kiến sai thì chưa vẽ gì: thiếu phần, quan điểm lạ, quá dài, sai đơn vị', async () => {
+  const n = sent.filter((x) => x[0] === 'jarvis_draw').length; for (const [o, re] of [[{ quan_diem: 'bán' }, /quan_diem/], [{ ky_thuat: ' ' }, /thiếu ky_thuat/], [{ ket_luan: '' }, /thiếu ket_luan/], [{ co_ban: 'a'.repeat(2601) }, /tối đa 2600/], [{ gia_lam_sai: 27.5 }, /đơn vị/]]) await rejects(call('ve_do_thi', plan({ y_kien: op(o) })), re);
+  await rejects(call('ve_do_thi', plan({ y_kien: 'chờ' })), /đối tượng/); eq(sent.filter((x) => x[0] === 'jarvis_draw').length, n);
+});
 test('cảnh báo khi điểm neo xa nến hoặc đường bị nến xuyên qua', async () => {
   const r = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-09-01', gia: 20000 }, { ngay: '2026-10-28', gia: 25000 }] })] })); ok(r.canh_bao.some((x) => /cách nến/.test(x)), JSON.stringify(r.canh_bao));
   const t = await call('ve_do_thi', plan({ net: [line({ diem: [{ ngay: '2026-06-01', gia: 25000 }, { ngay: '2026-10-28', gia: 25000 }] })] })); ok(t.canh_bao.some((x) => /bên kia đường/.test(x)), JSON.stringify(t.canh_bao));
