@@ -3113,6 +3113,12 @@ window.VST = window.VST || {};
           }
           if (lo < hi) d = { from: lo, to: hi, range: hi - lo, realFrom: lo, realTo: hi, realRange: hi - lo, displayFrom: lo, displayTo: hi, displayRange: hi - lo };
         }
+        // Kịch bản của Jarvis nằm bên phải nến cuối: nến cuối còn trong khung thì thang giá chừa chỗ cho chúng (tối đa 3/4 khoảng giá đang xem mỗi phía).
+        const jv = this._jvSpan;
+        if (jv && pr.chart.getVisibleRange().to >= pr.chart.getDataList().length - 1) {
+          const lo = Math.max(Math.min(d.from, jv.lo), d.from - d.range * 0.75, 1e-9), hi = Math.min(Math.max(d.to, jv.hi), d.to + d.range * 0.75);
+          if (lo < d.from || hi > d.to) d = { from: lo, to: hi, range: hi - lo, realFrom: lo, realTo: hi, realRange: hi - lo, displayFrom: lo, displayTo: hi, displayRange: hi - lo };
+        }
         const sc = this._scale || 'normal';
         if (sc === 'logarithm') {
           const lg = (v) => (v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
@@ -5222,7 +5228,14 @@ window.VST = window.VST || {};
 
     _jarvisSpecs(raw) {
       const J = this._jarvis(), n = raw.length;
+      this._jvSpan = null;
       if (!J || J.hide || this._hidden || n < 2) return [];
+      const sc = J.items.filter((x) => x.pct && this._visOk(x.vis)).reduce((l, x) => l.concat(x.points.map((p) => p.value)), []);
+      if (sc.length) {
+        this._jvSpan = { lo: Math.min.apply(null, sc), hi: Math.max.apply(null, sc) };
+        const id = this._priceAxisId();
+        if (id && !this._jvAxis) { this._jvAxis = true; this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: id, createRange: this._rangeFn() }); }
+      }
       return J.items.filter((x) => this._visOk(x.vis)).map((x) => {
         const e = Object.assign({}, x.extendData), pts = x.points.map((p) => Object.assign({}, p));
         // Mức ngang: neo điểm cuối vào nến cuối của khung đang xem để kéo dài sang phải ở mọi khung.
