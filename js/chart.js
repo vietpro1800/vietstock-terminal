@@ -6306,8 +6306,8 @@ window.VST = window.VST || {};
   // Lớp Jarvis của các mã vừa đổi: mọi ô đang xem mã đó vẽ lại.
   ChartView.refreshJarvis = function (syms, fit) { VIEWS.forEach((v) => { if (!v._dead && v.symbol && syms.indexOf(v.symbol) >= 0) v.refreshJarvis(fit); }); };
   // Chỉ báo Jarvis uid có đang bật ở ô nào xem mã này không (trùng chỉ báo của người dùng thì không thêm).
-  ChartView.shows = function (sym, uid) { return VIEWS.some((v) => !v._dead && v.symbol === sym && (v._jvOn || []).indexOf(uid) >= 0); };
-  ChartView.symbols = function () { return Array.from(new Set(VIEWS.filter((v) => !v._dead && v.symbol).map((v) => v.symbol))); };
+  ChartView.shows = function (sym, uid) { return Array.from(VIEWS).some((v) => !v._dead && v.symbol === sym && (v._jvOn || []).indexOf(uid) >= 0); };
+  ChartView.symbols = function () { return Array.from(new Set(Array.from(VIEWS).filter((v) => !v._dead && v.symbol).map((v) => v.symbol))); };
   // Thêm lại hình đã bị xóa vào hình vẽ của một mã (khôi phục). Trả số hình thêm được.
   ChartView.addDrawings = function (sym, items) {
     const cur = loadDrawings(sym).map(cleanDrawing).filter(Boolean), have = new Set(cur.map((d) => JSON.stringify(d)));

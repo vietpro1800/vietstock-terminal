@@ -254,5 +254,11 @@ test('distToPolyline: khoảng cách điểm tới đường gấp khúc (vùng 
   near(T.distToPolyline({ x: 5, y: 5 }, [{ x: 0, y: 0 }]), Math.hypot(5, 5));
   assert.strictEqual(T.distToPolyline({ x: 0, y: 0 }, []), Infinity);
 });
+test('ChartView: hàm chung cho lớp Jarvis chạy được khi chưa có ô nào', function () {
+  // Danh sách ô là Set (không có filter / some): lỗi này từng làm hỏng nét Jarvis và báo lỗi mỗi lần đổi mã.
+  assert.deepStrictEqual(VST.ChartView.symbols(), []);
+  eq(VST.ChartView.shows('HPG', 'jv_1'), false);
+  VST.ChartView.refreshJarvis(['HPG'], true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
