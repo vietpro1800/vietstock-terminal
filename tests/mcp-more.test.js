@@ -27,10 +27,10 @@ function series(s) { // nến nghìn đồng (chỉ số: điểm)
 }
 const net = { dchart: true, iq: true, bulk: true, gold: true }; let calls = [];
 const res = (j) => ({ ok: true, json: async () => j });
-globalThis.fetch = async (u) => {
+globalThis.fetch = async (u, o) => {
   u = decodeURIComponent(String(u)); calls.push(u); const q = (k) => (new RegExp('[?&]' + k + '=([^&]*)').exec(u) || [])[1];
   if (u.includes('dchart')) {
-    if (!net.dchart) throw new Error('mạng'); const l = series(q('symbol')).filter((b) => Date.parse(b.d) / 1000 >= +q('from'));
+    if (!net.dchart) throw new Error('mạng'); if (/json/.test(((o || {}).headers || {}).Accept || '')) return new Response('{}', { status: 406 }); const l = series(q('symbol')).filter((b) => Date.parse(b.d) / 1000 >= +q('from'));
     return res({ s: 'ok', t: l.map((b) => Date.parse(b.d) / 1000), o: l.map((b) => b.o), h: l.map((b) => b.h), l: l.map((b) => b.l), c: l.map((b) => b.c), v: l.map((b) => b.v) });
   }
   if (u.includes('iq.vietcap')) {
