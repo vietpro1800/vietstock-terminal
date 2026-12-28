@@ -58,6 +58,7 @@ test('kéo sang trái: cột phải rộng ra, biểu đồ vẽ lại, có lưu
   eq(store[S.KEY], String(S.MIN_SIDE));
 });
 test('biểu đồ bị kéo hẹp thì gom nút phụ, rộng lại thì trả về', function () {
+  delete store[S.KEY];
   const u = setup();
   drag(u, 1050, 500);
   eq([u.layout.props['--side-w'], u.layout.cl.has('main-narrow')], ['900px', true]);
