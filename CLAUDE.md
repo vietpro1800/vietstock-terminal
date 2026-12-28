@@ -52,7 +52,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (ô tìm mã | ô **Mã đang mở** `#recent-btn` → bảng thả xuống `#recent-tabs` các mã vừa xem, bấm để chuyển, × để đóng, `prefs.recent` tối đa 6 |
   khung thời gian 4 nút cố định `TF_PINNED` 1p / 1G / Ngày / Tuần + ô chọn `#tf-more` các khung còn lại (5p, 15p, 30p, Tháng) | chỉ báo …; không còn hàng nút nhanh Vàng / Bitcoin… vì ô tìm mã đã tìm được mọi tài sản), công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
   dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
-  hàng tab trên điện thoại, dưới 480px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
+  hàng tab trên điện thoại, dưới 640px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
   KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, mở thẳng bằng
   `dashboard.html?symbol=HPG&tab=analysis`), `fund` (Cơ bản: bông tuyết điểm cơ bản `js/snowflake-view.js`, `dashboard.html?symbol=HPG&tab=fund`; dashboard nạp `js/universe.js` cho trung vị ngành), `chat`, `news`, `jarvis` (Ý kiến Jarvis, chỉ admin, xem mục **Jarvis vẽ**); các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
   Màu `--fa-*` theo hệ đen tuyền – xanh than chung; giao diện sáng theo nút chung (không còn nút "Nền trắng", Toàn màn hình, Phân tích trên thanh công cụ;
