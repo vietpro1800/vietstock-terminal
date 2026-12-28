@@ -120,3 +120,9 @@ npx supabase functions deploy vst-val --project-ref vrotlzkbcedsodbvhbqn --no-ve
 Triển khai như các hàm trên (`--no-verify-jwt`, hàm tự kiểm đăng nhập). Trước đó chạy mục 14 của `supabase/schema.sql`. Luật chơi lấy từ `js/games/*.js`
 của đúng commit ghi trong `index.ts`: sửa luật thì đẩy lên main, thay mã commit ở các dòng `import`, chạy `node tests/games-fn.test.js`, rồi triển khai lại.
 Kiểm tra sau khi triển khai: mở `<supabase.url>/functions/v1/vst-games?health=1` phải thấy `"ok":true`. Có luật mới (`cp`, …) thì `games` phải liệt kê mã game đó; sau đó mới bật `VST.config.games.estate`.
+
+## vst-mcp (Claude hỏi số liệu của web)
+
+Máy chủ MCP riêng, chỉ đọc số liệu thị trường công khai (VNDirect). Trước đó chạy mục 17 của `supabase/schema.sql`. Triển khai `index.ts` và `shim.ts` với `--no-verify-jwt` (hàm tự kiểm mã bí mật).
+Số liệu nằm ở `data.js`, lấy đúng commit ghi trong `index.ts`: sửa thì đẩy lên main, thay mã commit ở các dòng `import`, chạy `node tests/mcp-fn.test.js`, rồi triển khai lại.
+Lấy địa chỉ và mã ở trang Quản trị, khối "Kết nối Claude". Mã chỉ hiện một lần; đừng đưa vào kho, nhật ký hay ghi chú.

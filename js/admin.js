@@ -24,6 +24,7 @@
     auth.mountUserBar($('user-bar'), ctx.profile, 'admin');
     bind();
     load();
+    if (VST.mcpKey && $('mcp-key')) VST.mcpKey.mount($('mcp-key'), auth.client, VST.config.supabase.url + '/functions/v1/vst-mcp');
   });
 
   function bind() {
