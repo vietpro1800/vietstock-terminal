@@ -64,7 +64,7 @@ function market(day, over) {
     stock_prices: () => L.map((s, i) => px(s, day, 'HOSE', 10, up(i), (i + 1) * B)).concat([px('UPA', day, 'UPCOM', 10, 11, 0)]),
     ratios: (u) => (over && over.capDay && !u.includes(over.capDay) ? [] : L.map((s, i) => ({ code: s, value: up(i) * 1e9 }))),
     foreigns: (u) => (u.includes('type:STOCK') ? [{ code: 'AA0', netVal: 5 * B }, { code: 'AA1', netVal: -9 * B }] : days.flatMap((d, i) => [{ code: 'STOCK_HOSE', tradingDate: d, buyVal: 10 * B, sellVal: i < 3 ? 14 * B : 5 * B, netVal: i < 3 ? -4 * B : 5 * B }, { code: 'VNINDEX', tradingDate: d, buyVal: 1, sellVal: 1, netVal: -5 * B }])),
-    proprietary_trading: () => [{ code: 'VNINDEX', buyingVal: 5 * B, sellingVal: 6 * B, netVal: -B }, { code: 'AA2', netVal: 2 * B }],
+    proprietary_trading: () => [{ code: 'VNINDEX', buyingVal: 5 * B, sellingVal: 6 * B, netVal: -B }, { code: 'AA2', netVal: 2 * B }, { code: 'E1VFVN30', type: 'ETF', floor: 'HOSE', netVal: 3 * B }, { code: 'CHPG2601', type: 'CW', floor: 'HOSE', netVal: 9 * B }],
   }, over && over.t);
 }
 test('cuối phiên: thanh khoản, độ rộng, tác động, khối ngoại, tự doanh', async () => {
@@ -74,7 +74,7 @@ test('cuối phiên: thanh khoản, độ rộng, tác động, khối ngoại, 
   eq([r.thanh_khoan.gtgd_khop_lenh_ty, r.thanh_khoan.so_phien_truoc_pct, r.thanh_khoan.so_tb20_phien_pct, r.thanh_khoan.tong_gtgd_ty], [1210, 19.8, 19.8, 1310]);
   eq(r.do_rong, { HOSE: { tang: 100, giam: 100, dung_gia: 100, tran: 0, san: 0 } });
   eq([r.khoi_ngoai.rong_ty, r.khoi_ngoai.so_phien_lien_tiep_cung_chieu, r.khoi_ngoai.rong_hose_gom_etf_chung_quyen_ty, r.khoi_ngoai.mua_rong_nhieu_nhat[0].ma, r.khoi_ngoai.ban_rong_nhieu_nhat[0]], [-4, 3, -5, 'AA0', { ma: 'AA1', rong_ty: -9 }]);
-  eq(r.tu_doanh.rong_ty, -1); eq(r.tang_giam_manh.tang.length, 3); eq(r.tac_dong_vnindex.keo_tang.length, 3);
+  eq([r.tu_doanh.rong_ty, r.tu_doanh.rong_gom_etf_ty, r.tu_doanh.mua_rong_nhieu_nhat], [-1, 2, [{ ma: 'AA2', rong_ty: 2 }]]); eq(r.tang_giam_manh.tang.length, 3); eq(r.tac_dong_vnindex.keo_tang.length, 3);
   if (Math.abs(r.tac_dong_vnindex.tong_moi_ma_diem - 3.33) > 0.05) throw new Error('tổng tác động ' + r.tac_dong_vnindex.tong_moi_ma_diem);
 });
 test('cuối phiên: chỉ số lệch phép tính thì không đưa mã tác động; phần phụ hỏng vẫn trả phần còn lại; cuối tuần báo không có phiên', async () => {
