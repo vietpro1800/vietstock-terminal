@@ -46,7 +46,6 @@
         { name: 'vstAutoPath', ten: 'Đi ngang · 30% (Jarvis ước lượng)', why: 'Khối lượng còn thấp.', pct: 30, points: [P(n - 1, 'close'), F(5, c * 1.025), F(12, c * 0.985), F(22, c * 1.03), F(31, c * 0.98), F(45, c * 1.01)], extendData: { color: Y, size: 2, arrow: true, tail: true, title: 'Đi ngang 30% (Jarvis ước lượng)', short: 'Đi ngang 30% (ước lượng)' }, vis: 'day' },
         { name: 'vstAutoPath', ten: 'Giảm · 25% (Jarvis ước lượng)', why: 'Thủng vùng cầu thì đường nối đáy mất hiệu lực.', pct: 25, points: [P(n - 1, 'close'), F(5, c * 0.935), F(11, c * 0.975), F(22, c * 0.9), F(29, c * 0.93), F(43, c * 0.86)], extendData: { color: R, size: 2, arrow: true, tail: true, title: 'Giảm 25% (Jarvis ước lượng)', short: 'Giảm 25% (ước lượng)' }, vis: 'day' },
       ];
-      if (Q.get('old')) items.forEach((x) => { if (x.pct) { x.points = [x.points[0], x.points[2], x.points[3], x.points[x.points.length - 1]]; x.extendData.dash = true; x.extendData.size = 2; } });
       if (Q.get('all')) { // mọi loại nét của ve_do_thi, để soi lỗi vẽ
         const st = { line: { color: Y, size: 2, style: 'solid' } }, z = Array.from({ length: 7 }, (_, i) => P(n - 100 + i * 14, i % 2 ? 'high' : 'low'));
         [['parallelStraightLine', 3], ['vstRegression', 2], ['vstPitchfork', 3], ['vstFibExt', 3], ['vstHeadShoulders', 7], ['vstTrianglePattern', 4], ['vstXabcd', 5], ['vstAbcd', 4], ['vstElliottImpulse', 6], ['vstElliottCorrection', 4], ['vstAnchoredVwap', 1], ['vstFrvp', 2], ['vstArrow', 2]]
@@ -67,6 +66,7 @@
           S('Giảm tiếp', 35, 'Khối lượng ba phiên giảm trên trung bình 20 phiên.', [['2026-12-31', 17], ['2027-01-06', 17.65], ['2027-01-13', 16.55], ['2027-01-18', 17.05], ['2027-01-27', 15.95]], R),
           S('Đi ngang', 20, 'Tạo nền nếu lượng bán giảm dần.', [['2027-01-06', 18.2], ['2027-01-12', 17.5], ['2027-01-15', 18], ['2027-01-21', 17.3], ['2027-01-28', 17.8]], '#8a93a6'));
       }
+      if (Q.get('old')) items.forEach((x) => { if (x.pct) { x.points = [x.points[0], x.points[2], x.points[3], x.points[x.points.length - 1]]; x.extendData.dash = true; x.extendData.size = 2; } });
       items.forEach((x, i) => { x.id = 'thu-' + i; });
       const el = document.createElement('section'); el.className = 'fa-chart fa-cell active';
       el.innerHTML = '<div class="fa-head"><h2><span class="fa-c-sym">' + (Q.get('hpg') ? 'HPG' : SYM) + '</span></h2><div class="legend fa-legend"></div></div><div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>';
