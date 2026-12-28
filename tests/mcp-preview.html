@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử số liệu MCP · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Chạy đúng data.js của máy chủ MCP ngay trong trình duyệt, với số thật từ VNDirect (số công khai, không cần đăng nhập, không qua máy chủ, không có mã bí mật).
+       Mở: tests/mcp-preview.html?tool=ket_qua_quy&ma=VCB | ?tool=gia_dinh_gia&ma=HPG,SSI | ?tool=so_cuoi_phien&ngay=2026-12-25 ; &path=so_chinh chỉ in một phần. -->
+  <p id="st">Đang tải…</p>
+  <pre id="out" style="white-space:pre-wrap;font-size:12px"></pre>
+  <script>['../js/exchanges', '../js/universe', '../js/flow', '../supabase/functions/vst-mcp/data'].forEach((f) => document.write('<script src="' + f + '.js?t=' + Date.now() + '"><\/script>'));</script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search), a = {}, t0 = performance.now(), $ = (i) => document.getElementById(i);
+      q.forEach((v, k) => { if (k !== 'tool' && k !== 'path') a[k] = v; });
+      VST.mcp.call(q.get('tool') || 'so_cuoi_phien', a).then((r) => {
+        const s = JSON.stringify(r), part = (q.get('path') || '').split('.').filter(Boolean).reduce((o, k) => (o == null ? o : o[k]), r);
+        $('st').textContent = 'Xong sau ' + Math.round(performance.now() - t0) + ' ms, dài ' + s.length + ' ký tự.'; $('out').textContent = JSON.stringify(part);
+      }, (e) => { $('st').textContent = 'Lỗi: ' + e.message; });
+    })();
+  </script>
+</body>
+</html>
