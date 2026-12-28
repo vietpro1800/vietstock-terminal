@@ -17,7 +17,7 @@
     try { const r = await fetch(url, { headers: Object.assign({ Accept: 'application/json' }, headers), signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
   }
   const dchart = async function (s, from, now) {
-    const j = await json('https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=' + s + '&from=' + sec(from) + '&to=' + Math.floor(now / 1000 + 60));
+    const j = await json('https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=' + s + '&from=' + sec(from) + '&to=' + Math.floor(now / 1000 + 60), { Accept: '*/*' }); // hỏi application/json là dchart trả lỗi 406
     if (!j || !Array.isArray(j.t) || !j.t.length) throw new Error('không có nến');
     return j.t.map(function (t, i) { return { time: t, open: +j.o[i], high: +j.h[i], low: +j.l[i], close: +j.c[i], volume: +j.v[i] || 0 }; });
   };
@@ -79,7 +79,7 @@
       return { nhom: S.CATS.map(function (c) { return { nhom: c.label, chi_bao: S.LIST.filter(function (s) { return s.cat === c.id && !NOT_HERE[s.id]; }).map(function (s) { return s.id + ': ' + s.name + (s.params.length ? ' (' + s.params.filter(function (x) { return !x.options; }).map(function (x) { return x.label + ' ' + x.def; }).join(', ') + ')' : ''); }) }; }),
         thieu: ['Các chỉ báo chỉ vẽ hình, không ra số nên không đọc được ở đây: ' + S.LIST.filter(function (s) { return NOT_HERE[s.id]; }).map(function (s) { return s.name; }).join('; ')], nguon: 'Danh sách chỉ báo của trang Đồ thị kỹ thuật, web ThảoChi Stock' };
     }
-    const s = code(a.ma), tf = tfOf(a.khung), n = K.count(a.so_phien, 1, 60), ix = !!INDEXES[s] || FUT.test(s), miss = [], notes = [];
+    const s = code(a.ma), tf = tfOf(a.khung), n = K.count(a.so_phien, 1, 60), ix = !!INDEXES[s] || FUT.test(s), miss = [], notes = [], val = ix ? function (v) { return rnd(v, Math.abs(v) >= 1 ? 2 : 4); } : tidy;
     const list = ask ? ask.split(/[;\n]+|,(?![^()]*\))/).map(function (x) { return x.trim(); }).filter(Boolean) : BASIC;
     if (list.length > 20) throw bad('Mỗi lần hỏi tối đa 20 chỉ báo.');
     const studies = list.map(readStudy), t = vnNow(now), from = addDays(t.date, tf === 'ngay' ? -1100 : tf === 'tuan' ? -2600 : -5600);
@@ -96,7 +96,7 @@
       const inst = { id: x.s.id, params: x.params }, ten = x.s.name, name = S.label(inst);
       if (NOT_HERE[x.s.id]) { miss.push(ten + ': chỉ vẽ hình trên đồ thị, không ra số'); return null; }
       const ext = extOf(x); if (ext === null) { miss.push(ten + ': ' + (x.s.ext === 'foreign' ? 'chỉ có cho cổ phiếu, khung ngày' : 'cần chỉ số để so, không áp dụng cho chính chỉ số')); return null; }
-      const r = S.compute(x.s.id, l, x.params, ext), row = function (i) { const o = {}; x.s.plots.forEach(function (q) { if (r[i] && r[i][q.key] != null) o[q.title] = tidy(r[i][q.key]); }); return o; };
+      const r = S.compute(x.s.id, l, x.params, ext), row = function (i) { const o = {}; x.s.plots.forEach(function (q) { if (r[i] && r[i][q.key] != null) o[q.title] = val(r[i][q.key]); }); return o; };
       const v = row(end), o = { ten: name, mo_ta: ten, gia_tri: v, ky_truoc: end > 0 ? row(end - 1) : {} };
       if (!Object.keys(v).length) { if (x.s.plots.some(function (q) { return q.type === 'dot'; })) o.ghi_chu = 'nến cuối không có dấu'; else miss.push(name + ': chưa đủ nến để tính'); }
       if (n > 1) o.chuoi = Array.from({ length: Math.min(n, l.length) }, function (_, i) { return Object.assign({ ngay: dayOf(l[l.length - Math.min(n, l.length) + i].time) }, row(l.length - Math.min(n, l.length) + i)); });
@@ -111,8 +111,8 @@
     if (!ix) notes.push('Giá đã điều chỉnh cổ tức và chia tách. Trang Đồ thị kỹ thuật ghi giá theo nghìn đồng, ở đây theo đồng.');
     if (list === BASIC) notes.push('Đây là bộ chỉ báo mặc định; web có ' + S.LIST.length + ' chỉ báo, xem tên bằng chi_bao = "danh sach".');
     return { ma: INDEXES[s] || s, khung: TF[tf], phien: dayOf(b.time), trang_thai: K.state(dayOf(b.time), now), don_vi: ix ? 'giá: điểm' : 'giá: đồng',
-      nen_cuoi: { mo_cua: tidy(b.open), cao_nhat: tidy(b.high), thap_nhat: tidy(b.low), dong_cua: tidy(b.close), khoi_luong: b.volume, thay_doi_pct: p ? rnd((b.close / p.close - 1) * 100) : null },
-      vung_250_phien: year.length >= 200 ? { cao_nhat: tidy(hi * k), thap_nhat: tidy(lo * k), cach_dinh_pct: rnd((day[day.length - 1].close / hi - 1) * 100, 1) } : null,
+      nen_cuoi: { mo_cua: val(b.open), cao_nhat: val(b.high), thap_nhat: val(b.low), dong_cua: val(b.close), khoi_luong: b.volume, thay_doi_pct: p ? rnd((b.close / p.close - 1) * 100) : null },
+      vung_250_phien: year.length >= 200 ? { cao_nhat: val(hi * k), thap_nhat: val(lo * k), cach_dinh_pct: rnd((day[day.length - 1].close / hi - 1) * 100, 1) } : null,
       chi_bao: out, hoi_chan: cons, thieu: miss, luu_y: notes, nguon: 'Nến ngày VNDirect, công thức chỉ báo của web ThảoChi Stock' };
   }
 
