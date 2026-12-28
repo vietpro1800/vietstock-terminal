@@ -94,7 +94,7 @@ test('ý kiến đi cùng bản vẽ: giữ đoạn, đổi đơn vị, kèm s�
 test('ý kiến: nguồn số lỗi thì vẫn lưu và ghi thiếu; thiếu phần cơ bản hoặc quên bài thì nhắc, giữ bài cũ', async () => {
   const r = await call('ve_do_thi', plan({ y_kien: op({ co_ban: undefined }) })); ok(/Xếp hạng/.test(db.layer.view.miss[0]) && db.layer.view.rank === undefined); ok(r.canh_bao.some((x) => /co_ban/.test(x))); eq(r.y_kien.thieu.length, 1);
   const q = await call('ve_do_thi', plan(), NOW + 3600000); ok(q.canh_bao.some((x) => /Chưa có y_kien.*giữ bài cũ/.test(x))); eq([db.layer.view.lead, db.layer.view.at < db.layer.at], ['Rẻ nhưng chưa dừng giảm.', true]);
-  const w = await call('ve_do_thi', plan({ y_kien: op({ quan_diem: 'mua' }) })); ok(w.canh_bao.some((x) => /cùng chiều/.test(x)));
+  const w = await call('ve_do_thi', plan({ y_kien: JSON.stringify(op({ quan_diem: 'mua' })) /* Claude giữ danh sách công cụ cũ gửi dạng chuỗi */ })); eq(db.layer.view.stance, 'mua'); ok(w.canh_bao.some((x) => /cùng chiều/.test(x)));
   await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq(db.layer, {}); await call('ve_do_thi', plan()); eq(db.layer.view, undefined);
 });
 test('ý kiến cho chỉ số, coin: chỉ kỹ thuật, không hỏi Xếp hạng', async () => {
