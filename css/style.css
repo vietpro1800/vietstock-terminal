@@ -3152,10 +3152,10 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
 }
 
 /* Kéo ranh giới biểu đồ – cột phải (js/side-resize.js), chỉ từ 900px. Độ rộng đã chọn --side-w được kẹp theo cửa sổ:
-   cột phải ≥ 260px, biểu đồ ≥ 420px (cùng số với MIN_SIDE, MIN_MAIN; 424 = 420 + khe 4px). */
+   cột phải ≥ 300px, biểu đồ ≥ 420px (cùng số với MIN_SIDE, MIN_MAIN; 424 = 420 + khe 4px). */
 .fa-side-grip { display: none; }
 @media (min-width: 900px) {
-  .fa-layout.side-sized:not(.side-collapsed) { grid-template-columns: minmax(0, 1fr) clamp(260px, var(--side-w), calc(100% - 424px)); }
+  .fa-layout.side-sized:not(.side-collapsed) { grid-template-columns: minmax(0, 1fr) clamp(300px, var(--side-w), calc(100% - 424px)); }
   .fa-side { position: relative; }
   .fa-layout:not(.side-collapsed) .fa-side-grip {
     display: block; position: absolute; z-index: 5; top: 0; bottom: 0; left: -7px; width: 10px; cursor: col-resize; touch-action: none; outline: none;
@@ -3164,6 +3164,13 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   .fa-side-grip::after { content: ''; position: absolute; top: 50%; left: 4px; width: 2px; height: 36px; margin-top: -18px; border-radius: 1px; background: var(--fa-dim); }
   .fa-side-grip:hover::before, .fa-side-grip:focus-visible::before, .fa-layout.side-drag .fa-side-grip::before { background: var(--fa-tab); }
   .fa-side-grip:hover::after, .fa-layout.side-drag .fa-side-grip::after { background: #fff; }
+  /* Biểu đồ bị kéo hẹp (< 560px): các nút phụ gom vào nút "Thêm" như trên điện thoại, hộp thả xuống trải rộng hết thanh công cụ. */
+  .fa-layout.main-narrow .fa-tb-more { display: flex; }
+  .fa-layout.main-narrow .fa-tb-more[aria-expanded="true"] { color: var(--fa-tab); background: var(--fa-row-a); }
+  .fa-layout.main-narrow .fa-toolbar { position: relative; }
+  .fa-layout.main-narrow .fa-toolbar:not(.tb-open) .tb-extra { display: none; }
+  .fa-layout.main-narrow .fa-toolbar .cmp-wrap { position: static; }
+  .fa-layout.main-narrow .fa-toolbar .cmp-panel { left: 6px; right: 6px; width: auto; max-width: none; }
   .fa-layout.side-drag { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 }
 @media (min-width: 900px) and (hover: none) {

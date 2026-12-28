@@ -5,6 +5,7 @@ globalThis.window = globalThis;
 const store = {};
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 globalThis.requestAnimationFrame = (f) => { f(); return 0; };
+globalThis.addEventListener = () => {};
 require('../js/side-resize.js');
 const S = VST.sideResize;
 let pass = 0, fail = 0;
@@ -17,7 +18,7 @@ function setup() {
     const ls = {}, cl = new Set(), props = {};
     return {
       ls, cl, props, kids: [], attrs: {},
-      classList: { add: (c) => cl.add(c), remove: (c) => cl.delete(c), toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)) },
+      classList: { add: (c) => cl.add(c), contains: (c) => cl.has(c), remove: (c) => cl.delete(c), toggle: (c, on) => (on ? cl.add(c) : cl.delete(c)) },
       style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } },
       setAttribute(k, v) { this.attrs[k] = v; }, appendChild(k) { this.kids.push(k); }, setPointerCapture() {},
       addEventListener: (t, f) => { ls[t] = f; }, removeEventListener: (t) => { delete ls[t]; },
@@ -55,6 +56,13 @@ test('kéo sang trái: cột phải rộng ra, biểu đồ vẽ lại, có lưu
   if (!u.draws()) throw new Error('chưa vẽ lại biểu đồ');
   drag(u, 900, 1390);
   eq(store[S.KEY], String(S.MIN_SIDE));
+});
+test('biểu đồ bị kéo hẹp thì gom nút phụ, rộng lại thì trả về', function () {
+  const u = setup();
+  drag(u, 1050, 500);
+  eq([u.layout.props['--side-w'], u.layout.cl.has('main-narrow')], ['900px', true]);
+  drag(u, 500, 900);
+  eq([u.layout.props['--side-w'], u.layout.cl.has('main-narrow')], ['500px', false]);
 });
 test('mở lại trang: đúng độ rộng đã chọn; nhấn đúp về mặc định và quên số cũ', function () {
   store[S.KEY] = '620';

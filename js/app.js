@@ -460,6 +460,8 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  let sideGrip = null; // vạch kéo giữa biểu đồ và cột phải (js/side-resize.js)
+
   // Ẩn / hiện thanh công cụ vẽ bên trái (như mũi tên thu gọn thanh vẽ của TradingView), nhớ trên trình duyệt này.
   function bindToolsToggle() {
     const b = $('tools-toggle'), body = document.querySelector('.fa-body');
@@ -603,7 +605,7 @@ VST.auth.guard().then(function (ctx) {
     bindFullscreen();
     bindToolsToggle();
     // Kéo ranh giới giữa biểu đồ và cột phải (js/side-resize.js), nhớ trên trình duyệt này.
-    VST.sideResize.bind(document.querySelector('.fa-layout'), document.querySelector('.fa-side'),
+    sideGrip = VST.sideResize.bind(document.querySelector('.fa-layout'), document.querySelector('.fa-side'),
       () => rt.forEach((r) => { if (r && r.view) r.view.resize(); }));
 
     $('range-group').innerHTML = RANGES.map((r) =>
@@ -726,6 +728,7 @@ VST.auth.guard().then(function (ctx) {
       b.title = (b.dataset.title || (b.dataset.title = b.title)) + (on && open ? ' (chạm lần nữa để thu gọn cột)' : '');
     });
     document.querySelector('.fa-layout').classList.toggle('side-collapsed', !open);
+    if (sideGrip) sideGrip.narrow();
     $('side-body').hidden = !open;
     $('pane-watch').hidden = state.sideTab !== 'watch';
     $('pane-analysis').hidden = state.sideTab !== 'analysis';

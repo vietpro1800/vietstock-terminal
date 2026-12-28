@@ -6,8 +6,9 @@ window.VST = window.VST || {};
   'use strict';
 
   const KEY = 'vst.chart.sidew';
-  const MIN_SIDE = 260;  // cột phải hẹp nhất (gồm dải biểu tượng 46px); trùng số trong css/style.css
+  const MIN_SIDE = 300;  // cột phải hẹp nhất (gồm dải biểu tượng 46px); trùng số trong css/style.css
   const MIN_MAIN = 420;  // biểu đồ hẹp nhất; trùng số trong css/style.css
+  const NARROW = 560;    // biểu đồ hẹp hơn mức này thì thanh công cụ gom nút phụ vào "Thêm"
   const STEP = 16;       // mỗi lần bấm mũi tên
 
   // Độ rộng cột phải hợp lệ trong khung rộng `total`.
@@ -43,7 +44,13 @@ window.VST = window.VST || {};
       layout.classList.toggle('side-sized', !!w);
       if (w) layout.style.setProperty('--side-w', w + 'px');
       else layout.style.removeProperty('--side-w');
+      narrow();
       redraw();
+    }
+    function narrow() {
+      const w = total();
+      layout.classList.toggle('main-narrow', layout.classList.contains('side-sized') && !layout.classList.contains('side-collapsed') &&
+        w >= 900 && w - widthNow() < NARROW);
     }
     function save(w) {
       try { if (w) localStorage.setItem(KEY, String(w)); else localStorage.removeItem(KEY); } catch (e) { /* bỏ qua: chế độ ẩn danh */ }
@@ -54,6 +61,8 @@ window.VST = window.VST || {};
     let saved = 0;
     try { saved = parse(localStorage.getItem(KEY)); } catch (e) { saved = 0; }
     if (saved) put(saved);
+
+    window.addEventListener('resize', narrow);
 
     bar.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
@@ -91,7 +100,7 @@ window.VST = window.VST || {};
       e.preventDefault();
       e.stopPropagation(); // không để biểu đồ cuộn theo phím mũi tên
     });
-    return { reset };
+    return { reset, narrow };
   }
 
   VST.sideResize = { KEY, MIN_SIDE, MIN_MAIN, clamp, parse, bind };
