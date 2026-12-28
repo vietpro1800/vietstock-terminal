@@ -1746,6 +1746,12 @@ VST.chartAuto = (function () {
     return poly([to, { x: to.x - L * Math.cos(ang - w), y: to.y - L * Math.sin(ang - w) }, { x: to.x - L * Math.cos(ang + w), y: to.y - L * Math.sin(ang + w) }], color, 'ff');
   }
 
+  // Đầu mũi tên hở, nét mảnh như công cụ vẽ tay (đường kịch bản của Jarvis).
+  function openHead(from, to, color, size) {
+    const ang = Math.atan2(to.y - from.y, to.x - from.x), L = 10, w = 0.5, wing = (k) => ({ x: to.x - L * Math.cos(ang + k * w), y: to.y - L * Math.sin(ang + k * w) });
+    return line([wing(-1), to, wing(1)], color, { size: size });
+  }
+
   const base = { totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, lock: true };
   const live = (e) => !e.fixed; // nét chính nhận chuột (chọn, kéo) khi hình không phải loại chỉ xem
 
@@ -1827,7 +1833,7 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
-        if (e.arrow) figs.push(arrowHead(c[c.length - 2], c[c.length - 1], col));
+        if (e.arrow) figs.push((e.tail ? openHead : arrowHead)(c[c.length - 2], c[c.length - 1], col, e.size || 1.5));
         // Nhãn từng điểm: điểm cao hơn hai bên (y nhỏ hơn) → phía trên; hai điểm sát nhau thì nhãn sau dời ra xa để không đè.
         const marks = [];
         (e.labels || []).forEach((t, k) => {
@@ -1839,8 +1845,10 @@ VST.chartAuto = (function () {
         const ys = placeMarks(marks);
         marks.forEach((m, k) => { if (ys[k] != null) figs.push(label(m.x, ys[k], m.text, col, { align: 'center', size: e.circle ? 12 : 10 })); });
         if (e.title && e.tail) { // tên ở cuối đường (kịch bản của Jarvis), xếp chung với nhãn mép phải
-          const z = c[c.length - 1], y = z.y + (z.y <= c[0].y ? -12 : 12), sy = slot(p, e.src, y), t = small(p) && e.short ? e.short : e.title;
-          if (sy != null) { const x = Math.min(p.bounding.width - 4, z.x + wide10(t) / 2 + 4); if (Math.abs(sy - y) > 12) lead(figs, x - 12, sy, z.y, col); figs.push(label(Math.max(wide10(t) + 8, x), sy, t, col, { align: 'right', size: small(p) ? 10 : 11 })); }
+          // Đủ chỗ thì đặt bên phải mũi tên để không che các nhịp; khung hẹp thì đặt trên / dưới mũi tên, sát mép phải.
+          const z = c[c.length - 1], t = small(p) && e.short ? e.short : e.title, w = wide10(t) + 8, W = p.bounding.width - 4, side = z.x + 10 + w <= W;
+          const y = side ? z.y : z.y + (z.y <= c[0].y ? -12 : 12), sy = slot(p, e.src, y);
+          if (sy != null) { const x = Math.max(w, side ? z.x + 10 + w : Math.min(W, z.x + w)); if (Math.abs(sy - y) > 12) lead(figs, side ? z.x + 16 : x - 12, sy, z.y, col); figs.push(label(x, sy, t, col, { align: 'right', size: small(p) ? 10 : 11 })); }
         } else if (e.title) {
           const top = c.reduce((m, q) => (q.y < m.y ? q : m), c[0]);
           const tt = small(p) && e.short ? e.short : e.title;

@@ -5141,7 +5141,7 @@ window.VST = window.VST || {};
       const width = this.els.main.clientWidth || 800, wide = width >= 700;
       const room = on.indexOf('plan') >= 0 ? (wide ? Math.min(AUTO_RIGHT, Math.round(width * 0.35)) : Math.max(100, Math.round(width * 0.3))) : 0;
       // Cột nhãn nằm giữa nến cuối và kịch bản để nhãn không che các nến gần nhất. Màn hẹp dùng nhãn ngắn, cột hẹp.
-      const jvRoom = this._jarvisRoom(width, wide); // chỗ cho kịch bản và nhãn của Jarvis bên phải nến cuối
+      const jvRoom = this._jarvisRoom(width); // chỗ cho kịch bản và nhãn của Jarvis bên phải nến cuối
       const col = Math.max(jvRoom - room, !on.some((k) => EDGE_KEYS.indexOf(k) >= 0) ? 0 : wide ? 168 : room ? 54 : 76);
       // Chỉ đặt lại khi đổi (đặt lại mỗi lần làm mới sẽ kéo biểu đồ về cuối khi người xem đang cuộn xem nến cũ).
       if (room + col !== (this._auto.off || 0)) this.chart.setOffsetRightDistance(room + col || 12);
@@ -5241,20 +5241,27 @@ window.VST = window.VST || {};
         // Mức ngang: neo điểm cuối vào nến cuối của khung đang xem để kéo dài sang phải ở mọi khung.
         if (e.axis && pts.length === 2) { pts[1].timestamp = raw[n - 1].timestamp; pts[0].timestamp = Math.max(raw[0].timestamp, Math.min(pts[0].timestamp, raw[n - 2].timestamp)); }
         if (e.textAt === 'edge' || e.toEdge || e.tail) e.edge = 0;
+        if (e.tail) { e.dash = false; e.size = 1.8; } // kịch bản luôn nét liền, kể cả bản vẽ cũ lưu nét đứt
         return { _k: 'jarvis', _sig: 'jv:' + x.id, _m: { name: x.ten, why: x.why ? [x.why] : [], jv: true, vis: x.vis }, name: x.name, points: pts, styles: x.styles, extendData: e };
       });
     }
 
+    // Bề rộng chừa cho cột nhãn: tên kịch bản đặt bên phải mũi tên nên cần rộng hơn; điện thoại thì chỉ chừa ít, nhãn nằm trên / dưới mũi tên.
+    _jvLabel(items, width) {
+      const has = (f) => items.some((x) => x.extendData && f(x.extendData));
+      return has((e) => e.tail) ? (width >= 620 ? 200 : 60) : has((e) => e.textAt === 'edge' || e.toEdge) ? (width >= 700 ? 130 : 60) : 12;
+    }
+
     // Khoảng trống bên phải nến cuối (px): đủ cho các ngày tương lai của kịch bản + cột nhãn, tối đa nửa khung. Giữ nguyên khi người xem thu phóng để đồ thị không nhảy.
-    _jarvisRoom(width, wide) {
+    _jarvisRoom(width) {
       const J = this._jarvis(), raw = this._raw, n = raw.length;
       if (!J || J.hide || this._hidden || n < 2) { this._jvRoom = null; return 0; }
       const key = [this.symbol, this.tf, J.at, Math.round(width / 40), this._jvFitN || 0].join('|');
       if (this._jvRoom && this._jvRoom.key === key) return this._jvRoom.px;
       const step = periodMs(this.tf, raw), last = raw[n - 1].timestamp, items = J.items.filter((x) => this._visOk(x.vis));
       const far = items.reduce((m, x) => x.points.reduce((k, p) => Math.max(k, p.timestamp), m), last), bs = this.chart.getBarSpace(), bar = (bs && bs.bar) || 6;
-      const label = items.some((x) => x.extendData && (x.extendData.tail || x.extendData.textAt === 'edge' || x.extendData.toEdge));
-      const px = Math.round(Math.min(width * 0.5, ((far - last) / step) * bar + (label ? (wide ? 130 : 60) : 12)));
+      const label = this._jvLabel(items, width);
+      const px = Math.round(Math.min(width * 0.5, ((far - last) / step) * bar + label));
       this._jvRoom = { key: key, px: px };
       return px;
     }
@@ -5287,7 +5294,7 @@ window.VST = window.VST || {};
       const ts = items.reduce((l, x) => l.concat(x.points.map((p) => p.timestamp)), [last]), t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
       let past = 0; for (let i = n - 1; i >= 0 && raw[i].timestamp >= t0; i--) past++;
       past = Math.max(size.width < 500 ? 45 : 90, Math.min(400, past + 6));
-      const label = size.width >= 700 ? 130 : 60;
+      const label = this._jvLabel(items, size.width);
       this.chart.setBarSpace(Math.max(1.5, Math.min(24, (size.width - label) / (past + (t1 - last) / step))));
       this._jvFitN = (this._jvFitN || 0) + 1;
       clearTimeout(this._auto.timer);

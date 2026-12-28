@@ -1,6 +1,6 @@
 // Kiểm thử phần VẼ của AI Art trên khung giả (không cần trình duyệt): node tests/chart-auto-draw.test.js
 // Phân tích nến giả lập → chart.js tạo hình (_autoFigures) → overlay vstAuto* sinh nét, rồi kiểm tra tọa độ, chữ, nhãn không đè nhau.
-const draw = require('./aiart-draw.js').draw;
+const { draw, OV } = require('./aiart-draw.js');
 const A = VST.chartAuto, E = globalThis.AIART_EVAL;
 
 let pass = 0, fail = 0;
@@ -30,6 +30,16 @@ test('bật cả 27 mục: mọi hình có tọa độ hợp lệ, chữ không 
   }));
   const miss = A.KEYS.filter((k) => !kinds[k]);
   ok(miss.every((k) => ['fib', 'fibFan', 'elliott', 'wyckoff', 'gaps', 'div'].indexOf(k) >= 0), 'không vẽ được: ' + miss.join());
+});
+
+test('kịch bản Jarvis: bản cũ lưu nét đứt vẫn vẽ nét liền, mũi tên hở; hình AI Art cùng loại giữ mũi tên đặc', function () {
+  const b = DATA[0], n = b.length, T = b[n - 1].timestamp, P = (d, v) => ({ timestamp: T + d * 86400000, value: v }), view = Object.create(VST.ChartView.prototype), c = b[n - 1].close;
+  const J = { items: [{ id: 'a', name: 'vstAutoPath', pct: 45, points: [P(0, c), P(8, c * 1.05), P(14, c * 1.02), P(28, c * 1.1)], extendData: { dash: true, size: 2, arrow: true, tail: true, title: 'Tăng' }, vis: 'day' }] };
+  view._jarvis = () => J; view._visOk = () => true; view._priceAxisId = () => null;
+  const s = view._jarvisSpecs(b)[0], at = s.points.map((_, i) => ({ x: 100 + i * 40, y: 300 - i * 20 })), fig = (e) => OV.vstAutoPath.createPointFigures({ coordinates: at, overlay: { points: s.points, extendData: e, styles: {} }, bounding: { width: 1200, height: 500 }, chart: { getSymbol: () => ({ pricePrecision: 2 }), getDataList: () => b } });
+  ok(s.extendData.dash === false && J.items[0].extendData.dash === true, 'nét liền, không sửa dữ liệu gốc');
+  const f = fig(s.extendData); ok(f.filter((q) => q.type === 'line').every((q) => q.styles.style === 'solid') && !f.some((q) => q.type === 'polygon'), 'mũi tên hở');
+  const a = fig({ dash: true, arrow: true }); ok(a[0].styles.style === 'dashed' && a.some((q) => q.type === 'polygon'), 'AI Art như cũ');
 });
 
 test('nhãn mép phải và nhãn tại nến không đè nhau trong cùng nhóm', function () {
