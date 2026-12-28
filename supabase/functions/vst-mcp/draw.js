@@ -204,7 +204,8 @@
   // Kiểm chữ trước khi vẽ (sai thì chưa ghi gì). null nếu không gửi y_kien.
   function readView(D, d, v) {
     if (v == null) return null;
-    if (typeof v !== 'object' || Array.isArray(v)) throw bad('y_kien là một đối tượng: quan_diem, tom_tat, ky_thuat, co_ban, ket_luan, dieu_lam_sai.');
+    if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { /* báo lỗi ở dòng dưới */ } } // Claude còn giữ danh sách công cụ cũ thì gửi y_kien dạng chuỗi JSON
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad('y_kien là một đối tượng: quan_diem, tom_tat, ky_thuat, co_ban, ket_luan, dieu_lam_sai.');
     const o = { stance: text(v.quan_diem, 10).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }, stock = d.k === 1000;
     if (!STANCE[o.stance]) throw bad('y_kien.quan_diem nhận mua, cho (chờ) hoặc tranh (tránh).');
     PARTS.forEach(function (p) {
