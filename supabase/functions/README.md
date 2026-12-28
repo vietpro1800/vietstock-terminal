@@ -123,9 +123,10 @@ Kiểm tra sau khi triển khai: mở `<supabase.url>/functions/v1/vst-games?hea
 
 ## vst-mcp (Claude hỏi số liệu của web)
 
-Máy chủ MCP riêng, chỉ đọc: số liệu thị trường công khai (VNDirect, Vietcap), kho vĩ mô (`macro_store`, `vn_macro`), và hai phần của tài khoản quản trị là Xếp hạng cơ bản
-(bucket `powerrank`, chỉ bản `shared/`) và danh mục giả lập (`paper_portfolios`). Ai có mã đều đọc được cả hai phần này. Trước đó chạy mục 17 của `supabase/schema.sql`. Triển khai `index.ts` và `shim.ts` với `--no-verify-jwt` (hàm tự kiểm mã bí mật).
-Số liệu nằm ở `data.js`, `more.js`, `mine.js` và các file `js/` của web, lấy đúng commit ghi trong `index.ts`: sửa thì đẩy lên main, thay mã commit ở các dòng `import`, chạy `node tests/mcp-fn.test.js`, `node tests/mcp-more.test.js`, rồi triển khai lại.
+Máy chủ MCP riêng: số liệu thị trường công khai (VNDirect, Vietcap), kho vĩ mô (`macro_store`, `vn_macro`), và hai phần của tài khoản quản trị là Xếp hạng cơ bản
+(bucket `powerrank`, chỉ bản `shared/`) và danh mục giả lập (`paper_portfolios`). Ngoài đọc, máy chủ ghi đúng một chỗ: hình trên Đồ thị kỹ thuật của tài khoản quản trị (`draw.js`, hàm SQL `jarvis_*`).
+Ai có mã đều đọc được cả hai phần này và vẽ, xóa được hình trên đồ thị đó (hình bị xóa luôn khôi phục được), nên giữ mã như mật khẩu. Trước đó chạy mục 17, 19 của `supabase/schema.sql`. Triển khai `index.ts` và `shim.ts` với `--no-verify-jwt` (hàm tự kiểm mã bí mật).
+Số liệu nằm ở `data.js`, `more.js`, `mine.js`, `scan.js`, `draw.js` và các file `js/` của web, lấy đúng commit ghi trong `index.ts`: sửa thì đẩy lên main, thay mã commit ở các dòng `import`, chạy `node tests/mcp-fn.test.js`, `node tests/mcp-more.test.js`, `node tests/mcp-draw.test.js`, rồi triển khai lại.
 Lấy địa chỉ và mã ở trang Quản trị, khối "Kết nối Claude". Mã chỉ hiện một lần; đừng đưa vào kho, nhật ký hay ghi chú.
 
 ## vst-daily (tính sẵn cả thị trường mỗi phiên)

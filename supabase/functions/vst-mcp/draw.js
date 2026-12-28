@@ -1,0 +1,254 @@
+// Công cụ vẽ của máy chủ MCP: đọc nến để chọn điểm, xem nét đang có, vẽ lớp hình của Jarvis (Claude) lên Đồ thị kỹ thuật và xóa nét của người dùng khi được đồng ý.
+// Nạp sau more.js (dùng VST.mcp.kit: bars, group, anyCode, readStudy…). Dữ liệu ở bảng jarvis_layers, chart_drawings (mục 13, 19 supabase/schema.sql),
+// qua VST.mcp.host.rpc: jarvis_read, jarvis_draw, jarvis_drop. Trang web đọc và hiện: js/jarvis-layer.js + js/chart.js.
+//   doc_nen      nến + đỉnh đáy (ngày thật của từng điểm) + ATR.
+//   doc_net_ve   nét người dùng đã vẽ (đánh số), lớp Jarvis hiện có, nét đã xóa.
+//   ve_do_thi    thay lớp Jarvis của một mã: tối đa 20 nét kể cả kịch bản, 1–2 chỉ báo. Không đụng nét của người dùng.
+//   xoa_net_cu   hai bước: lần đầu chỉ tả nét sẽ xóa và trả mã xác nhận; lần sau cần mã đó và nguyên văn lời đồng ý.
+// Giá nhận vào và trả ra theo đơn vị của công cụ (cổ phiếu Việt Nam: đồng); hình lưu theo đơn vị của đồ thị (nghìn đồng).
+(function (root) {
+  'use strict';
+  const VST = root.VST, M = VST.mcp, K = M.kit, bad = K.bad, rnd = K.rnd, str = K.str, obj = K.obj, dayOf = K.dayOf, DAY = 86400000;
+  const MAX = 20, MAX_SCEN = 3, HOLD = 60 * 60000;
+  const ms = function (d) { return Date.parse(d + 'T00:00:00Z'); };
+  const text = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); };
+
+  // Tên công cụ vẽ như trên web (js/chart.js), kiểm ở tests/mcp-draw.test.js.
+  const NAMES = { segment: 'Đường xu hướng', rayLine: 'Tia', vstInfoLine: 'Đường thông tin', straightLine: 'Đường thẳng mở rộng', vstTrendAngle: 'Góc xu hướng', horizontalStraightLine: 'Đường ngang', horizontalRayLine: 'Tia ngang', horizontalSegment: 'Đoạn ngang', verticalStraightLine: 'Đường dọc', verticalRayLine: 'Tia dọc', verticalSegment: 'Đoạn dọc', vstCrossLine: 'Đường chữ thập', priceLine: 'Mốc giá', parallelStraightLine: 'Kênh song song', priceChannelLine: 'Kênh giá', vstRegression: 'Kênh hồi quy tuyến tính', vstFlatChannel: 'Kênh đáy / đỉnh phẳng', vstDisjointChannel: 'Kênh rời', vstPitchfork: 'Chĩa ba Andrews', vstSchiff: 'Chĩa ba Schiff', vstModSchiff: 'Chĩa ba Schiff cải tiến', vstPitchfan: 'Quạt chĩa ba', vstFib: 'Fibonacci thoái lui', vstFibExt: 'Fibonacci mở rộng theo xu hướng', vstFibChannel: 'Kênh Fibonacci', vstFibFan: 'Quạt Fibonacci', vstFibSpeedFan: 'Quạt tốc độ Fibonacci', vstFibTime: 'Vùng thời gian Fibonacci', vstFibTrendTime: 'Thời gian Fibonacci theo xu hướng', vstFibCircle: 'Vòng tròn Fibonacci', vstFibSpiral: 'Xoắn ốc Fibonacci', vstFibArc: 'Cung Fibonacci', vstFibSpeedArcs: 'Cung kháng cự tốc độ Fibonacci', vstFibWedge: 'Nêm Fibonacci', vstGannBox: 'Hộp Gann', vstGannSquare: 'Hình vuông Gann', vstGannFan: 'Quạt Gann', vstXabcd: 'Mẫu hình XABCD', vstCypher: 'Mẫu hình Cypher', vstAbcd: 'Mẫu hình ABCD', vstHeadShoulders: 'Vai – đầu – vai', vstTrianglePattern: 'Mẫu hình tam giác', vstThreeDrives: 'Ba nhịp đẩy', vstElliottImpulse: 'Sóng đẩy Elliott (1-2-3-4-5)', vstElliottCorrection: 'Sóng điều chỉnh Elliott (A-B-C)', vstElliottTriangle: 'Tam giác Elliott (A-B-C-D-E)', vstElliottDouble: 'Sóng kép Elliott (W-X-Y)', vstElliottTriple: 'Sóng ba Elliott (W-X-Y-X-Z)', vstCycleLines: 'Đường chu kỳ', vstTimeCycles: 'Chu kỳ thời gian', vstSine: 'Sóng sin', vstRect: 'Hình chữ nhật', vstRotRect: 'Hình chữ nhật xoay', vstCircle: 'Hình tròn', vstEllipse: 'Hình elip', vstTriangle: 'Tam giác', vstPolyline: 'Đa giác', vstArc: 'Cung', vstCurve: 'Đường cong', vstDoubleCurve: 'Đường cong kép', vstArrow: 'Mũi tên', vstPath: 'Đường gấp khúc', vstArrowUp: 'Dấu mũi tên lên', vstArrowDown: 'Dấu mũi tên xuống', vstArrowLeft: 'Dấu mũi tên trái', vstArrowRight: 'Dấu mũi tên phải', vstArrowMarker: 'Mũi tên đánh dấu', vstFlag: 'Cờ đánh dấu', brush: 'Bút vẽ tự do', vstHighlighter: 'Bút đánh dấu', vstText: 'Chữ', simpleAnnotation: 'Chú thích', vstCallout: 'Chú thích có mũi chỉ', vstNote: 'Ghi chú', vstComment: 'Bình luận', vstPin: 'Ghim', vstSignpost: 'Biển mốc', vstPriceLabel: 'Nhãn giá', vstPriceNote: 'Ghi chú giá', vstEmoji: 'Biểu tượng cảm xúc', vstMeasure: 'Thước đo (giá và thời gian)', vstGhostFeed: 'Nến giả lập', vstForecast: 'Dự báo', vstPriceRange: 'Khoảng giá', vstDateRange: 'Khoảng thời gian', vstLong: 'Vị thế mua', vstShort: 'Vị thế bán', vstBarsPattern: 'Mẫu thanh', vstFrvp: 'Hồ sơ khối lượng vùng chọn', vstAvp: 'Hồ sơ khối lượng neo', vstAnchoredVwap: 'VWAP neo',
+    vstAutoLine: 'Đường có nhãn', vstAutoZone: 'Vùng giá', vstAutoMark: 'Nhãn nến', vstAutoPath: 'Đường qua nhiều điểm' };
+
+  // Loại nét nhận vào → hình của web. n: số điểm; past: mọi điểm phải là nến đã có; opt: điểm được phép nằm ở tương lai.
+  const KINDS = {
+    duong_xu_huong: { n: 2, past: true, name: 'vstAutoLine', ten: 'Đường xu hướng', diem: '2 đỉnh hoặc 2 đáy' },
+    muc_ngang: { n: 1, past: true, name: 'vstAutoLine', ten: 'Mức ngang', diem: '1 điểm: ngày bắt đầu, giá' },
+    vung_gia: { n: 2, name: 'vstAutoZone', ten: 'Vùng giá', diem: '2 góc đối nhau' },
+    kenh_song_song: { n: 3, past: true, name: 'parallelStraightLine', ten: 'Kênh song song', diem: '2 điểm trên một biên, 1 điểm trên biên kia' },
+    kenh_hoi_quy: { n: 2, past: true, name: 'vstRegression', ten: 'Kênh hồi quy', diem: 'đầu và cuối đoạn' },
+    chia_ba: { n: 3, past: true, name: 'vstPitchfork', ten: 'Chĩa ba Andrews', diem: 'gốc, đỉnh, đáy' },
+    fibonacci: { n: 2, past: true, name: 'vstFib', ten: 'Fibonacci thoái lui', diem: 'đầu sóng, cuối sóng' },
+    fibonacci_mo_rong: { n: 3, past: true, name: 'vstFibExt', ten: 'Fibonacci mở rộng', diem: 'đầu sóng, cuối sóng, điểm hồi' },
+    vai_dau_vai: { n: 7, past: true, name: 'vstHeadShoulders', ten: 'Vai đầu vai', diem: 'gốc, vai trái, cổ, đầu, cổ, vai phải, cuối (dùng cho cả vai đầu vai ngược)' },
+    tam_giac: { n: 4, past: true, name: 'vstTrianglePattern', ten: 'Mẫu hình tam giác', diem: '4 đỉnh đáy xen kẽ' },
+    xabcd: { n: 5, past: true, name: 'vstXabcd', ten: 'Mẫu hình XABCD', diem: 'X, A, B, C, D' },
+    abcd: { n: 4, past: true, name: 'vstAbcd', ten: 'Mẫu hình ABCD', diem: 'A, B, C, D' },
+    elliott_day: { n: 6, past: true, name: 'vstElliottImpulse', ten: 'Sóng đẩy Elliott', diem: 'gốc, sóng 1 đến 5' },
+    elliott_chinh: { n: 4, past: true, name: 'vstElliottCorrection', ten: 'Sóng điều chỉnh Elliott', diem: 'gốc, A, B, C' },
+    mau_hinh: { n: 3, to: 14, past: true, name: 'vstAutoPath', ten: 'Mẫu hình', diem: '3 đến 14 đỉnh đáy nối tiếp, tên từng điểm ở nhan (hai đáy, hai đỉnh, cốc tay cầm, cờ, nêm…)' },
+    vwap_neo: { n: 1, past: true, name: 'vstAnchoredVwap', ten: 'VWAP neo', diem: 'nến bắt đầu tính' },
+    ho_so_khoi_luong: { n: 2, past: true, name: 'vstFrvp', ten: 'Hồ sơ khối lượng', diem: 'nến đầu, nến cuối của vùng' },
+    nhan_nen: { n: 1, past: true, name: 'vstAutoMark', ten: 'Nhãn nến', diem: 'nến cần đánh dấu' },
+    ghi_chu: { n: 1, name: 'vstNote', ten: 'Ghi chú', diem: 'chỗ đặt chữ' },
+    mui_ten: { n: 2, name: 'vstArrow', ten: 'Mũi tên', diem: 'đầu, cuối' },
+  };
+  const COLORS = { xanh: '#089981', do: '#f23645', vang: '#d9a400', lam: '#2962ff', tim: '#9c5cff', cam: '#ff8a00', xam: '#8a93a6' };
+  const ALT = { green: 'xanh', red: 'do', yellow: 'vang', blue: 'lam', purple: 'tim', orange: 'cam', gray: 'xam' };
+  function colorOf(v, def) {
+    if (v == null || v === '') return COLORS[def];
+    const k = text(v, 20).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), c = COLORS[ALT[k] || k];
+    if (!c) throw bad('Màu nhận: ' + Object.keys(COLORS).join(', ') + '. Đã nhận: "' + text(v, 20) + '".');
+    return c;
+  }
+
+  // ---------- Nến của một mã ----------
+  const UNIT = function (s, w) { return w ? K.unitOf(w) : K.isIndex(s) ? 'giá: điểm' : 'giá: đồng (đồ thị trên web ghi nghìn đồng)'; };
+  async function load(v, now, years) {
+    const s = K.anyCode(v), w = K.worldOf(s), l = await K.need(K.bars(s, K.addDays(K.vnNow(now).date, -Math.round(years * 365.25)), now), s);
+    const last = dayOf(l[l.length - 1].time), live = w ? K.worldLive(w, last, now) : K.running(l, now);
+    return { s: s, w: w, k: w || K.isIndex(s) ? 1 : 1000, l: l, last: last, live: live, unit: UNIT(s, w) };
+  }
+  const show = function (d, v) { const x = v * d.k, a = Math.abs(x); return d.k === 1000 ? Math.round(x) : rnd(x, a >= 100 ? 2 : a >= 1 ? 3 : 8); };
+  const source = function (d) { return 'Nến ' + (d.w ? K.feed[d.s] || d.w.exchange : 'VNDirect'); };
+
+  function atr(l, n) { // trung bình trượt Wilder, trả giá trị nến cuối
+    let a = null; l.forEach(function (b, i) { const p = i ? l[i - 1].close : b.open, t = Math.max(b.high, p) - Math.min(b.low, p); a = a == null ? t : a + (t - a) / Math.min(n, i + 1); }); return a;
+  }
+  // Đỉnh đáy: đổi chiều khi giá đi ngược lại quá thr. Phần tử cuối là đỉnh / đáy chưa xác nhận.
+  function swings(l, thr) {
+    const out = []; let dir = 0, hi = 0, lo = 0;
+    for (let i = 1; i < l.length; i++) {
+      if (dir >= 0 && l[i].high > l[hi].high) hi = i;
+      if (dir <= 0 && l[i].low < l[lo].low) lo = i;
+      if (dir >= 0 && l[hi].high - l[i].low >= thr(i) && i > hi) { out.push({ i: hi, up: true }); dir = -1; lo = i; }
+      else if (dir <= 0 && l[i].high - l[lo].low >= thr(i) && i > lo) { out.push({ i: lo, up: false }); dir = 1; hi = i; }
+    }
+    if (l.length > 1) out.push(dir > 0 ? { i: hi, up: true, open: true } : { i: lo, up: false, open: true });
+    return out;
+  }
+
+  // ---------- 1. Đọc nến ----------
+  async function candles(a, now) {
+    const tf = K.tfOf(a.khung), n = K.count(a.so_nen, 130, 260), d = await load(a.ma, now, tf === 'ngay' ? 4 : tf === 'tuan' ? 11 : 22), g = K.group(d.l, tf), rows = g.slice(-n);
+    // Ngày thật của đỉnh và đáy trong một nến tuần / tháng: tìm lại trên nến ngày.
+    const exact = function (b, up) {
+      if (tf === 'ngay') return dayOf(b.time);
+      const i = g.indexOf(b), from = i ? g[i - 1].time : 0, hit = d.l.find(function (x) { return x.time > from && x.time <= b.time && (up ? x.high === b.high : x.low === b.low); }); return dayOf((hit || b).time);
+    };
+    const A = atr(g.slice(-200), 14), last = g[g.length - 1], pct = A / last.close;
+    const sw = swings(rows, function (i) { return Math.max(rows[i].close * pct * 2.5, 0); }).slice(-24).map(function (x) { const b = rows[x.i]; return { ngay: exact(b, x.up), loai: x.up ? 'đỉnh' : 'đáy', gia: show(d, x.up ? b.high : b.low), trang_thai: x.open ? 'chưa xác nhận' : undefined }; });
+    const vol = rows.slice(-21, -1).reduce(function (s, b) { return s + b.volume; }, 0) / Math.min(20, Math.max(1, rows.length - 1));
+    const dec = function (v) { return show(d, v); }, notes = [];
+    if (d.live) notes.push('Nến cuối đang chạy, giá còn đổi tới khi đóng cửa.');
+    if (tf !== 'ngay') notes.push('Nến ' + K.TF[tf] + ' ghi theo phiên cuối của kỳ; đỉnh đáy ghi đúng ngày xảy ra. Vẽ thì dùng ngày của đỉnh đáy.');
+    if (d.k === 1000) notes.push('Giá đã điều chỉnh cổ tức và chia tách, cùng giá với đồ thị trên web.');
+    return { ma: d.s, ten: d.w ? d.w.name : K.nameOf(d.s), khung: K.TF[tf], don_vi: d.unit, nen_cuoi: dayOf(last.time), trang_thai: d.live ? 'nến cuối đang chạy, số tạm tính' : 'đã chốt',
+      dong_cua_cuoi: dec(last.close), atr14: dec(A), atr14_pct: rnd(pct * 100, 2), khoi_luong_tb20: Math.round(vol) || null,
+      dinh_day: sw, cot: ['ngày', 'mở', 'cao', 'thấp', 'đóng', 'khối lượng'], nen: rows.map(function (b) { return [dayOf(b.time), dec(b.open), dec(b.high), dec(b.low), dec(b.close), Math.round(b.volume)]; }),
+      thieu: rows.length < n ? ['Nguồn chỉ có ' + rows.length + ' nến ' + K.TF[tf]] : [], luu_y: notes, nguon: source(d) };
+  }
+
+  // ---------- 2. Đọc nét đang có ----------
+  function describe(d, x, i) {
+    const e = x.extendData, chu = typeof e === 'string' ? e : (e && (e.text || e.title)) || '', src = e && typeof e.src === 'string' ? e.src : '', pts = (x.points || []).slice(0, 14);
+    return { so: i + 1, loai: NAMES[x.name] || x.name, chu: text(chu, 120) || undefined, diem: pts.map(function (p) { return { ngay: dayOf(p.timestamp / 1000), gia: show(d, p.value) }; }), so_diem: x.points && x.points.length > 14 ? x.points.length : undefined,
+      mau: x.styles && x.styles.line ? x.styles.line.color : undefined, khoa: x.lock || undefined, dang_an: x.hide || undefined, nguon_goc: /^jv:/.test(src) ? 'nét Jarvis, chủ web đã chỉnh lại' : src ? 'hình AI Art, chủ web đã chỉnh lại' : undefined };
+  }
+  const host = function () { if (!M.host || !M.host.rpc) throw bad('Chỗ này không có đường ghi lên đồ thị.'); return M.host; };
+  const readAll = function (s) { return host().rpc('jarvis_read', { p_symbol: s }); };
+  function layerOf(d, r) {
+    const y = r.layer || {}, st = r.state || {}, off = st.off || [];
+    if (!y.at) return null;
+    return { ve_luc: K.iso(Date.parse(y.at) + 7 * 3600000) + ' ' + new Date(Date.parse(y.at) + 7 * 3600000).toISOString().slice(11, 16), nhan_dinh: y.note || undefined, chu_web_dang_an: st.hide || undefined,
+      net: (y.items || []).map(function (x) { return Object.assign(describe(d, x, 0), { so: undefined, id: x.id, ten: x.ten, ly_do: x.why || undefined, chu_web_da_xoa: off.indexOf(x.id) >= 0 || undefined }); }),
+      chi_bao: (y.studies || []).map(function (x) { return VST.chartStudies.label(x); }) };
+  }
+  async function existing(a, now) {
+    const d = await load(a.ma, now, 4), r = await readAll(d.s), items = (r.items || []).map(function (x, i) { return describe(d, x, i); });
+    return { ma: d.s, don_vi: d.unit, dong_cua_cuoi: show(d, d.l[d.l.length - 1].close), nen_cuoi: d.last, net_cua_chu_web: items, lop_jarvis: layerOf(d, r),
+      da_xoa_gan_day: (r.trash || []).slice(-5).map(function (t) { return { luc: t.at, ly_do: t.why, net: (t.items || []).map(function (x) { return NAMES[x.name] || x.name; }) }; }), thieu: [],
+      luu_y: ['Nét của chủ web giữ nguyên khi ve_do_thi; nét nào thấy bất hợp lý thì nói với chủ web kèm lý do và hỏi trước, chỉ xoa_net_cu khi chủ web đồng ý.'], nguon: 'Hình vẽ lưu trong tài khoản quản trị của web ThảoChi Stock' };
+  }
+
+  // ---------- 3. Vẽ ----------
+  function drawer(d) {
+    const l = d.l, first = dayOf(l[0].time), idx = {}, warn = [], lastC = l[l.length - 1].close; l.forEach(function (b, i) { idx[dayOf(b.time)] = i; });
+    const near = function (day) { let a = 0, b = l.length - 1; const t = ms(day) / 1000; while (a < b) { const m = (a + b + 1) >> 1; if (l[m].time <= t) a = m; else b = m - 1; } return a; };
+    // Một điểm { ngay, gia } → { timestamp, value }. past: bắt buộc là nến đã có.
+    function point(p, name, past) {
+      const day = K.day10(p && p.ngay), v = p && p.gia != null && p.gia !== '' ? +p.gia / d.k : NaN;
+      if (!day) throw bad(name + ': mỗi điểm cần ngay dạng 2026-12-25.');
+      if (!(v > 0)) throw bad(name + ': điểm ' + day + ' thiếu gia (số dương, ' + d.unit + ').');
+      if (v / lastC > 10 || v / lastC < 0.1) throw bad(name + ': giá ' + p.gia + ' lệch quá xa giá hiện tại ' + show(d, lastC) + ' (' + d.unit + '). Kiểm lại đơn vị.');
+      if (day < first) throw bad(name + ': ngày ' + day + ' trước nến đầu tiên đang đọc (' + first + ').');
+      if (day > d.last) {
+        if (past) throw bad(name + ': ngày ' + day + ' sau nến cuối (' + d.last + '). Loại nét này chỉ dùng nến đã có; phần tương lai đặt ở kich_ban.');
+        if (ms(day) - ms(d.last) > 400 * DAY) throw bad(name + ': ngày ' + day + ' quá xa, tối đa khoảng 13 tháng sau nến cuối.');
+        return { timestamp: ms(day), value: v };
+      }
+      const i = near(day); if (idx[day] == null) warn.push(name + ': ' + day + ' không có phiên, đã dời về ' + dayOf(l[i].time) + '.');
+      return { timestamp: l[i].time * 1000, value: v, i: i };
+    }
+    const off = function (q) { const b = l[q.i]; return b ? Math.max(0, q.value / b.high - 1, 1 - q.value / b.low) * 100 : 0; };
+    // Đường qua 2 điểm: giữa hai điểm có bao nhiêu nến đóng cửa nằm bên kia đường.
+    function crossed(p, q) {
+      let up = 0, dn = 0; const n = q.i - p.i; for (let i = p.i + 1; i < q.i; i++) { const y = p.value + (q.value - p.value) * (i - p.i) / n, c = l[i].close; if (c > y * 1.002) up++; else if (c < y * 0.998) dn++; }
+      return Math.min(up, dn);
+    }
+    return { point: point, off: off, crossed: crossed, warn: warn };
+  }
+
+  function buildItem(D, d, x, no) {
+    const kind = KINDS[text(x && x.loai, 30)], at = 'Nét ' + no;
+    if (!kind) throw bad(at + ': loai nhận ' + Object.keys(KINDS).join(', ') + '. Đã nhận: "' + text(x && x.loai, 30) + '".');
+    const ten = text(x.chu, 80) || kind.ten, name = at + ' (' + ten + ')', raw = Array.isArray(x.diem) ? x.diem : [];
+    if (raw.length < kind.n || raw.length > (kind.to || kind.n)) throw bad(name + ': ' + x.loai + ' cần ' + (kind.to ? kind.n + ' đến ' + kind.to : kind.n) + ' điểm (' + kind.diem + '), đã nhận ' + raw.length + '.');
+    let pts = raw.map(function (p) { return D.point(p, name, kind.past); });
+    if (!text(x.ly_do, 300)) throw bad(name + ': thiếu ly_do (vì sao vẽ nét này, một câu ngắn).');
+    const color = colorOf(x.mau, x.loai === 'vung_gia' || x.loai === 'muc_ngang' ? 'lam' : 'vang'), dash = x.net_dut === true, chu = text(x.chu, 60), it = { name: kind.name, ten: ten, why: text(x.ly_do, 300) };
+    const style = function () { it.styles = { line: { color: color, size: 2, style: dash ? 'dashed' : 'solid' } }; };
+    if (pts.length > 1 && x.loai !== 'vung_gia' && x.loai !== 'kenh_song_song') for (let i = 1; i < pts.length; i++) if (pts[i].timestamp <= pts[i - 1].timestamp) throw bad(name + ': các điểm phải đi từ ngày cũ tới ngày mới.');
+    if (x.loai === 'duong_xu_huong') {
+      it.extendData = { color: color, dash: dash, size: 2, extend: x.keo_dai === false ? undefined : 'right', text: chu || undefined, textAt: x.keo_dai === false ? 'end' : 'edge' };
+      const c = D.crossed(pts[0], pts[1]); if (c > 2) D.warn.push(name + ': giữa hai điểm có ' + c + ' nến đóng cửa nằm bên kia đường, xem lại điểm neo.');
+    } else if (x.loai === 'muc_ngang') {
+      const end = d.l[d.l.length - 1].time * 1000, a = pts[0]; if (a.timestamp >= end) a.timestamp = d.l[Math.max(0, d.l.length - 30)].time * 1000;
+      pts = [a, { timestamp: end, value: a.value }]; it.extendData = { color: color, dash: dash, size: 2, extend: 'right', text: chu || undefined, textAt: 'edge', axis: true };
+    } else if (x.loai === 'vung_gia') {
+      const t0 = Math.min(pts[0].timestamp, pts[1].timestamp), t1 = Math.max(pts[0].timestamp, pts[1].timestamp), hi = Math.max(pts[0].value, pts[1].value), lo = Math.min(pts[0].value, pts[1].value);
+      if (!(hi > lo)) throw bad(name + ': vùng giá cần hai mức giá khác nhau.');
+      pts = [{ timestamp: t0, value: hi }, { timestamp: t1, value: lo }]; it.extendData = { color: color, dash: dash, border: true, toEdge: t1 >= d.l[d.l.length - 1].time * 1000 ? true : undefined, text: chu || undefined };
+    } else if (x.loai === 'mau_hinh') it.extendData = { color: color, dash: dash, size: 2, title: chu || undefined, labels: (Array.isArray(x.nhan) ? x.nhan : []).slice(0, pts.length).map(function (t) { return text(t, 24); }) };
+    else if (x.loai === 'nhan_nen') { const b = d.l[pts[0].i], top = pts[0].value >= (b.high + b.low) / 2; it.extendData = { color: color, text: chu || kind.ten, pos: top ? 'above' : 'below' }; pts[0].value = top ? b.high : b.low; }
+    else if (x.loai === 'ghi_chu') { if (!chu) throw bad(name + ': ghi_chu cần chu.'); it.extendData = { text: chu }; style(); }
+    else style();
+    // Đỉnh đáy phải nằm sát nến thật, nếu không hình trông lệch.
+    if (kind.past && ['muc_ngang', 'vwap_neo', 'ho_so_khoi_luong', 'nhan_nen', 'kenh_hoi_quy'].indexOf(x.loai) < 0) pts.forEach(function (p, i) { const o = p.i == null ? 0 : D.off(p); if (o > 1.5) D.warn.push(name + ': điểm ' + (i + 1) + ' cách nến ' + dayOf(p.timestamp / 1000) + ' ' + rnd(o, 1) + '%, xem lại ngày hoặc giá.'); });
+    it.points = pts.map(function (p) { return { timestamp: p.timestamp, value: +p.value.toPrecision(10) }; });
+    if (x.loai !== 'muc_ngang') it.vis = 'day';
+    return it;
+  }
+
+  function buildScenario(D, d, x, no) {
+    const ten = text(x && x.ten, 40), at = 'Kịch bản ' + no + (ten ? ' (' + ten + ')' : ''), p = Math.round(+(x && x.xac_suat));
+    if (!ten) throw bad(at + ': thiếu ten.');
+    if (!(p >= 1 && p <= 99)) throw bad(at + ': xac_suat là số từ 1 đến 99.');
+    if (!text(x.ly_do, 300)) throw bad(at + ': thiếu ly_do (vì sao ước lượng ' + p + '%).');
+    const raw = Array.isArray(x.diem) ? x.diem : []; if (!raw.length || raw.length > 8) throw bad(at + ': cần 1 đến 8 điểm sau nến cuối.');
+    const b = d.l[d.l.length - 1], pts = [{ timestamp: b.time * 1000, value: b.close }].concat(raw.map(function (q) { const r = D.point(q, at, false); if (r.i != null) throw bad(at + ': các điểm phải sau nến cuối ' + d.last + '; điểm đầu (giá đóng cửa cuối) máy chủ tự thêm.'); return r; }));
+    for (let i = 1; i < pts.length; i++) if (pts[i].timestamp <= pts[i - 1].timestamp) throw bad(at + ': các điểm phải đi từ ngày gần tới ngày xa.');
+    const go = pts[pts.length - 1].value / b.close - 1;
+    return { name: 'vstAutoPath', ten: ten + ' · ' + p + '% (Jarvis ước lượng)', why: text(x.ly_do, 300), pct: p, vis: 'day',
+      points: pts.map(function (q) { return { timestamp: q.timestamp, value: +q.value.toPrecision(10) }; }), extendData: { color: colorOf(x.mau, go > 0.01 ? 'xanh' : go < -0.01 ? 'do' : 'vang'), dash: true, size: 2, arrow: true, tail: true, title: ten + ' ' + p + '% (Jarvis ước lượng)', short: ten + ' ' + p + '% (ước lượng)' } };
+  }
+
+  async function draw(a, now) {
+    const tf = K.tfOf(a.khung), d = await load(a.ma, now, tf === 'ngay' ? 3 : tf === 'tuan' ? 10 : 20), D = drawer(d), net = a.net == null ? [] : a.net, sc = a.kich_ban == null ? [] : a.kich_ban, cb = a.chi_bao == null ? [] : a.chi_bao;
+    if (!Array.isArray(net) || !Array.isArray(sc) || !Array.isArray(cb)) throw bad('net, kich_ban, chi_bao là danh sách.');
+    if (a.xoa_het === true) {
+      await host().rpc('jarvis_draw', { p_symbol: d.s, p_layer: {} });
+      return { ma: d.s, ket_qua: 'Đã gỡ hết nét của Jarvis trên ' + d.s + '. Nét chủ web tự vẽ hoặc đã chỉnh vẫn còn.', thieu: [], nguon: 'web ThảoChi Stock' };
+    }
+    if (!net.length && !sc.length) throw bad('Chưa có nét nào. Muốn gỡ hết nét của Jarvis thì gọi xoa_het = true.');
+    if (net.length + sc.length > MAX) throw bad('Tối đa ' + MAX + ' nét kể cả kịch bản, đã nhận ' + (net.length + sc.length) + '. Bỏ bớt nét ít ý nghĩa; thường 5 đến 12 nét là đủ.');
+    if (sc.length > MAX_SCEN) throw bad('Tối đa ' + MAX_SCEN + ' kịch bản.');
+    if (cb.length > 2) throw bad('Tối đa 2 chỉ báo.');
+    const items = net.map(function (x, i) { return buildItem(D, d, x, i + 1); }).concat(sc.map(function (x, i) { return buildScenario(D, d, x, i + 1); })), sum = items.reduce(function (s, x) { return s + (x.pct || 0); }, 0);
+    if (sum > 100) throw bad('Tổng xác suất các kịch bản là ' + sum + '%, phải từ 100% trở xuống.');
+    const tag = Math.floor(now / 1000).toString(36); items.forEach(function (x, i) { x.id = tag + '-' + (i + 1); });
+    const studies = cb.map(function (t) { const r = K.readStudy(t); if (r.s.ext) throw bad(r.s.name + ' cần thêm nguồn khác nên chưa bật từ đây được.'); return { id: r.s.id, params: r.params }; });
+    const last = d.l[d.l.length - 1], note = text(a.nhan_dinh, 1500);
+    if (!note) throw bad('Thiếu nhan_dinh (2 đến 4 câu: đang ở đâu, điều gì xác nhận, điều gì làm hỏng nhận định).');
+    const at = await host().rpc('jarvis_draw', { p_symbol: d.s, p_layer: { v: 1, at: new Date(now).toISOString(), tf: { ngay: 'D', tuan: 'W', thang: 'M' }[tf], note: note, day: d.last, close: last.close, items: items, studies: studies } });
+    const mine = await readAll(d.s).catch(function () { return {}; });
+    return { ma: d.s, ket_qua: 'Đã vẽ ' + items.length + ' nét lên Đồ thị kỹ thuật của tài khoản quản trị' + (studies.length ? ', bật ' + studies.map(function (x) { return VST.chartStudies.label(x); }).join(' và ') : '') + '.', ve_luc: at, don_vi: d.unit,
+      net: items.map(function (x) { return { id: x.id, ten: x.ten, loai: NAMES[x.name], diem: x.points.length }; }), net_cua_chu_web_giu_nguyen: (mine.items || []).length, xem_tai: 'https://vietpro1800.github.io/vietstock-terminal/?symbol=' + d.s,
+      canh_bao: D.warn, thieu: [], luu_y: [d.live ? 'Nến cuối đang chạy, kịch bản nối từ giá lúc này.' : 'Kịch bản nối từ giá đóng cửa ' + d.last + '.', 'Đồ thị đang mở tự hiện nét mới trong khoảng nửa phút.'].concat(D.warn.length ? ['Có cảnh báo: sửa điểm rồi vẽ lại, bản mới thay bản này.'] : []), nguon: source(d) + '; ghi vào lớp hình của Jarvis trên web' };
+  }
+
+  // ---------- 4. Xóa nét của chủ web khi được đồng ý ----------
+  async function drop(a, now) {
+    const d = await load(a.ma, now, 4), r = await readAll(d.s), items = r.items || [], nos = Array.from(new Set((Array.isArray(a.so) ? a.so : [a.so]).map(Number))).sort(function (x, y) { return x - y; }), why = text(a.ly_do, 300);
+    if (!nos.length || nos.length > 10 || nos.some(function (n) { return !Number.isInteger(n) || n < 1 || n > items.length; })) throw bad('so là số thứ tự nét ở doc_net_ve (1 đến ' + items.length + '), tối đa 10 nét mỗi lần.');
+    if (!why) throw bad('Thiếu ly_do.');
+    const base = [d.s, r.items_at, nos.join('.')].join('|'), seal = async function (t) { return t + '-' + (await host().sign('xoa|' + base + '|' + t)).slice(0, 24); }, list = nos.map(function (n) { return describe(d, items[n - 1], n - 1); });
+    const code = text(a.ma_xac_nhan, 80), yes = text(a.loi_dong_y, 200);
+    if (!code) {
+      return { ma: d.s, chua_xoa: true, se_xoa: list, ly_do: why, ma_xac_nhan: await seal((now + HOLD).toString(36)), thieu: [],
+        luu_y: ['CHƯA xóa gì. Nói cho chủ web biết từng nét sẽ xóa và lý do, hỏi có đồng ý không, rồi DỪNG chờ trả lời. Chỉ khi chủ web đồng ý trong tin nhắn của chính họ mới gọi lại với ma_xac_nhan này và loi_dong_y là nguyên văn câu đồng ý. Mã dùng được trong 60 phút.'], nguon: 'Hình vẽ lưu trong tài khoản quản trị của web ThảoChi Stock' };
+    }
+    const t = code.split('-')[0]; if (!/^[0-9a-z]{6,12}$/.test(t) || (await seal(t)) !== code || parseInt(t, 36) < now) throw bad('Mã xác nhận sai, hết hạn hoặc nét vẽ đã đổi từ lúc hỏi. Đọc lại doc_net_ve và hỏi lại chủ web.');
+    if (!yes) throw bad('Thiếu loi_dong_y: nguyên văn câu chủ web đồng ý xóa.');
+    const res = await host().rpc('jarvis_drop', { p_symbol: d.s, p_idx: nos.map(function (n) { return n - 1; }), p_base: r.items_at, p_why: why, p_yes: yes });
+    if (res !== 'ok') throw bad('Nét vẽ vừa đổi nên chưa xóa gì. Đọc lại doc_net_ve và hỏi lại chủ web.');
+    return { ma: d.s, da_xoa: list, ly_do: why, thieu: [], luu_y: ['Khôi phục được ở nút Jarvis trên Đồ thị kỹ thuật.'], nguon: 'web ThảoChi Stock' };
+  }
+
+  // ---------- Danh sách công cụ ----------
+  const MA = str('Mã: cổ phiếu Việt Nam (HPG), VNINDEX, VN30, HNX, UPCOM, VN30F1M, chứng khoán Mỹ (AAPL, SPX), coin (BTC, ETH, SOL), vàng (XAUUSD), cặp tiền (EURUSD)'), TF = { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến, mặc định ngay' };
+  const DIEM = { type: 'array', items: obj({ ngay: str('YYYY-MM-DD'), gia: { type: 'number', description: 'cùng đơn vị với doc_nen: cổ phiếu Việt Nam ghi đồng' } }, ['ngay', 'gia']) }, MAU = { type: 'string', enum: Object.keys(COLORS) };
+  M.add([
+    { name: 'doc_nen', title: 'Đọc nến để vẽ', run: candles, inputSchema: obj({ ma: MA, khung: TF, so_nen: { type: 'integer', minimum: 1, maximum: 260, description: 'Số nến gần nhất, mặc định 130' } }, ['ma']),
+      description: 'Nến ngày, tuần hoặc tháng của một mã Việt Nam, Mỹ, coin, vàng, ngoại hối, kèm các đỉnh đáy đã tính sẵn (đúng ngày, đúng giá) và ATR. Gọi trước khi vẽ; điểm neo của nét vẽ lấy từ đỉnh đáy này.' },
+    { name: 'doc_net_ve', title: 'Đọc nét đang có trên đồ thị', run: existing, inputSchema: obj({ ma: MA }, ['ma']),
+      description: 'Các nét chủ web đã vẽ tay trên Đồ thị kỹ thuật của một mã (đánh số), lớp hình Jarvis đang có và nét mới xóa. Gọi trước khi vẽ để không vẽ trùng và để góp ý nét chưa hợp lý.' },
+    { name: 've_do_thi', title: 'Vẽ lên Đồ thị kỹ thuật', run: draw, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+      description: 'Vẽ lớp hình của Jarvis cho một mã lên Đồ thị kỹ thuật của chủ web, thay bản Jarvis vẽ trước đó; nét chủ web tự vẽ giữ nguyên. Vẽ vừa đủ, thường 5 đến 12 nét, tối đa 20 kể cả kịch bản. Loại nét và số điểm: ' + Object.keys(KINDS).map(function (k) { return k + ' (' + KINDS[k].diem + ')'; }).join('; ') + '. Kịch bản đặt điểm ở ngày tương lai; web tự ghi "Jarvis ước lượng" cạnh phần trăm.',
+      inputSchema: obj({ ma: MA, khung: TF, nhan_dinh: str('2 đến 4 câu nhận định hiện cạnh đồ thị: đang ở đâu, điều gì xác nhận, điều gì làm hỏng'),
+        net: { type: 'array', maxItems: MAX, items: obj({ loai: { type: 'string', enum: Object.keys(KINDS) }, diem: DIEM, chu: str('Nhãn ngắn trên hình, dưới 30 ký tự; ghi giá như đồ thị (cổ phiếu Việt Nam theo nghìn đồng), ví dụ "Kháng cự 27,5"'), ly_do: str('Vì sao vẽ nét này, một câu'), mau: MAU, net_dut: { type: 'boolean' }, keo_dai: { type: 'boolean', description: 'duong_xu_huong: kéo dài sang phải, mặc định có' }, nhan: { type: 'array', items: { type: 'string' }, description: 'mau_hinh: tên từng điểm' } }, ['loai', 'diem', 'ly_do']) },
+        kich_ban: { type: 'array', maxItems: MAX_SCEN, items: obj({ ten: str('Tên ngắn: Tăng, Đi ngang, Giảm…'), xac_suat: { type: 'integer', minimum: 1, maximum: 99, description: 'Phần trăm Jarvis tự ước lượng, tổng không quá 100' }, ly_do: str('Căn cứ của ước lượng, một hai câu'), diem: DIEM, mau: MAU }, ['ten', 'xac_suat', 'ly_do', 'diem']) },
+        chi_bao: { type: 'array', maxItems: 2, items: { type: 'string' }, description: 'Một hoặc hai chỉ báo hợp với nhận định, ghi như chi_bao_ky_thuat: "rsi(14)", "ema(50)"' }, xoa_het: { type: 'boolean', description: 'true: gỡ hết nét của Jarvis trên mã này' } }, ['ma']) },
+    { name: 'xoa_net_cu', title: 'Xóa nét của chủ web (phải hỏi trước)', run: drop, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      description: 'Xóa nét do chủ web tự vẽ. Hai bước: gọi lần đầu không có ma_xac_nhan để nhận mô tả và mã, hỏi chủ web, dừng chờ; chỉ khi chủ web đồng ý mới gọi lần hai với mã và nguyên văn lời đồng ý. Nét đã xóa khôi phục được trên web.',
+      inputSchema: obj({ ma: MA, so: { type: 'array', items: { type: 'integer' }, maxItems: 10, description: 'Số thứ tự nét ở doc_net_ve' }, ly_do: str('Vì sao nên xóa'), ma_xac_nhan: str('Mã nhận ở lần gọi đầu'), loi_dong_y: str('Nguyên văn câu chủ web đồng ý') }, ['ma', 'so', 'ly_do']) },
+  ]);
+  M.draw = { NAMES: NAMES, KINDS: KINDS, COLORS: COLORS, swings: swings, atr: atr };
+})(typeof window !== 'undefined' ? window : globalThis);

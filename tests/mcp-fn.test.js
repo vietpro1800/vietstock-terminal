@@ -35,14 +35,14 @@ test('quá lượt thì 429, cơ sở dữ liệu hỏng thì 503, không có l�
 });
 test('GET 405, trang lạ 403, JSON hỏng, quá dài, gọi theo lô, thông báo', async () => {
   eq((await post(null, { method: 'GET' })).status, 405); eq((await post(rpc('ping'), { headers: { Origin: 'https://la.vn' } })).status, 403); eq((await post(rpc('ping'), { headers: { Origin: 'https://claude.ai' } })).status, 200);
-  eq((await post('{hỏng')).status, 400); eq((await post('"' + 'x'.repeat(21000) + '"')).status, 413); eq((await post([rpc('ping')])).status, 400);
+  eq((await post('{hỏng')).status, 400); eq((await post('"' + 'x'.repeat(41000) + '"')).status, 413); eq((await post([rpc('ping')])).status, 400);
   const n = await post({ jsonrpc: '2.0', method: 'notifications/initialized' }); eq([n.status, n.body], [202, null]);
 });
 test('bản cũ: initialize → tools/list → tools/call', async () => {
   let r = (await post(rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'c', version: '1' } }))).body.result;
   eq([r.protocolVersion, r.serverInfo.name, !!r.capabilities.tools, 'resultType' in r], ['2025-06-18', 'thaochi-stock', true, false]);
   eq((await post(rpc('initialize', { protocolVersion: '2024-01-01' }))).body.result.protocolVersion, '2025-11-25');
-  r = (await post(rpc('tools/list'))).body.result; eq(r.tools.map((t) => t.name), ['ket_qua_quy', 'gia_dinh_gia', 'so_cuoi_phien', 'chi_bao_ky_thuat', 'so_hai_tham_lam', 'dai_dinh_gia', 'vi_mo_viet_nam', 'vi_mo_the_gioi', 'lich_kinh_te', 'hang_hoa', 'xep_hang_co_ban', 'danh_muc_gia_lap', 'loc_ma', 'diem_mua', 'mau_hinh']); ok(r.tools.every((t) => t.annotations.readOnlyHint));
+  r = (await post(rpc('tools/list'))).body.result; eq(r.tools.map((t) => t.name), ['ket_qua_quy', 'gia_dinh_gia', 'so_cuoi_phien', 'chi_bao_ky_thuat', 'so_hai_tham_lam', 'dai_dinh_gia', 'vi_mo_viet_nam', 'vi_mo_the_gioi', 'lich_kinh_te', 'hang_hoa', 'xep_hang_co_ban', 'danh_muc_gia_lap', 'loc_ma', 'diem_mua', 'mau_hinh', 'doc_nen', 'doc_net_ve', 've_do_thi', 'xoa_net_cu']); eq(r.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['ve_do_thi', 'xoa_net_cu']);
   r = (await post(rpc('tools/call', { name: 'gia_dinh_gia', arguments: { ma: 'AAA' } }, 'x7'))).body; eq(r.id, 'x7');
   const d = JSON.parse(r.result.content[0].text); eq([d.co_phieu[0].ma, d.co_phieu[0].gia_dong, !!r.result.isError], ['AAA', 10500, false]);
   eq((await post(rpc('la'))).body.error.code, -32601); eq((await post(rpc('tools/call', { name: 'xoa' }))).body.error.code, -32602);
@@ -50,7 +50,7 @@ test('bản cũ: initialize → tools/list → tools/call', async () => {
 test('bản 2026-07-28: server/discover, resultType, header lệch, phiên bản lạ', async () => {
   const H = (m, n) => ({ headers: Object.assign({ 'MCP-Protocol-Version': MODERN, 'Mcp-Method': m }, n ? { 'Mcp-Name': n } : {}) });
   let r = (await post(rpc('server/discover', meta()), H('server/discover'))).body.result; eq([r.resultType, r.supportedVersions, r.cacheScope, r._meta[M + 'serverInfo'].name], ['complete', [MODERN], 'private', 'thaochi-stock']);
-  r = (await post(rpc('tools/list', meta()), H('tools/list'))).body.result; eq([r.resultType, r.tools.length, r.ttlMs > 0], ['complete', 15, true]);
+  r = (await post(rpc('tools/list', meta()), H('tools/list'))).body.result; eq([r.resultType, r.tools.length, r.ttlMs > 0], ['complete', 19, true]);
   r = (await post(rpc('tools/call', meta({ name: 'gia_dinh_gia', arguments: { ma: 'AAA' } })), H('tools/call', 'gia_dinh_gia'))).body.result; eq([r.resultType, r.content[0].type, 'ttlMs' in r], ['complete', 'text', false]);
   r = await post(rpc('tools/list', meta()), H('tools/call')); eq([r.status, r.body.error.code], [400, -32020]);
   r = await post(rpc('tools/call', meta({ name: 'gia_dinh_gia', arguments: {} })), H('tools/call', 'so_cuoi_phien')); eq(r.body.error.code, -32020);
@@ -67,6 +67,11 @@ test('đường đọc cơ sở dữ liệu: chỉ các bảng và thư mục ch
   for (const f of [() => H.rest('mcp_keys?select=hash'), () => H.rest('game_state?select=*'), () => H.rest('rpc/mcp_new_key'), () => H.list('la', ''), () => H.file('powerrank', 'files/1-0.xlsx'), () => H.file('powerrank', 'shared/../manifest.json')]) { let e = null; try { await f(); } catch (x) { e = x; } ok(e && /lạ/.test(e.message), String(f)); }
   eq(hits.length, 3);
 });
+test('đường ghi: chỉ ba hàm jarvis_*, gửi khóa máy chủ; chữ ký đổi theo nội dung', async () => {
+  const H = VST.mcp.host; hits.length = 0; eq(await H.rpc('jarvis_read', { p_symbol: 'HPG' }), { ok: 1 }); eq([hits[0].method, hits[0].url, hits[0].key], ['POST', '/rest/v1/rpc/jarvis_read', SERVICE]);
+  for (const n of ['jarvis_owner', 'mcp_new_key', 'jarvis_read/../mcp_new_key', '']) { let e = null; try { await H.rpc(n, {}); } catch (x) { e = x; } ok(e && /hàm lạ/.test(e.message), n); } eq(hits.length, 1);
+  const a = await H.sign('a'); ok(/^[0-9a-f]{64}$/.test(a) && a === await H.sign('a') && a !== await H.sign('b'));
+});
 test('không ghi mã ra nhật ký; mã nguồn không có khóa', () => {
   ok(!logs.join('\n').includes(KEY) && !logs.join('\n').includes(HASH), 'lộ mã trong nhật ký'); ok(!/eyJ|sb_secret|tc[0-9a-f]{48}/.test(src));
 });
@@ -74,7 +79,7 @@ test('các tệp ghim đúng một mã commit và khớp bản đang có', () =>
   const revs = Array.from(new Set(src.match(/vietstock-terminal\/([^/']+)\//g))); eq(revs.length, 1); const rev = revs[0].split('/')[1]; ok(/^[0-9a-f]{40}$/.test(rev), rev);
   const g = (f) => cp.spawnSync('git', ['show', rev + ':' + f], { cwd: ROOT, encoding: 'utf8' });
   if (g('CLAUDE.md').status !== 0) return; // bản tải nông
-  ['data.js', 'more.js', 'mine.js', 'scan.js'].forEach((n) => { const f = 'supabase/functions/vst-mcp/' + n; ok(g(f).stdout === fs.readFileSync(path.join(ROOT, f), 'utf8'), n + ' đã đổi: đẩy lên, đổi REV trong index.ts rồi triển khai lại vst-mcp'); });
+  ['data.js', 'more.js', 'mine.js', 'scan.js', 'draw.js'].forEach((n) => { const f = 'supabase/functions/vst-mcp/' + n; ok(g(f).stdout === fs.readFileSync(path.join(ROOT, f), 'utf8'), n + ' đã đổi: đẩy lên, đổi REV trong index.ts rồi triển khai lại vst-mcp'); });
   FILES.forEach((f) => ok(g(f).status === 0, 'commit ghim không có ' + f));
 });
 test('khối Kết nối Claude: chữ theo trạng thái', () => {
@@ -85,6 +90,7 @@ test('khối Kết nối Claude: chữ theo trạng thái', () => {
   const realFetch = globalThis.fetch;
   const srv = http.createServer((q, s) => { let b = ''; q.on('data', (x) => { b += x; }).on('end', () => {
     const send = (c, x) => { s.writeHead(c, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(x)); };
+    if (/^\/rest\/v1\/rpc\/jarvis_/.test(q.url)) { hits.push({ url: q.url, method: q.method, key: q.headers.apikey }); return send(200, { ok: 1 }); }
     if (/^\/(rest\/v1\/macro_store|storage)/.test(q.url)) { hits.push({ url: q.url, method: q.method, key: q.headers.apikey }); if (/object\/powerrank/.test(q.url)) { s.writeHead(200); return s.end('abc'); } return send(200, q.method === 'POST' ? [{ name: 'a.gz' }] : [{ ok: 1 }]); }
     if (dbDown || q.url !== '/rest/v1/rpc/mcp_check' || q.headers.apikey !== SERVICE) return send(500, {});
     const a = JSON.parse(b); seen.push(a);

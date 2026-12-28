@@ -1619,16 +1619,24 @@ VST.chartAuto = (function () {
   api.setLabels = function (chart, specs, raw, edge, wide) {
     const idx = {};
     raw.forEach((b, i) => { idx[b.timestamp] = i; });
-    const list = specs.filter((s) => !s.paneId && s.extendData.text && ((s.name === 'vstAutoZone' && s.extendData.toEdge) || (s.name === 'vstAutoLine' && s.extendData.textAt === 'edge')))
-      .map((s) => ({
-        sig: s._sig, zone: s.name === 'vstAutoZone', i0: idx[s.points[0].timestamp], i1: idx[s.points[1].timestamp], v0: s.points[0].value, v1: s.points[1].value,
+    // Điểm của Jarvis có thể không trùng mốc nến của khung đang xem: lấy nến gần nhất phía trước, ngày tương lai kéo dài theo khoảng cách hai nến cuối.
+    const at = (t) => {
+      const n = raw.length - 1;
+      if (idx[t] != null || n < 1) return idx[t];
+      if (t > raw[n].timestamp) return n + (t - raw[n].timestamp) / (raw[n].timestamp - raw[n - 1].timestamp);
+      let a = 0, b = n; while (a < b) { const m = (a + b + 1) >> 1; if (raw[m].timestamp <= t) a = m; else b = m - 1; }
+      return a;
+    };
+    const list = specs.filter((s) => !s.paneId && ((s.name === 'vstAutoPath' && s.extendData.tail && s.extendData.title) || (s.extendData.text && ((s.name === 'vstAutoZone' && s.extendData.toEdge) || (s.name === 'vstAutoLine' && s.extendData.textAt === 'edge')))))
+      .map((s) => (s.name === 'vstAutoPath' ? { sig: s._sig, tail: true, i1: at(s.points[s.points.length - 1].timestamp), v0: s.points[s.points.length - 1].value, v1: s.points[s.points.length - 1].value, dy: s.points[s.points.length - 1].value >= s.points[0].value ? -12 : 12, e: Object.assign({}, s.extendData, { text: s.extendData.title }), pr: 140 } : {
+        sig: s._sig, zone: s.name === 'vstAutoZone', i0: at(s.points[0].timestamp), i1: at(s.points[1].timestamp), v0: s.points[0].value, v1: s.points[1].value,
         e: s.extendData, dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
-    const marks = specs.filter((s) => !s.paneId && s.extendData.text && idx[s.points[0].timestamp] != null && (s.name === 'vstAutoMark' || (s.name === 'vstAutoLine' && s.extendData.textAt !== 'edge')))
+    const marks = specs.filter((s) => !s.paneId && s.extendData.text && at(s.points[0].timestamp) != null && (s.name === 'vstAutoMark' || (s.name === 'vstAutoLine' && s.extendData.textAt !== 'edge')))
       .map((s) => {
         const e = s.extendData, p0 = s.points[0], p1 = s.points[1] || p0, a = e.textAt === 'start' || s.name === 'vstAutoMark' ? p0 : p1, b = e.textAt === 'mid' ? p0 : a;
-        return { sig: s._sig, line: s.name === 'vstAutoLine', i: idx[a.timestamp], j: idx[b.timestamp], v: a.value, w: b.value, e: e, pr: ({ patterns: 95 }[s._k]) || (e.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50) };
+        return { sig: s._sig, line: s.name === 'vstAutoLine', i: at(a.timestamp), j: at(b.timestamp), v: a.value, w: b.value, e: e, pr: ({ patterns: 95 }[s._k]) || (e.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50) };
       });
     const rec = { list: list, marks: marks, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
     LABELS.set(chart, rec);
@@ -1641,9 +1649,9 @@ VST.chartAuto = (function () {
     const a = rec.list[0], key = [W, H, X(0), X(100), Y(a.v0), Y(a.v0 * 1.1)].map((v) => Math.round(v * 10)).join();
     if (key !== rec.key) {
       rec.key = key;
-      const ex = W - rec.edge;
       const ys = rec.list.map((x) => {
-        const y0 = Y(x.v0), y1 = Y(x.v1);
+        const y0 = Y(x.v0), y1 = Y(x.v1), ex = W - (x.e.edge != null ? x.e.edge : rec.edge);
+        if (x.tail) return X(x.i1) < 0 || X(x.i1) > W + 30 || y1 < -20 || y1 > H + 20 ? NaN : y1 + x.dy; // tên kịch bản cạnh đầu mũi tên
         // Vùng bị cắt một phần: nhãn nằm giữa phần còn nhìn thấy.
         if (x.zone) { const t = Math.min(y0, y1), b = Math.max(y0, y1); return b < 0 || t > H ? NaN : (Math.max(0, t) + Math.min(H, b)) / 2; }
         const x0 = X(x.i0), x1 = X(x.i1);
@@ -1819,6 +1827,7 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
+        if (e.arrow) figs.push(arrowHead(c[c.length - 2], c[c.length - 1], col));
         // Nhãn từng điểm: điểm cao hơn hai bên (y nhỏ hơn) → phía trên; hai điểm sát nhau thì nhãn sau dời ra xa để không đè.
         const marks = [];
         (e.labels || []).forEach((t, k) => {
@@ -1829,7 +1838,10 @@ VST.chartAuto = (function () {
         });
         const ys = placeMarks(marks);
         marks.forEach((m, k) => { if (ys[k] != null) figs.push(label(m.x, ys[k], m.text, col, { align: 'center', size: e.circle ? 12 : 10 })); });
-        if (e.title) {
+        if (e.title && e.tail) { // tên ở cuối đường (kịch bản của Jarvis), xếp chung với nhãn mép phải
+          const z = c[c.length - 1], y = z.y + (z.y <= c[0].y ? -12 : 12), sy = slot(p, e.src, y), t = small(p) && e.short ? e.short : e.title;
+          if (sy != null) { const x = Math.min(p.bounding.width - 4, z.x + wide10(t) / 2 + 4); if (Math.abs(sy - y) > 12) lead(figs, x - 12, sy, z.y, col); figs.push(label(Math.max(wide10(t) + 8, x), sy, t, col, { align: 'right', size: small(p) ? 10 : 11 })); }
+        } else if (e.title) {
           const top = c.reduce((m, q) => (q.y < m.y ? q : m), c[0]);
           const tt = small(p) && e.short ? e.short : e.title;
           const ty = ys.reduce((m, y) => (y != null ? Math.min(m, y - 17) : m), top.y - 14);

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi" class="fa-theme" data-page="jarvis-preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử lớp hình Jarvis · ThảoChi Stock</title>
+  <script>(function () { const t = new URLSearchParams(location.search).get('theme'); if (t) document.documentElement.dataset.theme = t; })();</script>
+  <script>document.write('<link rel="stylesheet" href="../css/style.css?t=' + Date.now() + '">');</script>
+  <style>.fa-main { height: 92vh; } .fa-toolbar { flex: none; } #notice { position: fixed; left: 8px; bottom: 8px; z-index: 99; padding: 6px 10px; background: #333; color: #fff; }</style>
+</head>
+<body class="dash fa">
+  <!-- Trang thử lớp hình Jarvis, không đăng nhập, không máy chủ: nến thật VNDirect (?s=HPG, mặc định) hoặc nến giả (?demo=1); nét vẽ mẫu đặt theo đỉnh đáy của chính dãy nến.
+       ?all=1 vẽ mọi loại nét; ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
+  <main class="fa-layout"><section class="fa-main panel" id="box">
+    <div class="fa-toolbar"><button id="jarvis-btn" type="button" class="fa-ind-btn fa-auto-btn" hidden>Jarvis <b class="ca-count" hidden></b></button></div>
+    <div class="fa-body"><div id="draw-tools" class="fa-tools draw-tools"></div><div id="chart-grid" class="fa-grid" data-layout="1"></div></div>
+  </section></main>
+  <div id="notice" hidden></div>
+  <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
+  <script>
+    ['config', 'exchanges', 'universe', 'us-universe', 'assets', 'indicators', 'chart-super', 'chart-studies', 'chart-drawings', 'chart-auto-tools', 'chart-auto', 'chart-auto-check', 'chart-settings', 'jarvis-layer', 'chart']
+      .forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (async function () {
+      const Q = new URLSearchParams(location.search), SYM = 'THU', box = document.getElementById('box'), DAY = 86400000;
+      if (Q.get('w')) box.style.width = Q.get('w') + 'px';
+      let bars = [];
+      if (!Q.get('demo')) try {
+        const now = Math.floor(Date.now() / 1000), j = await (await fetch('https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=' + (Q.get('s') || 'HPG') + '&from=' + (now - 3 * 365 * 86400) + '&to=' + now)).json();
+        bars = j.t.map((t, i) => ({ time: Math.floor(t / 86400) * 86400, open: j.o[i], high: j.h[i], low: j.l[i], close: j.c[i], volume: j.v[i] }));
+      } catch (e) { /* nguồn chặn: dùng nến giả */ }
+      if (!bars.length) { let p = 25, s = 7; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280), t0 = Math.floor(Date.now() / DAY) - 420; for (let i = 0; i < 420; i++) { if ([0, 6].includes(new Date((t0 + i) * DAY).getUTCDay())) continue; const o = p; p *= 1 + (r() - 0.49) * 0.035; bars.push({ time: (t0 + i) * 86400, open: o, close: p, high: Math.max(o, p) * (1 + r() * 0.012), low: Math.min(o, p) * (1 - r() * 0.012), volume: 1e6 * (1 + r()) }); } }
+      const n = bars.length, last = bars[n - 1], T = (i) => bars[i].time * 1000, ext = (a, b, k, f) => { let m = a; for (let i = a; i < b; i++) if (f * bars[i][k] > f * bars[m][k]) m = i; return m; };
+      const P = (i, k) => ({ timestamp: T(i), value: bars[i][k] }), F = (d, v) => ({ timestamp: Math.floor(last.time / 86400) * DAY + d * DAY, value: v });
+      const l1 = ext(n - 110, n - 60, 'low', -1), l2 = ext(n - 50, n - 5, 'low', -1), h1 = ext(n - 110, n - 40, 'high', 1), h2 = ext(n - 40, n - 3, 'high', 1), c = last.close, vi = (v) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      const G = '#089981', R = '#f23645', Y = '#d9a400', B = '#2962ff', V = '#9c5cff';
+      const items = [
+        { name: 'vstAutoLine', ten: 'Đường nối hai đáy', why: 'Hai đáy gần nhất, giá đang phản ứng quanh đường này.', points: [P(l1, 'low'), P(l2, 'low')], extendData: { color: G, size: 2, extend: 'right', text: 'Hỗ trợ xiên', textAt: 'edge' }, vis: 'day' },
+        { name: 'vstAutoLine', ten: 'Kháng cự ' + vi(bars[h1].high), why: 'Đỉnh lớn nhất 5 tháng, vượt được mới xác nhận tăng.', points: [P(h1, 'high'), { timestamp: T(n - 1), value: bars[h1].high }], extendData: { color: R, size: 2, extend: 'right', text: 'Kháng cự ' + vi(bars[h1].high), textAt: 'edge', axis: true } },
+        { name: 'vstAutoZone', ten: 'Vùng cầu', why: 'Giá bật lên từ vùng này với khối lượng lớn.', points: [{ timestamp: T(l2 - 4), value: bars[l2].low * 1.015 }, { timestamp: T(n - 1), value: bars[l2].low * 0.99 }], extendData: { color: B, border: true, toEdge: true, text: 'Vùng cầu' }, vis: 'day' },
+        { name: 'vstAutoMark', ten: 'Nến đảo chiều', why: 'Râu dưới dài sau nhịp giảm.', points: [P(l2, 'low')], extendData: { color: Y, text: 'Đảo chiều', pos: 'below' }, vis: 'day' },
+        { name: 'vstFib', ten: 'Fibonacci nhịp gần nhất', why: 'Đo mức hồi của nhịp vừa rồi.', points: [P(Math.min(l2, h2), l2 < h2 ? 'low' : 'high'), P(Math.max(l2, h2), l2 < h2 ? 'high' : 'low')], styles: { line: { color: V, size: 1, style: 'solid' } }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Tăng · 45% (Jarvis ước lượng)', why: 'Giữ được vùng cầu và đà bán yếu dần.', pct: 45, points: [P(n - 1, 'close'), F(12, c * 1.04), F(20, c * 1.015), F(45, c * 1.12)], extendData: { color: G, dash: true, size: 2, arrow: true, tail: true, title: 'Tăng 45% (Jarvis ước lượng)', short: 'Tăng 45% (ước lượng)' }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Đi ngang · 30% (Jarvis ước lượng)', why: 'Khối lượng còn thấp.', pct: 30, points: [P(n - 1, 'close'), F(15, c * 1.02), F(30, c * 0.985), F(45, c * 1.005)], extendData: { color: Y, dash: true, size: 2, arrow: true, tail: true, title: 'Đi ngang 30% (Jarvis ước lượng)', short: 'Đi ngang 30% (ước lượng)' }, vis: 'day' },
+        { name: 'vstAutoPath', ten: 'Giảm · 25% (Jarvis ước lượng)', why: 'Thủng vùng cầu thì đường nối đáy mất hiệu lực.', pct: 25, points: [P(n - 1, 'close'), F(10, c * 0.97), F(40, c * 0.9)], extendData: { color: R, dash: true, size: 2, arrow: true, tail: true, title: 'Giảm 25% (Jarvis ước lượng)', short: 'Giảm 25% (ước lượng)' }, vis: 'day' },
+      ];
+      if (Q.get('all')) { // mọi loại nét của ve_do_thi, để soi lỗi vẽ
+        const st = { line: { color: Y, size: 2, style: 'solid' } }, z = Array.from({ length: 7 }, (_, i) => P(n - 100 + i * 14, i % 2 ? 'high' : 'low'));
+        [['parallelStraightLine', 3], ['vstRegression', 2], ['vstPitchfork', 3], ['vstFibExt', 3], ['vstHeadShoulders', 7], ['vstTrianglePattern', 4], ['vstXabcd', 5], ['vstAbcd', 4], ['vstElliottImpulse', 6], ['vstElliottCorrection', 4], ['vstAnchoredVwap', 1], ['vstFrvp', 2], ['vstArrow', 2]]
+          .forEach((k) => items.push({ name: k[0], ten: k[0], why: 'thử', points: z.slice(0, k[1]), styles: st, vis: 'day' }));
+        items.push({ name: 'vstNote', ten: 'Ghi chú', why: 'thử', points: [z[3]], extendData: { text: 'Ghi chú của Jarvis' }, styles: st, vis: 'day' }, { name: 'vstAutoPath', ten: 'Hai đáy', why: 'thử', points: z.slice(1, 6), extendData: { color: B, size: 2, title: 'Hai đáy', labels: ['', 'Đáy 1', '', 'Đáy 2', ''] }, vis: 'day' });
+      }
+      items.forEach((x, i) => { x.id = 'thu-' + i; });
+      const el = document.createElement('section'); el.className = 'fa-chart fa-cell active';
+      el.innerHTML = '<div class="fa-head"><h2><span class="fa-c-sym">' + SYM + '</span></h2><div class="legend fa-legend"></div></div><div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>';
+      document.getElementById('chart-grid').appendChild(el); const tools = document.createElement('div'); tools.className = 'fa-tset'; document.getElementById('draw-tools').appendChild(tools);
+      const k = Q.get('tf') || 'D', tf = VST.config.timeframes[k], W = (l) => { const o = []; let g = null, key = null; l.forEach((b) => { const w = Math.floor((b.time / 86400 + 3) / 7); if (w !== key) { key = w; g = Object.assign({}, b); o.push(g); } else { g.high = Math.max(g.high, b.high); g.low = Math.min(g.low, b.low); g.close = b.close; g.volume += b.volume; } }); return o; };
+      const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true, isActive: () => true, onStudiesChange: (l) => { window.__saved = VST.jarvis.studies(SYM, l); } });
+      view.setIndicators({ ma20: true, vol: true }); view.setPrecision(2); view.setData(SYM, k === 'W' ? W(bars) : bars, tf); window.__view = view;
+      const note = 'Giá đang ở giữa vùng cầu và kháng cự. Vượt kháng cự kèm khối lượng thì nhịp tăng được xác nhận. Đóng cửa dưới vùng cầu thì nhận định này hỏng.';
+      VST.jarvis.demo({ symbol: SYM, updated_at: 'x', layer: { v: 1, at: new Date().toISOString(), tf: 'D', day: new Date(T(n - 1)).toISOString().slice(0, 10), close: c, note: note, items: items, studies: [{ id: 'rsi', params: VST.chartStudies.defaults('rsi') }] }, state: {}, trash: [{ id: 't1', at: new Date().toISOString(), why: 'Mức này đã bị phá', yes: 'ừ', items: [{ name: 'horizontalStraightLine', points: [{ timestamp: T(n - 60), value: c * 1.06 }] }] }] },
+        { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: (s) => alert(s), notice: (t) => { const e = document.getElementById('notice'); e.textContent = t; e.hidden = false; }, others: [{ symbol: 'VCB', at: '1', updated_at: '1' }, { symbol: 'BTCUSD', at: '1', updated_at: '1' }] });
+      if (Q.get('panel')) document.getElementById('jarvis-btn').click();
+    })();
+  </script>
+</body>
+</html>
