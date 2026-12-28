@@ -4815,6 +4815,7 @@ window.VST = window.VST || {};
         groupId: DRAW_GROUP,
         mode: this._toolPrefs.magnet,
         visible: !this._hidden && !hide && this._visOk(vis),
+        lock: false, // mẫu hình của AI Art / Jarvis mặc định khóa (chart-auto.js): không ghi rõ thì nét vừa kéo tự khóa lại, lần sau không kéo được nữa
         onDrawEnd: (e) => {
           const name = e.overlay.name;
           this._drawing = null;

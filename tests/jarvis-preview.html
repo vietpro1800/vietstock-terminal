@@ -73,6 +73,7 @@
       document.getElementById('chart-grid').appendChild(el); const tools = document.createElement('div'); tools.className = 'fa-tset'; document.getElementById('draw-tools').appendChild(tools);
       const k = Q.get('tf') || 'D', tf = VST.config.timeframes[k], W = (l) => { const o = []; let g = null, key = null; l.forEach((b) => { const w = Math.floor((b.time / 86400 + 3) / 7); if (w !== key) { key = w; g = Object.assign({}, b); o.push(g); } else { g.high = Math.max(g.high, b.high); g.low = Math.min(g.low, b.low); g.close = b.close; g.volume += b.volume; } }); return o; };
       const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true, isActive: () => true, onStudiesChange: (l) => { window.__saved = VST.jarvis.studies(SYM, l); } });
+      if (Q.get('drag')) localStorage.removeItem('vst.drawings.v1');
       if (Q.get('oldh')) localStorage.setItem('vst.chart.paneh.v1', JSON.stringify({ rsi: 260 })); else localStorage.removeItem('vst.chart.paneh.v1');
       if (Q.get('mine')) view.setStudies(['sma', 'vol'].concat(Q.get('mine').split(',')).map((id, i) => ({ uid: 'u' + i, id: id, params: VST.chartStudies.defaults(id) }))); else view.setIndicators({ ma20: true, vol: true }); view.setPrecision(2); view.setData(SYM, k === 'W' ? W(bars) : bars, tf); window.__view = view;
       const note = 'Giá đang ở giữa vùng cầu và kháng cự. Vượt kháng cự kèm khối lượng thì nhịp tăng được xác nhận. Đóng cửa dưới vùng cầu thì nhận định này hỏng.';
@@ -92,13 +93,13 @@
       }
       // ?drag=1: chuột giả bấm rồi kéo cạnh trên của vùng giá đầu tiên: chỉ chạm thì vẫn là nét Jarvis, kéo thì giá trong nhãn đổi theo.
       if (Q.get('drag')) {
-        const log = [], wait = (t) => new Promise((f) => setTimeout(f, t)), dom = view.chart.getDom('candle_pane', 'main'), info = () => { const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; return (o.groupId === 'drawings' ? 'nét người dùng' : 'nét Jarvis') + ' “' + o.extendData.text + '”'; };
+        const wait = (t) => new Promise((f) => setTimeout(f, t)), dom = view.chart.getDom('candle_pane', 'main'), info = () => { const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; return (o.groupId === 'drawings' ? 'nét người dùng' : 'nét Jarvis') + ' “' + o.extendData.text + '”' + (o.lock ? ' (bị khóa)' : ''); };
         const pull = async (dy) => {
           const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0], c = view.chart.convertToPixel(o.points, { paneId: 'candle_pane' }), b = dom.getBoundingClientRect(), x = b.left + (c[0].x + c[1].x) / 2, y = b.top + Math.min(c[0].y, c[1].y);
           const fire = (el, t, yy) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, clientX: x, clientY: yy }));
-          const lk = (w) => { const q = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; log.push(w + ':' + q.lock + '/' + q.zLevel + '/' + q.groupId); }; lk('đầu'); fire(dom, 'mousemove', y); await wait(50); lk('rê'); fire(dom, 'mousedown', y); lk('bấm'); for (let i = 1; i <= 8 && dy; i++) { fire(document.documentElement, 'mousemove', y + dy * i / 8); await wait(20); } lk('kéo'); fire(document.documentElement, 'mouseup', y + dy); lk('thả'); await wait(300); lk('xong'); return info();
+          fire(dom, 'mousemove', y); await wait(50); fire(dom, 'mousedown', y); for (let i = 1; i <= 8 && dy; i++) { fire(document.documentElement, 'mousemove', y + dy * i / 8); await wait(20); } fire(document.documentElement, 'mouseup', y + dy); await wait(300); return info();
         };
-        await wait(1200); const e = document.getElementById('notice'), t = [info(), await pull(0), await pull(60)]; e.hidden = false; e.textContent = 'Lúc đầu: ' + t[0] + '. Chỉ chạm: ' + t[1] + '. Kéo xuống: ' + t[2] + '.' + log.join(' ');
+        await wait(1200); const e = document.getElementById('notice'), t = [info(), await pull(0), await pull(60), await pull(-60)]; e.hidden = false; e.textContent = 'Lúc đầu: ' + t[0] + '. Chỉ chạm: ' + t[1] + '. Kéo xuống: ' + t[2] + '. Kéo lên lại: ' + t[3] + '.';
       }
       if (Q.get('panel')) document.getElementById('jarvis-btn').click();
     })();

@@ -277,6 +277,10 @@ test('nét Jarvis bản cũ: không hiện lại, bỏ khỏi hình lưu ở má
   localStorage.setItem('vst.drawings.v1', JSON.stringify({ VCI: items })); VST.jarvis = { replaced: (s, src) => s === 'VCI' && src === 'jv:tqranx-3' };
   eq(VST.ChartView.sweepReplaced('VCI'), 1); eq(VST.ChartView.sweepReplaced('VCI'), 0); assert.deepStrictEqual(JSON.parse(localStorage.getItem('vst.drawings.v1')).VCI, [items[0], items[2]]); VST.jarvis = keep; globalThis.localStorage = had;
 });
+test('nét vừa kéo không tự khóa: mẫu hình AI Art / Jarvis mặc định khóa nên phải ghi rõ lock', function () {
+  const o = (d) => VST.ChartView.prototype._overlay.call({ _toolPrefs: { magnet: 'normal' }, _visOk: () => true }, d).lock;
+  eq(o({ name: 'vstAutoZone', points: [] }), false); eq(o({ name: 'vstAutoZone', points: [], lock: true }), true);
+});
 test('ChartView: hàm chung cho lớp Jarvis chạy được khi chưa có ô nào', function () {
   // Danh sách ô là Set (không có filter / some): lỗi này từng làm hỏng nét Jarvis và báo lỗi mỗi lần đổi mã.
   assert.deepStrictEqual(VST.ChartView.symbols(), []);
