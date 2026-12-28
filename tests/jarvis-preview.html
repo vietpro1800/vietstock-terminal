@@ -92,13 +92,13 @@
       }
       // ?drag=1: chuột giả bấm rồi kéo cạnh trên của vùng giá đầu tiên: chỉ chạm thì vẫn là nét Jarvis, kéo thì giá trong nhãn đổi theo.
       if (Q.get('drag')) {
-        const wait = (t) => new Promise((f) => setTimeout(f, t)), dom = view.chart.getDom('candle_pane', 'main'), info = () => { const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; return (o.groupId === 'drawings' ? 'nét người dùng' : 'nét Jarvis') + ' “' + o.extendData.text + '”'; };
+        const log = [], wait = (t) => new Promise((f) => setTimeout(f, t)), dom = view.chart.getDom('candle_pane', 'main'), info = () => { const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; return (o.groupId === 'drawings' ? 'nét người dùng' : 'nét Jarvis') + ' “' + o.extendData.text + '”'; };
         const pull = async (dy) => {
           const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0], c = view.chart.convertToPixel(o.points, { paneId: 'candle_pane' }), b = dom.getBoundingClientRect(), x = b.left + (c[0].x + c[1].x) / 2, y = b.top + Math.min(c[0].y, c[1].y);
           const fire = (el, t, yy) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, clientX: x, clientY: yy }));
-          fire(dom, 'mousemove', y); await wait(50); fire(dom, 'mousedown', y); for (let i = 1; i <= 8 && dy; i++) { fire(document.documentElement, 'mousemove', y + dy * i / 8); await wait(20); } fire(document.documentElement, 'mouseup', y + dy); await wait(300); return info();
+          const lk = (w) => { const q = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; log.push(w + ':' + q.lock + '/' + q.zLevel + '/' + q.groupId); }; lk('đầu'); fire(dom, 'mousemove', y); await wait(50); lk('rê'); fire(dom, 'mousedown', y); lk('bấm'); for (let i = 1; i <= 8 && dy; i++) { fire(document.documentElement, 'mousemove', y + dy * i / 8); await wait(20); } lk('kéo'); fire(document.documentElement, 'mouseup', y + dy); lk('thả'); await wait(300); lk('xong'); return info();
         };
-        await wait(1200); const e = document.getElementById('notice'), t = [info(), await pull(0), await pull(60)]; e.hidden = false; e.textContent = 'Lúc đầu: ' + t[0] + '. Chỉ chạm: ' + t[1] + '. Kéo xuống: ' + t[2] + '.';
+        await wait(1200); const e = document.getElementById('notice'), t = [info(), await pull(0), await pull(60)]; e.hidden = false; e.textContent = 'Lúc đầu: ' + t[0] + '. Chỉ chạm: ' + t[1] + '. Kéo xuống: ' + t[2] + '.' + log.join(' ');
       }
       if (Q.get('panel')) document.getElementById('jarvis-btn').click();
     })();
