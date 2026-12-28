@@ -2995,7 +2995,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-rail button { flex-direction: column; gap: 1px; min-width: 0; min-height: 44px; padding: 2px; font-size: 11px; }
 .fa-rail button svg { width: 18px; height: 18px; }
 .fa-rail .count-badge { position: absolute; top: 2px; right: 4px; margin: 0; }
-@media (min-width: 480px) {
+@media (min-width: 640px) {
   .fa-rail button { flex-direction: row; gap: 6px; min-height: 40px; padding: 0 8px; font-size: 13px; }
   .fa-rail button svg { width: 20px; height: 20px; }
   .fa-rail .count-badge { position: static; margin-left: 2px; }
