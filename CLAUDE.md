@@ -943,6 +943,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Lần đăng nhập gần nhất** (hàm `account_logins()`, mục 16 `schema.sql`, chỉ admin nhận được dòng): lấy từ Supabase Auth, hiện cạnh ngày đăng ký; tài khoản chưa có dòng `user_seen` thì dòng trạng thái ghi
   "Mở web … trước" (phiên tự gia hạn), "Đăng nhập … trước" hoặc "Chưa từng đăng nhập".
   Xem thử bằng số giả: `tests/powerrank-shared-preview.html?page=admin`. Kiểm thử: `node tests/seen.test.js`.
+- **Kết nối Claude** (máy chủ MCP riêng, edge function `vst-mcp`, từ 28/12/2026): Claude của anh Việt hỏi số liệu của web, chỉ đọc, chỉ số liệu công khai từ VNDirect (không đọc tài khoản, sổ lệnh, danh mục).
+  `supabase/functions/vst-mcp/index.ts` = HTTP, giao thức MCP (Streamable HTTP không phiên: bản `initialize` cũ và bản 2026-07-28), kiểm mã; `data.js` (`VST.mcp`) = ba công cụ `ket_qua_quy`, `gia_dinh_gia`, `so_cuoi_phien`;
+  **thêm công cụ = thêm một dòng vào `TOOLS`** (luôn trả `nguon`, ngày / quý, `thieu`; thiếu thì null, không ước lượng). Hàm nạp `data.js`, `js/exchanges.js`, `js/universe.js`, `js/flow.js` của commit ghim `REV`:
+  sửa thì đẩy lên main, đổi `REV`, triển khai lại với `verify_jwt = false`. Mã bí mật: mục 17 `schema.sql` (`mcp_keys` chỉ lưu bản băm; `mcp_new_key` / `mcp_key_off` / `mcp_key_info` cho admin, `mcp_check` chỉ service_role, 40 lượt / phút, 1.500 lượt / ngày),
+  tạo / đổi / tắt ở trang Quản trị, khối "Kết nối Claude" (`js/mcp-key.js`), mã chỉ hiện một lần. Không ghi mã vào kho, nhật ký hay ghi chú.
+  Xem số thật trong trình duyệt: `tests/mcp-preview.html?tool=ket_qua_quy&ma=VCB`; khối Quản trị bằng số giả: `tests/powerrank-shared-preview.html?page=admin`. Kiểm thử: `node tests/mcp-data.test.js`, `node tests/mcp-fn.test.js`.
 - Link trong email (xác nhận, quên mật khẩu) dùng `VST.auth.pageUrl(...)` để chạy đúng cả GitHub Pages lẫn localhost.
 - Dùng `flowType: 'implicit'` để link email mở được trên thiết bị khác nơi đăng ký.
 

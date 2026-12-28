@@ -90,7 +90,14 @@
       };
       return q;
     }
-    const rpc = async (fn) => (fn === 'account_logins' && db.logins ? { data: admin() ? copy(db.logins) : [], error: null } : { error: { message: 'no function' } });
+    const rpc = async (fn) => {
+      if (fn === 'account_logins' && db.logins) return { data: admin() ? copy(db.logins) : [], error: null };
+      // Khối "Kết nối Claude" (js/mcp-key.js): mã giả, không dùng được ở đâu.
+      if (fn === 'mcp_key_info') return { data: admin() && db.mcp ? [copy(db.mcp)] : [], error: null };
+      if (fn === 'mcp_new_key') { db.mcp = { created_at: new Date().toISOString(), last_at: null, today_n: 0 }; return { data: 'tc' + '0123456789ab'.repeat(4), error: null }; }
+      if (fn === 'mcp_key_off') { db.mcp = null; return { data: null, error: null }; }
+      return { error: { message: 'no function' } };
+    };
     return { from: from, rpc: rpc, storage: { from: () => storage }, auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: {} }) } };
   }
 

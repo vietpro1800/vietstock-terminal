@@ -1626,3 +1626,114 @@ $$;
 
 revoke execute on function public.account_logins() from public, anon;
 grant  execute on function public.account_logins() to authenticated;
+
+-- 17. Mã của máy chủ MCP riêng (edge function vst-mcp, trang Quản trị) --
+-- Một dòng duy nhất: bản băm SHA-256 của mã, không bao giờ lưu mã thật; kèm bộ đếm lượt gọi để mã có lộ cũng không dùng cạn gói Supabase.
+-- Không tài khoản nào đọc, ghi thẳng được bảng (bật RLS, cố ý không có policy); admin tạo / đổi / tắt qua ba hàm dưới, máy chủ kiểm mã qua mcp_check.
+create table if not exists public.mcp_keys (
+  id          int primary key default 1 check (id = 1),
+  hash        text not null check (hash ~ '^[0-9a-f]{64}$'),
+  created_at  timestamptz not null default now(),
+  last_at     timestamptz,
+  minute      timestamptz,
+  minute_n    int not null default 0,
+  day         date,
+  day_n       int not null default 0
+);
+
+comment on table public.mcp_keys is 'Mã của máy chủ MCP riêng: chỉ lưu bản băm. Đổi, tắt qua mcp_new_key / mcp_key_off.';
+
+alter table public.mcp_keys enable row level security;
+revoke all on public.mcp_keys from anon, authenticated;
+
+-- Sinh mã mới (192 bit ngẫu nhiên) và trả về đúng một lần; mã cũ hết hiệu lực ngay.
+create or replace function public.mcp_new_key()
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  k text;
+begin
+  if not public.is_admin() then
+    raise exception 'Chỉ admin tạo được mã' using errcode = '42501';
+  end if;
+  k := 'tc' || substr(encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'utf8')), 'hex'), 1, 48);
+  insert into public.mcp_keys as m (id, hash, created_at)
+  values (1, encode(sha256(convert_to(k, 'utf8')), 'hex'), now())
+  on conflict (id) do update
+    set hash = excluded.hash, created_at = excluded.created_at, last_at = null; -- giữ bộ đếm của ngày
+  return k;
+end;
+$$;
+
+create or replace function public.mcp_key_off()
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Chỉ admin tắt được mã' using errcode = '42501';
+  end if;
+  delete from public.mcp_keys where id = 1;
+end;
+$$;
+
+-- Trạng thái cho trang Quản trị; không trả bản băm. Người không phải admin nhận danh sách rỗng.
+create or replace function public.mcp_key_info()
+returns table (created_at timestamptz, last_at timestamptz, today_n int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.created_at, m.last_at,
+    case when m.day = (now() at time zone 'Asia/Ho_Chi_Minh')::date then m.day_n else 0 end
+  from public.mcp_keys m
+  where (select public.is_admin());
+$$;
+
+-- Chỉ hàm vst-mcp (service_role) gọi: 'ok' = đúng mã và tính một lượt, 'no' = sai mã, 'slow' = quá 40 lượt / phút hoặc 1.500 lượt / ngày (giờ VN).
+create or replace function public.mcp_check(p_hash text)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  r public.mcp_keys;
+  mi timestamptz := date_trunc('minute', now());
+  da date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  mn int;
+  dn int;
+begin
+  select * into r from public.mcp_keys where id = 1 and hash = p_hash for update;
+  if not found then
+    return 'no';
+  end if;
+  mn := case when r.minute = mi then r.minute_n else 0 end;
+  dn := case when r.day = da then r.day_n else 0 end;
+  if mn >= 40 or dn >= 1500 then
+    return 'slow';
+  end if;
+  update public.mcp_keys
+    set minute = mi, minute_n = mn + 1, day = da, day_n = dn + 1, last_at = now()
+    where id = 1;
+  return 'ok';
+end;
+$$;
+
+revoke execute on function public.mcp_new_key()     from public, anon;
+revoke execute on function public.mcp_key_off()     from public, anon;
+revoke execute on function public.mcp_key_info()    from public, anon;
+revoke execute on function public.mcp_check(text)   from public, anon, authenticated;
+grant  execute on function public.mcp_new_key()     to authenticated;
+grant  execute on function public.mcp_key_off()     to authenticated;
+grant  execute on function public.mcp_key_info()    to authenticated;
+grant  execute on function public.mcp_check(text)   to service_role;
