@@ -1,5 +1,9 @@
-// Số liệu cho máy chủ MCP riêng (VST.mcp): ba việc chỉ đọc mà Claude gọi được. Hàm thuần + tải số từ API finfo VNDirect (cùng nguồn trang web đang dùng).
-//   VST.mcp.tools                     danh sách công cụ (tên, mô tả, lược đồ tham số) để index.ts trả cho tools/list; thêm công cụ mới = thêm một dòng vào TOOLS.
+// Số liệu cho máy chủ MCP riêng (VST.mcp): các việc chỉ đọc mà Claude gọi được. Hàm thuần + tải số từ API finfo VNDirect (cùng nguồn trang web đang dùng).
+// File này có ba công cụ đầu (kết quả quý, giá và định giá, số cuối phiên) và phần dùng chung; vĩ mô, chỉ báo, tâm lý, dải định giá ở more.js;
+// Xếp hạng cơ bản, danh mục giả lập của tài khoản quản trị ở mine.js.
+//   VST.mcp.tools                     danh sách công cụ (tên, mô tả, lược đồ tham số) để index.ts trả cho tools/list; thêm công cụ mới = thêm một dòng vào TOOLS hoặc VST.mcp.add([…]).
+//   VST.mcp.kit                       hàm dùng chung cho more.js, mine.js.
+//   VST.mcp.host                      index.ts gắn vào: { rest(đường dẫn) → dòng, file(bucket, tên) → ArrayBuffer }, chỉ đọc cơ sở dữ liệu; trình duyệt không có.
 //   VST.mcp.call(tên, tham số, now?)  → Promise<đối tượng JSON>. Tham số sai → ném Error có .user = true (câu báo cho người dùng).
 // Quy ước trả lời: luôn có `nguon`, ngày / quý của số liệu; số nào nguồn không có thì để null VÀ ghi vào `thieu`, không ước lượng thay.
 // Chạy được ở Deno (index.ts), Node (tests/mcp-data.test.js) và trình duyệt (tests/mcp-preview.html). Cần VST.exchanges, VST.universe, VST.flow (thiếu universe thì bỏ phần ngành).
@@ -55,6 +59,23 @@
     }).finally(function () { busy.delete(path); });
     busy.set(path, p);
     return p;
+  }
+  // Giữ kết quả một việc trong bộ nhớ theo hạn; các lượt hỏi cùng lúc dùng chung một lượt làm; lỗi thì không giữ.
+  const kept = new Map();
+  function memo(key, ttl, make) {
+    const hit = kept.get(key);
+    if (hit && (hit.busy || Date.now() - hit.at < ttl)) return hit.p;
+    const e = { at: Date.now(), busy: true }; e.p = Promise.resolve().then(make);
+    e.p.then(function () { e.at = Date.now(); e.busy = false; }, function () { if (kept.get(key) === e) kept.delete(key); });
+    kept.delete(key); kept.set(key, e);
+    while (kept.size > 60) kept.delete(kept.keys().next().value);
+    return e.p;
+  }
+  // Chạy việc cho từng phần tử, tối đa n việc cùng lúc; trả kết quả theo thứ tự (lỗi thì phần tử đó là Error).
+  async function pool(list, n, work) {
+    const out = new Array(list.length); let next = 0;
+    await Promise.all(Array.from({ length: Math.min(n, list.length) }, async function () { while (next < list.length) { const i = next++; try { out[i] = await work(list[i], i); } catch (e) { out[i] = e instanceof Error ? e : new Error(String(e)); } } }));
+    return out;
   }
   // Phần phụ hỏng thì phần còn lại vẫn trả: ghi vào `thieu`.
   function soft(p, missing, label) { return p.then(function (r) { if (!r.length) missing.push(label + ': nguồn chưa có số'); return r; }, function () { missing.push(label + ': không tải được từ nguồn'); return []; }); }
@@ -302,10 +323,13 @@
       description: 'Bộ số một phiên của thị trường Việt Nam để viết bản tin: chỉ số, thanh khoản, độ rộng, khối ngoại, tự doanh, mã tác động VN-Index, mã tăng giảm mạnh, giá trị giao dịch lớn nhất, ngành. Mặc định phiên gần nhất; trong giờ giao dịch là số tạm tính.',
       inputSchema: { type: 'object', additionalProperties: false, properties: { ngay: str('Ngày của phiên, dạng 2026-12-25. Bỏ trống: phiên gần nhất'), so_ma: { type: 'integer', minimum: 1, maximum: 30, description: 'Số mã trong mỗi danh sách, mặc định 10' }, gtgd_toi_thieu_ty: { type: 'number', minimum: 0, maximum: 1000, description: 'Chỉ xếp hạng tăng giảm các mã có giá trị khớp lệnh từ mức này (tỷ đồng), mặc định 5' } } } },
   ];
-  const GUIDE = 'Số liệu thị trường chứng khoán Việt Nam, chỉ đọc, từ web ThảoChi Stock. Khi viết từ số liệu này: dùng đúng số và đơn vị đã trả, ghi ngày hoặc quý của số liệu; mục nằm trong "thieu" hoặc có giá trị null là nguồn không có, nói rõ là thiếu, không tự điền hay ước lượng; "trang_thai" là đang trong phiên thì nói rõ số tạm tính.';
+  const GUIDE = 'Số liệu từ web ThảoChi Stock, chỉ đọc: cổ phiếu và thị trường Việt Nam, chỉ báo kỹ thuật, định giá, tâm lý thị trường, vĩ mô, hàng hóa, cùng Xếp hạng cơ bản và danh mục giả lập của chủ web. Khi viết từ số liệu này: dùng đúng số và đơn vị đã trả, ghi ngày hoặc kỳ của số liệu; mục nằm trong "thieu" hoặc có giá trị null là nguồn không có, nói rõ là thiếu, không tự điền hay ước lượng; "trang_thai" là đang trong phiên thì nói rõ số tạm tính; đọc "luu_y" trước khi kết luận.';
+  const card = function (t) { return { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }; };
   VST.mcp = {
     guide: GUIDE, build: { quarter: buildQuarter, prices: buildPrices, session: buildSession }, qBack: qBack, qParse: qParse,
-    tools: TOOLS.map(function (t) { return { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } }; }),
+    tools: TOOLS.map(card), host: null,
+    kit: { SOURCE: SOURCE, MIN: MIN, HOUR: HOUR, DAY: DAY, iso: iso, vnNow: vnNow, addDays: addDays, num: num, rnd: rnd, ty: ty, chg: chg, bad: bad, day10: day10, get: get, pages: pages, soft: soft, symbol: symbol, symbols: symbols, count: count, state: state, str: str, memo: memo, pool: pool, PRICE: PRICE },
+    add: function (list) { list.forEach(function (t) { TOOLS.push(t); VST.mcp.tools.push(card(t)); }); },
     has: function (name) { return TOOLS.some(function (t) { return t.name === name; }); },
     call: function (name, args, now) {
       const t = TOOLS.find(function (x) { return x.name === name; }), a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};

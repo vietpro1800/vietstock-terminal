@@ -3,27 +3,61 @@
 //
 // Mã bí mật do cơ sở dữ liệu tự sinh khi admin bấm "Tạo địa chỉ" ở trang Quản trị; máy chủ chỉ giữ bản băm SHA-256 (bảng mcp_keys, mục 17
 // supabase/schema.sql). Đổi mã thì mã cũ hết hiệu lực ngay. KHÔNG ghi mã, đường dẫn hay header ra nhật ký.
-// Chỉ trả số liệu thị trường công khai lấy từ VNDirect; không đọc tài khoản, sổ lệnh hay danh mục của ai.
+// Mã này mở được: số liệu thị trường công khai, kho vĩ mô của web, và HAI phần riêng của tài khoản quản trị: Xếp hạng cơ bản (file FiinPro) và danh mục giả lập (mine.js).
+// Không đọc email, Nhật ký lệnh, danh mục hay dữ liệu của tài khoản khác. Chỉ có lệnh đọc (host bên dưới chỉ GET bảng trong TABLES và file trong bucket powerrank).
 // Giới hạn lượt gọi đếm trong cơ sở dữ liệu (hàm mcp_check): mỗi phút và mỗi ngày.
 //
 // Giao thức: MCP qua Streamable HTTP, không giữ phiên, trả JSON. Hiểu cả bản cũ (initialize, 2025-03-26 → 2025-11-25) lẫn bản 2026-07-28 (server/discover).
-// Số liệu và công cụ nằm ở data.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
+// Số liệu và công cụ nằm ở data.js, more.js, mine.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/config.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/exchanges.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/universe.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/flow.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/market-clock.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/indicators.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/chart-super.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/chart-studies.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/consult.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/fear-greed.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/pe-bands.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/macro.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/macro-vn.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/commodity.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/powerrank.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/powerrank-review.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/asset-quality.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/valuation.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/backtest.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/js/paper.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/supabase/functions/vst-mcp/data.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/supabase/functions/vst-mcp/more.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/77d296874b6b7ae0402c67202574df6b8987d6e7/supabase/functions/vst-mcp/mine.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '1.0.0' };
+const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '2.0.0' };
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], MODERN = '2026-07-28';
 const ORIGINS = ['https://claude.ai', 'https://claude.com'];
 const KEY = /^tc[0-9a-f]{48}$/;
 const META = 'io.modelcontextprotocol/';
 const MAX_BODY = 20_000;
+
+// Đường đọc cơ sở dữ liệu cho more.js, mine.js: chỉ các bảng và bucket ghi ở đây, chỉ đọc.
+const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios)\?select=/;
+const AUTH = { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE };
+async function read(path: string, init?: RequestInit): Promise<Response> {
+  const r = await fetch(BASE + path, { ...init, headers: { ...AUTH, ...((init && init.headers) || {}) }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(path.split('?')[0].slice(0, 60) + ' ' + r.status);
+  return r;
+}
+M.host = {
+  rest: async (path: string) => { if (!TABLES.test(path)) throw new Error('bảng lạ'); return (await read('/rest/v1/' + path)).json(); },
+  list: async (bucket: string, prefix: string) => { if (bucket !== 'powerrank') throw new Error('bucket lạ'); return ((await (await read('/storage/v1/object/list/' + bucket, { method: 'POST', body: JSON.stringify({ prefix, limit: 100 }), headers: { 'Content-Type': 'application/json' } })).json()) as { name: string }[]).map((x) => x.name); },
+  file: async (bucket: string, name: string) => { if (bucket !== 'powerrank' || !/^shared\/[\w.-]+$/.test(name)) throw new Error('file lạ'); return (await read('/storage/v1/object/' + bucket + '/' + name)).arrayBuffer(); },
+};
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
 
@@ -53,7 +87,7 @@ async function call(p: any): Promise<unknown> {
   } catch (e) {
     const err = e as Error & { user?: boolean };
     if (!err.user) console.error('vst-mcp', name, String(err.message).slice(0, 120));
-    return { isError: true, content: [{ type: 'text', text: err.user ? err.message : 'Nguồn dữ liệu VNDirect không trả lời lúc này. Thử lại sau vài phút, đừng tự điền số.' }] };
+    return { isError: true, content: [{ type: 'text', text: err.user ? err.message : 'Nguồn dữ liệu không trả lời lúc này. Thử lại sau vài phút, đừng tự điền số.' }] };
   }
 }
 
