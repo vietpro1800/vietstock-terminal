@@ -22,11 +22,14 @@ globalThis.fetch = async (u) => {
   if (u.includes('frankfurter')) { const rates = {}; series(false, 1.1).forEach((b) => { rates[iso(b.t)] = { JPY: b.c * 100 }; }); return res({ rates: rates }); }
   return res({ data: [], totalPages: 1 });
 };
-const db = { items: [], at: '2026-12-28T01:00:00Z', layer: {}, state: {}, trash: [], drop: null, reply: 'ok' }, sent = [];
+const store = [], db = { items: [], at: '2026-12-28T01:00:00Z', layer: {}, state: {}, trash: [], drop: null, reply: 'ok' }, sent = [];
 M.host = {
-  rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; } return db.reply; },
+  rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; }
+    if (n === 'jarvis_note') { const l = store.filter((x) => x.symbol === b.p_symbol); if (db.full) return { saved: db.full, n: l.length }; if (db.noNote) throw new Error('sập'); if (b.p_fix && l.length) { Object.assign(l[l.length - 1], { at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'sua', n: l.length }; } store.push({ id: 'n' + store.length, symbol: b.p_symbol, at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'moi', n: l.length + 1 }; }
+    if (n === 'jarvis_notes') { const l = store.filter((x) => x.symbol === b.p_symbol).reverse(); return { total: l.length, notes: l.slice(0, b.p_limit) }; } return db.reply; },
   sign: async (t) => require('crypto').createHmac('sha256', 'k').update(t).digest('hex'),
 };
+const lastNote = (s) => store.filter((x) => x.symbol === (s || 'HPG')).slice(-1)[0];
 const call = (n, a, now) => M.call(n, a, now || NOW);
 const line = (o) => Object.assign({ loai: 'duong_xu_huong', diem: [{ ngay: '2026-09-01', gia: 23000 }, { ngay: '2026-10-28', gia: 23500 }], ly_do: 'nối hai đáy', chu: 'Hỗ trợ' }, o);
 const plan = (o) => Object.assign({ ma: 'HPG', nhan_dinh: 'Giá đi trong kênh.', net: [line()] }, o);
@@ -88,17 +91,24 @@ test('ý kiến đi cùng bản vẽ: giữ đoạn, đổi đơn vị, kèm s�
   M.call = (n, a, t) => (n === 'xep_hang_co_ban' ? Promise.resolve({ ky_so_lieu: 'Q3/2026', phien_gia: '2026-12-28', diem: 70, hang: 5, tong_so_ma: 1400, nganh: 'Thép', hang_trong_nganh: '1/9', pe: 6, pb: 1, gia_dong: 25025, dinh_gia: { gia_tri_hop_ly_dong: 30125, thap_nhat_dong: 11385, cao_nhat_dong: 50000, chenh_so_gia_pct: 20.4 } }) : real(n, a, t));
   globalThis.fetch = async (u, o) => (/financial_statements/.test(String(u)) ? res({ data: [{ code: 'HPG', fiscalDate: '2026-09-30' }], totalPages: 1 }) : f0(u, o));
   try { r = await call('ve_do_thi', plan({ y_kien: op({ quan_diem: 'Chờ' }) })); } finally { M.call = real; globalThis.fetch = f0; }
-  const v = db.layer.view; eq([v.stance, v.tech, v.fund, v.stop, v.q, v.at, v.day, v.rank.fair, v.rank.lo, v.rank.up, v.miss], ['cho', 'Đoạn một.\nĐoạn hai.', 'Lợi nhuận tăng.', 27.5, 'Q3/2026', db.layer.at, '2026-12-28', 30.13, 11.39, 20.4, undefined]); ok(v.close === db.layer.close && v.atr > 0 && v.atr < 0.1); eq([r.y_kien.quan_diem, r.y_kien.so_hien_canh_bai.gia_tri_hop_ly_dong, r.canh_bao.filter((x) => /y_kien/.test(x))], ['Chờ', 30130, []]);
-  ok(require(path.join(ROOT, 'js/jarvis-view.js')).clean(db.layer), 'web đọc được'); const back = (await call('doc_net_ve', { ma: 'HPG' })).lop_jarvis.y_kien; eq([back.quan_diem, back.co_ban, back.gia_lam_sai, back.ky_so_xep_hang], ['Chờ', 'Lợi nhuận tăng.', 27500, 'Q3/2026']);
+  const v = lastNote().view; eq(db.layer.view, undefined); eq([v.stance, v.tech, v.fund, v.stop, v.q, v.at, v.day, v.rank.fair, v.rank.lo, v.rank.up, v.miss], ['cho', 'Đoạn một.\nĐoạn hai.', 'Lợi nhuận tăng.', 27.5, 'Q3/2026', db.layer.at, '2026-12-28', 30.13, 11.39, 20.4, undefined]); ok(v.close === db.layer.close && v.atr > 0 && v.atr < 0.1); eq([r.y_kien.quan_diem, r.y_kien.so_hien_canh_bai.gia_tri_hop_ly_dong, r.canh_bao.filter((x) => /y_kien/.test(x))], ['Chờ', 30130, []]);
+  ok(VST.jarvisView.clean(lastNote()), 'web đọc được'); const got = await call('doc_net_ve', { ma: 'HPG' }), back = got.y_kien_gan_nhat; eq([back.quan_diem, back.co_ban, back.gia_lam_sai, back.ky_so_xep_hang, got.so_bai_y_kien], ['Chờ', 'Lợi nhuận tăng.', 27500, 'Q3/2026', 1]); ok(/thêm bài mới.*HPG có 1 bài/.test(r.y_kien.da_luu));
 });
-test('ý kiến: nguồn số lỗi thì vẫn lưu và ghi thiếu; thiếu phần cơ bản hoặc quên bài thì nhắc, giữ bài cũ', async () => {
-  const r = await call('ve_do_thi', plan({ y_kien: op({ co_ban: undefined }) })); ok(/Xếp hạng/.test(db.layer.view.miss[0]) && db.layer.view.rank === undefined); ok(r.canh_bao.some((x) => /co_ban/.test(x))); eq(r.y_kien.thieu.length, 1);
-  const q = await call('ve_do_thi', plan(), NOW + 3600000); ok(q.canh_bao.some((x) => /Chưa có y_kien.*giữ bài cũ/.test(x))); eq([db.layer.view.lead, db.layer.view.at < db.layer.at], ['Rẻ nhưng chưa dừng giảm.', true]);
-  const w = await call('ve_do_thi', plan({ y_kien: JSON.stringify(op({ quan_diem: 'mua' })) /* Claude giữ danh sách công cụ cũ gửi dạng chuỗi */ })); eq(db.layer.view.stance, 'mua'); ok(w.canh_bao.some((x) => /cùng chiều/.test(x)));
-  await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq(db.layer, {}); await call('ve_do_thi', plan()); eq(db.layer.view, undefined);
+test('ý kiến: vẽ lại thì thêm bài, bài cũ giữ; sửa bài vừa lưu thì thay; quên bài thì nhắc; nguồn số lỗi vẫn lưu', async () => {
+  const n0 = store.length, r = await call('ve_do_thi', plan({ y_kien: op({ co_ban: undefined }) })); ok(/Xếp hạng/.test(lastNote().view.miss[0]) && lastNote().view.rank === undefined); ok(r.canh_bao.some((x) => /co_ban/.test(x))); eq([r.y_kien.thieu.length, store.length], [1, n0 + 1]);
+  const q = await call('ve_do_thi', plan(), NOW + 3600000); ok(q.canh_bao.some((x) => /Chưa có y_kien/.test(x))); eq([q.y_kien, store.length], [undefined, n0 + 1]);
+  const w = await call('ve_do_thi', plan({ sua_bai_vua_luu: true, y_kien: JSON.stringify(op({ quan_diem: 'mua' })) /* Claude giữ danh sách công cụ cũ gửi dạng chuỗi */ })); eq([lastNote().view.stance, store.length], ['mua', n0 + 1]); ok(w.canh_bao.some((x) => /cùng chiều/.test(x)) && /đã sửa bài/.test(w.y_kien.da_luu));
+  await call('ve_do_thi', { ma: 'HPG', xoa_het: true }); eq([db.layer, store.length], [{}, n0 + 1]); db.full = 'day_ma'; const f = await call('ve_do_thi', plan({ y_kien: op() })); ok(f.canh_bao.some((x) => /CHƯA lưu bài.*100 bài/.test(x)) && db.layer.items.length === 1); db.full = null; db.noNote = true; ok((await call('ve_do_thi', plan({ y_kien: op() }))).canh_bao.some((x) => /CHƯA lưu được bài/.test(x))); db.noNote = false;
+});
+test('lưu câu trả lời từ chat: không đụng nét vẽ, cần câu chủ web bảo lưu; đọc lại có giá sau đó và mức sai', async () => {
+  const n = () => sent.filter((x) => x[0] === 'jarvis_draw').length, d0 = n(), k0 = store.length, a = { ma: 'VNM', cau_hoi: 'mua được chưa', tom_tat: 'Chưa.', noi_dung: '**Một.**\n\nHai.', loi_yeu_cau: 'lưu lên web' };
+  for (const [o, re] of [[{ loi_yeu_cau: '' }, /loi_yeu_cau/], [{ noi_dung: '' }, /noi_dung/], [{ quan_diem: 'bán' }, /quan_diem/], [{ noi_dung: 'a'.repeat(6001) }, /tối đa 6000/], [{ gia_lam_sai: 25 }, /đơn vị/]]) await rejects(call('luu_y_kien', Object.assign({}, a, o)), re); eq(store.length, k0);
+  const r = await call('luu_y_kien', a), x = lastNote('VNM'); eq([x.kind, x.view.body, x.view.ask, x.view.stance, x.view.rank, x.view.ref, n()], ['chat', 'Một.\nHai.', 'mua được chưa', undefined, undefined, { day: '2026-12-28', close: x.view.close }, d0]); ok(/Nét vẽ không đổi/.test(r.ket_qua)); db.full = 'day'; await rejects(call('luu_y_kien', a), /3.000 bài/); db.full = null;
+  const l = series(false, 25), b = l[l.length - 41], v = Object.assign({}, x.view, { stance: 'mua', at: iso(b.t) + 'T09:00:00Z', day: iso(b.t), close: b.c, ref: undefined, stop: b.c * 0.97 }); store.push({ id: 'cu', symbol: 'MWG', at: v.at, kind: 'chat', view: v });
+  const g = await call('doc_y_kien', { ma: 'MWG' }), o = g.bai[0], w = l.slice(-40).find((q) => q.c < v.stop); eq([g.tong_so_bai, o.loai, o.gia_luc_viet, o.noi_dung, o.so_phien_da_qua], [1, 'lưu từ chat', Math.round(b.c * 1000), 'Một.\nHai.', 40]); ok(w, 'dữ liệu thử phải qua mức'); eq(o.muc_sai_da_bi_qua, { ngay: iso(w.t), dong_cua: Math.round(w.c * 1000) }); eq((await call('doc_y_kien', { ma: 'FPT' })).bai, []);
 });
 test('ý kiến cho chỉ số, coin: chỉ kỹ thuật, không hỏi Xếp hạng', async () => {
-  const p = { ma: 'BTC', nhan_dinh: 'x', net: [{ loai: 'muc_ngang', diem: [{ ngay: '2026-11-02', gia: 95000 }], ly_do: 'x' }], y_kien: op({ gia_lam_sai: 99000 }) }, r = await call('ve_do_thi', p), v = db.layer.view; eq([v.fund, v.rank, v.miss, v.stop], [undefined, undefined, undefined, 99000]); ok(r.canh_bao.some((x) => /không có số Xếp hạng/.test(x)));
+  const p = { ma: 'BTC', nhan_dinh: 'x', net: [{ loai: 'muc_ngang', diem: [{ ngay: '2026-11-02', gia: 95000 }], ly_do: 'x' }], y_kien: op({ gia_lam_sai: 99000 }) }, r = await call('ve_do_thi', p), v = lastNote('BTCUSD').view; eq([v.fund, v.rank, v.miss, v.stop], [undefined, undefined, undefined, 99000]); ok(r.canh_bao.some((x) => /không có số Xếp hạng/.test(x)));
 });
 test('ý kiến sai thì chưa vẽ gì: thiếu phần, quan điểm lạ, quá dài, sai đơn vị', async () => {
   const n = sent.filter((x) => x[0] === 'jarvis_draw').length; for (const [o, re] of [[{ quan_diem: 'bán' }, /quan_diem/], [{ ky_thuat: ' ' }, /thiếu ky_thuat/], [{ ket_luan: '' }, /thiếu ket_luan/], [{ co_ban: 'a'.repeat(2601) }, /tối đa 2600/], [{ gia_lam_sai: 27.5 }, /đơn vị/]]) await rejects(call('ve_do_thi', plan({ y_kien: op(o) })), re);
@@ -124,8 +134,8 @@ test('xóa nét của chủ web: phải qua hai bước, có lời đồng ý, �
   await rejects(call('xoa_net_cu', { ma: 'HPG', so: [9], ly_do: 'x' }), /số thứ tự/);
 });
 test('chú thích quyền: đọc là đọc, vẽ là ghi, xóa là phá hủy; mô tả, kết quả đủ trường', async () => {
-  const t = (n) => M.tools.find((x) => x.name === n).annotations; eq([t('doc_nen').readOnlyHint, t('doc_net_ve').readOnlyHint, t('ve_do_thi').readOnlyHint, t('ve_do_thi').destructiveHint, t('xoa_net_cu').readOnlyHint, t('xoa_net_cu').destructiveHint, t('gia_dinh_gia').readOnlyHint], [true, true, false, false, false, true, true]);
-  ok(!/chỉ đọc/.test(M.guide)); for (const n of ['doc_nen', 'doc_net_ve']) { const r = await call(n, { ma: 'HPG' }); ok(r.nguon && Array.isArray(r.thieu), n); ok(JSON.stringify(r).length < 20000, n + ' dài'); }
+  const t = (n) => M.tools.find((x) => x.name === n).annotations; eq([t('doc_nen').readOnlyHint, t('doc_net_ve').readOnlyHint, t('ve_do_thi').readOnlyHint, t('ve_do_thi').destructiveHint, t('luu_y_kien').readOnlyHint, t('doc_y_kien').readOnlyHint, t('xoa_net_cu').readOnlyHint, t('xoa_net_cu').destructiveHint, t('gia_dinh_gia').readOnlyHint], [true, true, false, false, false, true, false, true, true]);
+  ok(!/chỉ đọc/.test(M.guide)); for (const n of ['doc_nen', 'doc_net_ve', 'doc_y_kien']) { const r = await call(n, { ma: 'HPG' }); ok(r.nguon && Array.isArray(r.thieu), n); ok(JSON.stringify(r).length < 20000, n + ' dài'); }
 });
 
 (async () => {

@@ -151,6 +151,7 @@ VST.auth.guard().then(function (ctx) {
     state.legendNarrow = true;
   }
   const cur = () => state.cells[state.active];
+  const jvBars = {};
   let jview = null; // tab Ý kiến Jarvis, chỉ có ở tài khoản quản trị
 
   // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
@@ -222,11 +223,15 @@ VST.auth.guard().then(function (ctx) {
       tab: $('tab-jarvis'), pane: $('jarvis-view'), symbol: function () { return cur().symbol; }, open: function (s) { selectSymbol(s); },
       fmt: function (s, v) { const a = assetOf(s); return VST.fmtPrice(v, a && !a.decimals ? VST.assets.decimalsFor(v) : decOf(s)); },
       name: function (s) { return VST.assets ? VST.assets.display(s) : s; }, stock: function (s) { return !assetOf(s) && !derivatives[s] && /^[A-Z0-9]{3}$/.test(s) && !!VST.universe.info[s]; },
-      // Giá cuối và giá đóng cửa ngày viết theo chính dãy nến đang xem (đã điều chỉnh cổ tức, chia tách).
-      price: function (s, day) {
-        const r = rt.find((x) => x && x.lastClose && x.lastClose.symbol === s), d = rt.find((x) => x && x.dailyBars && x.dailyBars.symbol === s), t = day ? Date.parse(day + 'T00:00:00Z') / 1000 : 0;
-        const b = d && t && d.dailyBars.bars.find((x) => Math.floor(x.time / 86400) * 86400 === t);
-        return { last: r ? r.lastClose.c : null, base: b ? b.close : null };
+      vn: function (s) { return !assetOf(s); },
+      last: function (s) { const r = rt.find((x) => x && x.lastClose && x.lastClose.symbol === s); return r ? r.lastClose.c : null; },
+      // Nến ngày (đã điều chỉnh cổ tức, chia tách): dùng của ô đang mở; đang xem khung khác thì tải riêng, giữ 10 phút.
+      daily: function (s) {
+        const d = rt.find((x) => x && x.dailyBars && x.dailyBars.symbol === s); if (d) return d.dailyBars.bars;
+        const k = jvBars[s]; if (k && Date.now() - k.at < 600000) return k.bars;
+        const e = jvBars[s] = { at: Date.now(), bars: k ? k.bars : null };
+        getBars(s, cfg.timeframes.D).then(function (l) { e.bars = l; jview.render(); }, function () { /* thiếu nến thì bài ghi rõ là chưa xét được */ });
+        return e.bars;
       },
     });
     jview.setVisible(!state.sideCollapsed && state.sideTab === 'jarvis');

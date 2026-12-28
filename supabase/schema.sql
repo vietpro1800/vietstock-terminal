@@ -2012,3 +2012,92 @@ revoke execute on function public.jarvis_drop(text, int[], timestamptz, text, te
 grant execute on function public.jarvis_read(text) to service_role;
 grant execute on function public.jarvis_draw(text, jsonb) to service_role;
 grant execute on function public.jarvis_drop(text, int[], timestamptz, text, text) to service_role;
+
+-- 20. Bài ý kiến của Jarvis theo mã, giữ nhiều bài như dòng bình luận (edge function vst-mcp ghi, dashboard.html đọc: js/jarvis-layer.js, js/jarvis-view.js) --
+--   kind = 've' (viết kèm bản vẽ) hoặc 'chat' (câu trả lời trong chat, chủ web bảo lưu lên web); view = nội dung bài, chỉ máy chủ ghi (jarvis_note).
+-- Giới hạn 100 bài mỗi mã, 3.000 bài tổng cộng (khoảng 20 MB). Đầy thì từ chối bài mới và nói rõ, KHÔNG tự bỏ bài cũ; chủ web xóa từng bài ở tab Jarvis.
+-- Bài viết trước khi có bảng này (nằm ở jarvis_layers.layer.view) đã chép sang một lần ngày 28/12/2026.
+create table if not exists public.jarvis_notes (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  symbol      text not null check (symbol ~ '^[A-Z0-9.^=_-]{1,16}$'),
+  at          timestamptz not null default clock_timestamp(),
+  kind        text not null check (kind in ('ve', 'chat')),
+  view        jsonb not null check (jsonb_typeof(view) = 'object' and length(view::text) <= 24000),
+  updated_at  timestamptz not null default clock_timestamp(),
+  unique (user_id, symbol, at)
+);
+
+create index if not exists jarvis_notes_new on public.jarvis_notes (user_id, updated_at desc);
+
+comment on table public.jarvis_notes is 'Bài ý kiến Jarvis (Claude qua MCP) viết cho từng mã, hiện ở tab Jarvis của Đồ thị kỹ thuật, chỉ tài khoản quản trị.';
+
+alter table public.jarvis_notes enable row level security;
+revoke all on public.jarvis_notes from anon, authenticated;
+grant select, delete on public.jarvis_notes to authenticated;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'jarvis_notes' and policyname = 'Đọc bài Jarvis của mình') then
+    create policy "Đọc bài Jarvis của mình" on public.jarvis_notes for select to authenticated
+      using (user_id = (select auth.uid()) and (select public.is_admin()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'jarvis_notes' and policyname = 'Xóa bài Jarvis của mình') then
+    create policy "Xóa bài Jarvis của mình" on public.jarvis_notes for delete to authenticated
+      using (user_id = (select auth.uid()) and (select public.is_admin()));
+  end if;
+end;
+$$;
+
+-- Lưu một bài. p_fix: thay bài mới nhất của mã nếu bài đó chưa quá 2 giờ (sửa bài vừa đăng). Trả { saved: 'moi' | 'sua' | 'day_ma' | 'day', n: số bài của mã }.
+create or replace function public.jarvis_note(p_symbol text, p_kind text, p_view jsonb, p_fix boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  u uuid := public.jarvis_owner();
+  t timestamptz := (p_view ->> 'at')::timestamptz;
+  k uuid;
+  n int;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('jarvis_notes|' || u::text, 0));
+  select count(*) into n from public.jarvis_notes where user_id = u and symbol = p_symbol;
+  if p_fix then
+    select id into k from public.jarvis_notes where user_id = u and symbol = p_symbol and at > clock_timestamp() - interval '2 hours' order by at desc limit 1;
+    if k is not null then
+      update public.jarvis_notes set at = t, kind = p_kind, view = p_view, updated_at = clock_timestamp() where id = k;
+      return jsonb_build_object('saved', 'sua', 'n', n);
+    end if;
+  end if;
+  if n >= 100 then
+    return jsonb_build_object('saved', 'day_ma', 'n', n);
+  end if;
+  if (select count(*) from public.jarvis_notes where user_id = u) >= 3000 then
+    return jsonb_build_object('saved', 'day', 'n', n);
+  end if;
+  insert into public.jarvis_notes (user_id, symbol, at, kind, view) values (u, p_symbol, t, p_kind, p_view);
+  return jsonb_build_object('saved', 'moi', 'n', n + 1);
+end;
+$$;
+
+-- Các bài mới nhất của một mã, mới trước.
+create or replace function public.jarvis_notes(p_symbol text, p_limit int)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with o as (select public.jarvis_owner() as id)
+  select jsonb_build_object(
+    'total', (select count(*) from public.jarvis_notes n, o where n.user_id = o.id and n.symbol = p_symbol),
+    'notes', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'at', x.at, 'kind', x.kind, 'view', x.view) order by x.at desc)
+      from (select n.* from public.jarvis_notes n, o where n.user_id = o.id and n.symbol = p_symbol order by n.at desc limit least(greatest(p_limit, 1), 20)) x), '[]'::jsonb));
+$$;
+
+revoke execute on function public.jarvis_note(text, text, jsonb, boolean) from public, anon, authenticated;
+revoke execute on function public.jarvis_notes(text, int) from public, anon, authenticated;
+grant execute on function public.jarvis_note(text, text, jsonb, boolean) to service_role;
+grant execute on function public.jarvis_notes(text, int) to service_role;

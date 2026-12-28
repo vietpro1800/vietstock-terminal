@@ -39,4 +39,12 @@ test('luồng thật với máy chủ giả: tải, báo bản mới, xóa nét,
   db.VCB = Object.assign(row({ updated_at: 'v' }), { symbol: 'VCB' }); db.VCB.layer.at = '2026-12-28T12:00:00Z'; await J.poll(); ok(/VCB/.test(notes.join()), notes.join()); eq(J.of('VCB'), null);
   const l = J.studies('HPG', [{ uid: 'mine', id: 'sma', params: {} }]); eq(l.length, 1); eq(J.of('HPG').studies.length, 0);
 });
+test('bài ý kiến: tải theo mã đang mở, báo bài mới từ chat, xem thêm, xóa, bảng lỗi thì nét vẽ vẫn chạy', async () => {
+  const S = require('./jarvis-sample.js'), said = [], bag = Array.from({ length: 11 }, (_, i) => S.note('HPG', S.view({ at: '2026-11-' + String(i + 10) + 'T09:00:00Z' }))); let down = false; const real = S.client([row()], bag);
+  VST.auth = { client: { from: (t) => { if (down && t === 'jarvis_notes') throw new Error('sập'); return real.from(t); } } }; delete require.cache[require.resolve('../js/jarvis-layer.js')]; const K = require('../js/jarvis-layer.js'); VST.ChartView.symbols = () => ['HPG'];
+  await K.start({ button: fakeEl(), symbol: () => 'HPG', notice: (t) => said.push(t), open: nop }); eq([K.notes('HPG').list.length, K.notes('HPG').total, K.newest('HPG').slice(0, 10), said.length], [8, 11, '2026-11-20', 0]); await K.moreNotes('HPG'); eq(K.notes('HPG').list.length, 11);
+  bag.push(S.note('HPG', S.chat({ at: '2026-12-01T09:00:00Z' }), 'chat'), S.note('VCB', S.view())); await K.poll(); eq([K.notes('HPG').total, K.notes('HPG').list[0].kind, K.notes('VCB'), K.written()], [12, 'chat', null, ['VCB', 'HPG']]); ok(/vừa lưu ý kiến VCB, HPG/.test(said.join()), said.join());
+  const id = K.notes('HPG').list[0].id; await K.removeNote('HPG', id); eq([bag.some((x) => x.id === id), K.newest('HPG').slice(0, 10), K.notes('HPG').total], [false, '2026-11-20', 11]); await K.poll(); eq(said.length, 1);
+  down = true; await K.poll(); eq(K.of('HPG').items.length, 2); down = false;
+});
 (async () => { for (const [n, f] of jobs) { try { await f(); pass++; } catch (e) { fail++; console.log('✗ ' + n + '\n  ' + (e.stack || e).split('\n').slice(0, 3).join('\n  ')); } } console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.'); process.exit(fail ? 1 : 0); })();

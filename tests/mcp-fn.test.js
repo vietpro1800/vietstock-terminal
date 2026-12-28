@@ -42,7 +42,7 @@ test('bản cũ: initialize → tools/list → tools/call', async () => {
   let r = (await post(rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'c', version: '1' } }))).body.result;
   eq([r.protocolVersion, r.serverInfo.name, !!r.capabilities.tools, 'resultType' in r], ['2025-06-18', 'thaochi-stock', true, false]);
   eq((await post(rpc('initialize', { protocolVersion: '2024-01-01' }))).body.result.protocolVersion, '2025-11-25');
-  r = (await post(rpc('tools/list'))).body.result; eq(r.tools.map((t) => t.name), ['ket_qua_quy', 'gia_dinh_gia', 'so_cuoi_phien', 'chi_bao_ky_thuat', 'so_hai_tham_lam', 'dai_dinh_gia', 'vi_mo_viet_nam', 'vi_mo_the_gioi', 'lich_kinh_te', 'hang_hoa', 'xep_hang_co_ban', 'danh_muc_gia_lap', 'loc_ma', 'diem_mua', 'mau_hinh', 'doc_nen', 'doc_net_ve', 've_do_thi', 'xoa_net_cu']); eq(r.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['ve_do_thi', 'xoa_net_cu']);
+  r = (await post(rpc('tools/list'))).body.result; eq(r.tools.map((t) => t.name), ['ket_qua_quy', 'gia_dinh_gia', 'so_cuoi_phien', 'chi_bao_ky_thuat', 'so_hai_tham_lam', 'dai_dinh_gia', 'vi_mo_viet_nam', 'vi_mo_the_gioi', 'lich_kinh_te', 'hang_hoa', 'xep_hang_co_ban', 'danh_muc_gia_lap', 'loc_ma', 'diem_mua', 'mau_hinh', 'doc_nen', 'doc_net_ve', 've_do_thi', 'doc_y_kien', 'luu_y_kien', 'xoa_net_cu']); eq(r.tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['ve_do_thi', 'luu_y_kien', 'xoa_net_cu']);
   r = (await post(rpc('tools/call', { name: 'gia_dinh_gia', arguments: { ma: 'AAA' } }, 'x7'))).body; eq(r.id, 'x7');
   const d = JSON.parse(r.result.content[0].text); eq([d.co_phieu[0].ma, d.co_phieu[0].gia_dong, !!r.result.isError], ['AAA', 10500, false]);
   eq((await post(rpc('la'))).body.error.code, -32601); eq((await post(rpc('tools/call', { name: 'xoa' }))).body.error.code, -32602);
@@ -50,7 +50,7 @@ test('bản cũ: initialize → tools/list → tools/call', async () => {
 test('bản 2026-07-28: server/discover, resultType, header lệch, phiên bản lạ', async () => {
   const H = (m, n) => ({ headers: Object.assign({ 'MCP-Protocol-Version': MODERN, 'Mcp-Method': m }, n ? { 'Mcp-Name': n } : {}) });
   let r = (await post(rpc('server/discover', meta()), H('server/discover'))).body.result; eq([r.resultType, r.supportedVersions, r.cacheScope, r._meta[M + 'serverInfo'].name], ['complete', [MODERN], 'private', 'thaochi-stock']);
-  r = (await post(rpc('tools/list', meta()), H('tools/list'))).body.result; eq([r.resultType, r.tools.length, r.ttlMs > 0], ['complete', 19, true]);
+  r = (await post(rpc('tools/list', meta()), H('tools/list'))).body.result; eq([r.resultType, r.tools.length, r.ttlMs > 0], ['complete', 21, true]);
   r = (await post(rpc('tools/call', meta({ name: 'gia_dinh_gia', arguments: { ma: 'AAA' } })), H('tools/call', 'gia_dinh_gia'))).body.result; eq([r.resultType, r.content[0].type, 'ttlMs' in r], ['complete', 'text', false]);
   r = await post(rpc('tools/list', meta()), H('tools/call')); eq([r.status, r.body.error.code], [400, -32020]);
   r = await post(rpc('tools/call', meta({ name: 'gia_dinh_gia', arguments: {} })), H('tools/call', 'so_cuoi_phien')); eq(r.body.error.code, -32020);
@@ -67,7 +67,7 @@ test('đường đọc cơ sở dữ liệu: chỉ các bảng và thư mục ch
   for (const f of [() => H.rest('mcp_keys?select=hash'), () => H.rest('game_state?select=*'), () => H.rest('rpc/mcp_new_key'), () => H.list('la', ''), () => H.file('powerrank', 'files/1-0.xlsx'), () => H.file('powerrank', 'shared/../manifest.json')]) { let e = null; try { await f(); } catch (x) { e = x; } ok(e && /lạ/.test(e.message), String(f)); }
   eq(hits.length, 3);
 });
-test('đường ghi: chỉ ba hàm jarvis_*, gửi khóa máy chủ; chữ ký đổi theo nội dung', async () => {
+test('đường ghi: chỉ các hàm jarvis_* đã khai, gửi khóa máy chủ; chữ ký đổi theo nội dung', async () => {
   const H = VST.mcp.host; hits.length = 0; eq(await H.rpc('jarvis_read', { p_symbol: 'HPG' }), { ok: 1 }); eq([hits[0].method, hits[0].url, hits[0].key], ['POST', '/rest/v1/rpc/jarvis_read', SERVICE]);
   for (const n of ['jarvis_owner', 'mcp_new_key', 'jarvis_read/../mcp_new_key', '']) { let e = null; try { await H.rpc(n, {}); } catch (x) { e = x; } ok(e && /hàm lạ/.test(e.message), n); } eq(hits.length, 1);
   const a = await H.sign('a'); ok(/^[0-9a-f]{64}$/.test(a) && a === await H.sign('a') && a !== await H.sign('b'));
