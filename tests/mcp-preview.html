@@ -7,19 +7,23 @@
   <title>Xem thử số liệu MCP · ThảoChi Stock</title>
 </head>
 <body>
-  <!-- Chạy đúng data.js của máy chủ MCP ngay trong trình duyệt, với số thật từ VNDirect (số công khai, không cần đăng nhập, không qua máy chủ, không có mã bí mật).
-       Mở: tests/mcp-preview.html?tool=ket_qua_quy&ma=VCB | ?tool=gia_dinh_gia&ma=HPG,SSI | ?tool=so_cuoi_phien&ngay=2026-12-25 ; &path=so_chinh chỉ in một phần. -->
+  <!-- Chạy đúng data.js, more.js của máy chủ MCP ngay trong trình duyệt, với số thật từ VNDirect (số công khai, không cần đăng nhập, không qua máy chủ, không có mã bí mật).
+       Các công cụ vĩ mô, hàng hóa, Xếp hạng cơ bản, danh mục giả lập đọc kho dữ liệu nên chỉ chạy trên máy chủ; Vietcap chặn trình duyệt nên dai_dinh_gia ở đây dùng nguồn VNDirect.
+       Mở: tests/mcp-preview.html?tool=ket_qua_quy&ma=VCB | ?tool=gia_dinh_gia&ma=HPG,SSI | ?tool=so_cuoi_phien&ngay=2026-12-25 | ?tool=so_hai_tham_lam | ?tool=chi_bao_ky_thuat&ma=HPG&chi_bao=rsi ; &path=so_chinh chỉ in một phần. -->
   <p id="st">Đang tải…</p>
   <pre id="out" style="white-space:pre-wrap;font-size:12px"></pre>
-  <script>['../js/exchanges', '../js/universe', '../js/flow', '../supabase/functions/vst-mcp/data'].forEach((f) => document.write('<script src="' + f + '.js?t=' + Date.now() + '"><\/script>'));</script>
   <script>
-    (function () {
-      const q = new URLSearchParams(location.search), a = {}, t0 = performance.now(), $ = (i) => document.getElementById(i);
+    (async function () {
+      const q = new URLSearchParams(location.search), a = {}, $ = (i) => document.getElementById(i);
       q.forEach((v, k) => { if (k !== 'tool' && k !== 'path') a[k] = v; });
-      VST.mcp.call(q.get('tool') || 'so_cuoi_phien', a).then((r) => {
+      try {
+        // Nạp đúng danh sách file mà máy chủ nạp (đọc từ index.ts), bản đang có trên web.
+        const src = await (await fetch('../supabase/functions/vst-mcp/index.ts?t=' + Date.now())).text();
+        for (const m of src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
+        const t0 = performance.now(), r = await VST.mcp.call(q.get('tool') || 'so_cuoi_phien', a);
         const s = JSON.stringify(r), part = (q.get('path') || '').split('.').filter(Boolean).reduce((o, k) => (o == null ? o : o[k]), r);
         $('st').textContent = 'Xong sau ' + Math.round(performance.now() - t0) + ' ms, dài ' + s.length + ' ký tự.'; $('out').textContent = JSON.stringify(part);
-      }, (e) => { $('st').textContent = 'Lỗi: ' + e.message; });
+      } catch (e) { $('st').textContent = 'Lỗi: ' + e.message; }
     })();
   </script>
 </body>
