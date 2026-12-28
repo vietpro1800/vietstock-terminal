@@ -11,7 +11,7 @@
 </head>
 <body class="dash fa">
   <!-- Trang thử lớp hình Jarvis, không đăng nhập, không máy chủ: nến thật VNDirect (?s=HPG, mặc định) hoặc nến giả (?demo=1); nét vẽ mẫu đặt theo đỉnh đáy của chính dãy nến.
-       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?old=1 kịch bản kiểu cũ (3 điểm, lưu nét đứt) để xem bản vẽ trước đây còn hiện đúng; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?st=sqz,weis chỉ báo Jarvis chọn (mặc định rsi); ?mine=bubble,macd chỉ báo người dùng đang bật; ?oldh=1 giả máy từng kéo khung RSI cao 260px; ?again=1 Jarvis vẽ rồi người dùng khóa mọi nét, sau đó Jarvis vẽ lại hai lần (nét cũ phải được thay); ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
+       ?hpg=1 bản vẽ mẫu gọn của HPG phiên 28/12/2026 (nến cắt tới phiên đó), như Jarvis gửi; ?old=1 kịch bản kiểu cũ (3 điểm, lưu nét đứt) để xem bản vẽ trước đây còn hiện đúng; ?all=1 vẽ mọi loại nét cùng lúc chỉ để soi lỗi, không phải bản vẽ thật; ?st=sqz,weis chỉ báo Jarvis chọn (mặc định rsi); ?mine=bubble,macd chỉ báo người dùng đang bật; ?oldh=1 giả máy từng kéo khung RSI cao 260px; ?drag=1 kéo thử một vùng giá xem nhãn đổi theo; ?again=1 Jarvis vẽ rồi người dùng khóa mọi nét, sau đó Jarvis vẽ lại hai lần (nét cũ phải được thay); ?theme=light|dark; ?w=390 thu hẹp khung như điện thoại; ?tf=W|60 đổi khung. Nét người dùng vẽ ở đây lưu theo mã giả "THU" nên không đụng hình thật. -->
   <main class="fa-layout"><section class="fa-main panel" id="box">
     <div class="fa-toolbar"><button id="jarvis-btn" type="button" class="fa-ind-btn fa-auto-btn" hidden>Jarvis <b class="ca-count" hidden></b></button></div>
     <div class="fa-body"><div id="draw-tools" class="fa-tools draw-tools"></div><div id="chart-grid" class="fa-grid" data-layout="1"></div></div>
@@ -89,6 +89,16 @@
           J.demo(Object.assign({}, base, { layer: Object.assign({}, base.layer, { at: 'lan' + k, items: next, gone: gone.slice() }) }), { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: () => {}, notice: () => {} }); VST.ChartView.sweepReplaced(SYM); await wait(1500);
           const e = document.getElementById('notice'); e.hidden = false; e.textContent = 'Lần vẽ lại ' + k + ': trước đó đã khóa ' + locked + ' nét; nay còn ' + view.chart.getOverlays({ groupId: 'drawings' }).length + ' nét cũ, ' + view.chart.getOverlays({ groupId: G }).length + ' nét mới.';
         }
+      }
+      // ?drag=1: chuột giả bấm rồi kéo cạnh trên của vùng giá đầu tiên: chỉ chạm thì vẫn là nét Jarvis, kéo thì giá trong nhãn đổi theo.
+      if (Q.get('drag')) {
+        const wait = (t) => new Promise((f) => setTimeout(f, t)), dom = view.chart.getDom('candle_pane', 'main'), info = () => { const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0]; return (o.groupId === 'drawings' ? 'nét người dùng' : 'nét Jarvis') + ' “' + o.extendData.text + '”'; };
+        const pull = async (dy) => {
+          const o = view.chart.getOverlays({ name: 'vstAutoZone' })[0], c = view.chart.convertToPixel(o.points, { paneId: 'candle_pane' }), b = dom.getBoundingClientRect(), x = b.left + (c[0].x + c[1].x) / 2, y = b.top + Math.min(c[0].y, c[1].y);
+          const fire = (el, t, yy) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, clientX: x, clientY: yy }));
+          fire(dom, 'mousemove', y); await wait(50); fire(dom, 'mousedown', y); for (let i = 1; i <= 8 && dy; i++) { fire(document.documentElement, 'mousemove', y + dy * i / 8); await wait(20); } fire(document.documentElement, 'mouseup', y + dy); await wait(300); return info();
+        };
+        await wait(1200); const e = document.getElementById('notice'), t = [info(), await pull(0), await pull(60)]; e.hidden = false; e.textContent = 'Lúc đầu: ' + t[0] + '. Chỉ chạm: ' + t[1] + '. Kéo xuống: ' + t[2] + '.';
       }
       if (Q.get('panel')) document.getElementById('jarvis-btn').click();
     })();
