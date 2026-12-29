@@ -22,15 +22,18 @@
 
   // ---------- Các mục ----------
   const TONE = { up: 'tích cực', down: 'tiêu cực', ref: 'trung tính' };
-  async function mHealth(a, now) {
-    const h = await health(now), r = h.res, H = VST.marketHealth; if (!r) return null; const f = function (x) { return x && { so_phien: x.n, loi_suat_vnindex_tb_10_phien_sau_pct: pct(x.avg) }; };
-    return { phien: r.last.date, diem: r.last.score, vung: r.zone.label, ty_trong_co_phieu_tham_khao: r.zone.alloc, goi_y: r.zone.advice, diem_5_phien_truoc: r.prev ? r.prev.score : null, tung_phan: H.PARTS.map(function (p) { const v = r.last.parts[p[0]]; return { phan: p[1], trong_so_pct: p[2] * 100, diem: v == null ? null : rnd(v, 0), dien_giai: H.describe(p[0], r.last) }; }),
+  async function mHealth(a, now) { return healthView(a, (await health(now)).res); }
+  async function mTiming(a, now) { return timingView((await health(now)).timing, 'vnindex'); }
+  // Ba bảng dưới dùng chung cho thị trường Mỹ, Coin (world.js).
+  function healthView(a, r, ix) {
+    const H = VST.marketHealth; if (!r) return null; const f = function (x) { return x && { so_phien: x.n, loi_suat_chi_so_tb_10_phien_sau_pct: pct(x.avg) }; };
+    return { phien: r.last.date, diem: r.last.score, vung: r.zone.label, ty_trong_co_phieu_tham_khao: r.zone.alloc, goi_y: r.zone.advice, diem_5_phien_truoc: r.prev ? r.prev.score : null, tung_phan: H.PARTS.map(function (p) { const v = r.last.parts[p[0]]; return { phan: ix ? p[1].replace('VN-Index', ix) : p[1], trong_so_pct: p[2] * 100, diem: v == null ? null : rnd(v, 0), dien_giai: H.describe(p[0], r.last) }; }),
       dien_bien: r.days.slice(-K.count(a.so_phien, 20, 120)).map(function (d) { return [d.date, d.score]; }), trong_lich_su_330_phien: { khi_diem_tu_60: f(r.check.high), khi_diem_duoi_40: f(r.check.low) } };
   }
-  async function mTiming(a, now) {
-    const h = await health(now), T = VST.marketTiming, d = h.timing.days, l = d[d.length - 1], st = T.stats(h.timing), g = function (x) { return x && { so_phien: x.n, loi_suat_tb_20_phien_sau_pct: pct(x.avg, 2), ty_le_tang_pct: pct(x.win) }; };
-    return { phien: K.dayOf(l.time), vnindex: rnd(l.close), trang_thai: T.STATE[l.state], goi_y: T.ADVICE[l.state], so_ngay_phan_phoi_trong_25_phien: l.dist, cac_ngay_phan_phoi: d.filter(function (x) { return x.active; }).map(function (x) { return K.dayOf(x.time); }), ngay_thu_may_cua_nhip_hoi: l.rally || null,
-      doi_trang_thai_gan_day: h.timing.events.slice(-8).reverse().map(function (e) { return { ngay: K.dayOf(e.time), vnindex: rnd(e.close), sang: T.STATE[e.to], vi: e.why }; }), kiem_chung: st ? { tu: K.dayOf(st.from), tang_xac_nhan: g(st.up), chiu_ap_luc: g(st.press), dieu_chinh: g(st.corr), theo_nhip: { loi_nhuan_pct: pct(st.timed.ret), sut_giam_lon_nhat_pct: pct(st.timed.dd) }, mua_va_giu: { loi_nhuan_pct: pct(st.hold.ret), sut_giam_lon_nhat_pct: pct(st.hold.dd) } } : null };
+  function timingView(res, ix) {
+    const T = VST.marketTiming, d = res.days, l = d[d.length - 1], st = T.stats(res), g = function (x) { return x && { so_phien: x.n, loi_suat_tb_20_phien_sau_pct: pct(x.avg, 2), ty_le_tang_pct: pct(x.win) }; };
+    return { phien: K.dayOf(l.time), chi_so: ix === 'vnindex' ? 'VN-Index' : ix, diem_chi_so: rnd(l.close), trang_thai: T.STATE[l.state], goi_y: T.ADVICE[l.state], so_ngay_phan_phoi_trong_25_phien: l.dist, cac_ngay_phan_phoi: d.filter(function (x) { return x.active; }).map(function (x) { return K.dayOf(x.time); }), ngay_thu_may_cua_nhip_hoi: l.rally || null,
+      doi_trang_thai_gan_day: res.events.slice(-8).reverse().map(function (e) { return { ngay: K.dayOf(e.time), diem: rnd(e.close), sang: T.STATE[e.to], vi: e.why }; }), kiem_chung: st ? { tu: K.dayOf(st.from), tang_xac_nhan: g(st.up), chiu_ap_luc: g(st.press), dieu_chinh: g(st.corr), theo_nhip: { loi_nhuan_pct: pct(st.timed.ret), sut_giam_lon_nhat_pct: pct(st.timed.dd) }, mua_va_giu: { loi_nhuan_pct: pct(st.hold.ret), sut_giam_lon_nhat_pct: pct(st.hold.dd) } } : null };
   }
   async function mBreadth(a, now) {
     const b = await board(now), t = await daily(now, '20d').catch(function () { return null; }), q = VST.overview.liquidity(b.by, t && t.daily, b.date, 20), o = {}, f = function (x, l) { return { tang: x.up, giam: x.down, dung_gia: x.flat, tran: x.ceil, san: x.floor, co_giao_dich: x.total, niem_yet: x.listed, gtgd_ty: ty(x.value), so_trung_binh_20_phien_lan: l ? rnd(l.ratio) : null }; };
@@ -40,9 +43,13 @@
     return Object.assign({ phien: b.date }, o);
   }
   async function mAdv(a, now) {
-    const x = await adv(now), A = VST.breadthAdv, ex = K.oneOf(a.san, ['tat_ca', 'hose', 'hnx', 'upcom'], 'tat_ca', 'San'), g = ex === 'tat_ca' ? 'all' : ex, s = A.series(x.cnt, g, { hl: 250 }), h = A.series(x.cnt, g, { hl: 20 }), i = s.dates.length - 1, ix = A.alignIndex(s.dates, x.m.index), n = K.count(a.so_phien, 20, 120);
-    return { phien: s.dates[i], san: A.NAMES[g], tang: s.adv[i], giam: s.dec[i], duong_tang_giam: s.ad[i], mcclellan: rnd(s.mcc[i], 1), mcclellan_tong: rnd(s.sum[i], 0), ema10_ty_le_ma_tang_pct: rnd(s.thrust[i], 1), dinh_52_tuan: s.hi[i], day_52_tuan: s.lo[i], dinh_20_phien: h.hi[i], day_20_phien: h.lo[i], tren_ma20_pct: rnd(s.ma[20][i], 1), tren_ma50_pct: rnd(s.ma[50][i], 1), tren_ma200_pct: rnd(s.ma[200][i], 1),
-      nhan_xet: A.reading(s, ix, 'VN-Index').map(function (r) { return r.text + ' (' + TONE[r.tone] + ')'; }), dien_bien: { cot: ['ngày', 'VN-Index', 'đường tăng/giảm', 'McClellan', 'đỉnh 52 tuần', 'đáy 52 tuần', '% trên MA50'], dong: s.dates.slice(-n).map(function (d, j) { const k = s.dates.length - Math.min(n, s.dates.length) + j; return [d, rnd(ix[k]), s.ad[k], rnd(s.mcc[k], 1), s.hi[k], s.lo[k], rnd(s.ma[50][k], 1)]; }) } };
+    const x = await adv(now), ex = K.oneOf(a.san, ['tat_ca', 'hose', 'hnx', 'upcom'], 'tat_ca', 'San'), g = ex === 'tat_ca' ? 'all' : ex;
+    return advView(a, x.cnt, x.m.index, g, VST.breadthAdv.NAMES[g], 'VN-Index');
+  }
+  function advView(a, cnt, index, g, ten, ixTen) {
+    const A = VST.breadthAdv, s = A.series(cnt, g, { hl: 250 }), h = A.series(cnt, g, { hl: 20 }), i = s.dates.length - 1, ix = A.alignIndex(s.dates, index), n = K.count(a.so_phien, 20, 120);
+    return { phien: s.dates[i], pham_vi: ten, tang: s.adv[i], giam: s.dec[i], duong_tang_giam: s.ad[i], mcclellan: rnd(s.mcc[i], 1), mcclellan_tong: rnd(s.sum[i], 0), ema10_ty_le_ma_tang_pct: rnd(s.thrust[i], 1), dinh_52_tuan: s.hi[i], day_52_tuan: s.lo[i], dinh_20_phien: h.hi[i], day_20_phien: h.lo[i], tren_ma20_pct: rnd(s.ma[20][i], 1), tren_ma50_pct: rnd(s.ma[50][i], 1), tren_ma200_pct: rnd(s.ma[200][i], 1),
+      nhan_xet: A.reading(s, ix, ixTen).map(function (r) { return r.text + ' (' + TONE[r.tone] + ')'; }), dien_bien: { cot: ['ngày', ixTen, 'đường tăng/giảm', 'McClellan', 'đỉnh 52 tuần', 'đáy 52 tuần', '% trên MA50'], dong: s.dates.slice(-n).map(function (d, j) { const k = s.dates.length - Math.min(n, s.dates.length) + j; return [d, rnd(ix[k]), s.ad[k], rnd(s.mcc[k], 1), s.hi[k], s.lo[k], rnd(s.ma[50][k], 1)]; }) } };
   }
   async function mMa(a, now) {
     const m = await K.market(now), B = VST.maBreadth, r = await K.memo('mab|' + m.last, 6 * HOUR, async function () { return B.compute(m.store, { days: 120 }); }), i = r.dates.length - 1, o = {}, n = K.count(a.so_phien, 20, 120);
@@ -193,7 +200,7 @@
     return { so_tin: l.length, tin: l.slice(0, n).map(function (x) { const r = K.newsRow(x); delete r.id; return r; }), chuyen_muc: Object.keys(CAT), bao: ids, thieu: miss, luu_y: ['Chỉ có tiêu đề, tóm tắt và link do các báo phát qua RSS, không có toàn văn. Nội dung là của các báo.'], nguon: 'RSS VnEconomy, CafeF, Vietstock, Investing, Bloomberg, Reuters (qua Google Tin tức) và kho tin tổng hợp, như trang Đọc báo' };
   }
 
-  Object.assign(K, { board: board, health: health, feeling: feeling, sectorOf: sectorOf, avgValue: avgValue, MARKET_MUC: names });
+  Object.assign(K, { board: board, health: health, feeling: feeling, sectorOf: sectorOf, avgValue: avgValue, MARKET_MUC: names, healthView: healthView, timingView: timingView, advView: advView });
   const int = function (d, max) { return { type: 'integer', minimum: 1, maximum: max, description: d }; };
   M.add([{ name: 'thi_truong', title: 'Thị trường Việt Nam', run: marketTool,
     description: 'Mọi thẻ cả thị trường chứng khoán Việt Nam của web. Chọn bằng muc (nhiều mục cách nhau dấu phẩy, tối đa 8): ' + names.map(function (k) { return k + ' = ' + MUC[k][0]; }).join('; ') + '.',
