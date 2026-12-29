@@ -138,7 +138,7 @@
   async function mBottom(a, now) { // nhóm ngành sau đáy cần giá từng mã từ 2013 nên tính sẵn trong bottoms-data.js; vị trí hiện tại tính ngay
     const m = await K.market(now), B = VST.bottoms, d = M.bottoms, k = K.oneOf(a.muc_giam, ['20', '15'], '20', 'Mức giảm'), c = m.index.map(function (b) { return b.close; }), hi = Math.max.apply(null, c), last = c[c.length - 1], at = function (i) { return K.dayOf(m.index[i].time); };
     return { phien: m.last, vnindex: rnd(last), dinh_cao_nhat: { ngay: at(c.indexOf(hi)), diem: rnd(hi), dang_thap_hon_pct: pct(last / hi - 1) }, muc_coi_la_day_lon: 'giảm từ ' + k + '% rồi tăng từ ' + k + '%', cac_day: B.find(c, k / 100, k / 100).map(function (e) { return { dinh: at(e.peak), day: at(e.low), diem_day: rnd(c[e.low]), giam_pct: pct(e.fall), tang_sau_do_pct: pct(e.rise), da_xac_nhan: e.confirmed }; }),
-      nganh_sau_day: d && d.sets[k] ? Object.assign({ tinh_luc: d.at, cach_tinh: d.note }, d.sets[k]) : null };
+      nganh_sau_day: d && d.sets[k] ? { tinh_den: d.at, cach_tinh: d.note, gop_cac_day: d.sets[k].gop_cac_day, tung_day: d.sets[k].tung_day.map(function (e) { const sau = {}; Object.keys(e.sau).forEach(function (t) { const o = e.sau[t].nganh_tang_pct, name = Object.keys(o), cut = function (l) { return l.reduce(function (x, s) { x[s] = o[s]; return x; }, {}); }; sau[t] = { vnindex_pct: e.sau[t].vnindex_pct, dan_dau: cut(name.slice(0, 5)), yeu_nhat: cut(name.slice(-3)) }; }); return Object.assign({}, e, { sau: sau }); }) } : null };
   }
 
   const MUC = {

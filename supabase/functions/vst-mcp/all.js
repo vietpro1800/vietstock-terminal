@@ -119,6 +119,7 @@ import './web.js';
 import './stock.js';
 import './buy.js';
 import './market.js';
+import './bottoms-data.js';
 import './lab.js';
 import './quant.js';
 import './own.js';
