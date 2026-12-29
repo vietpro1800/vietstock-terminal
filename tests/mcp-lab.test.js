@@ -4,7 +4,7 @@ const F = require('./mcp-fake.js'), { test, call, eq, ok, near, rejects, shape, 
 const one = async (ma, muc, a) => { const r = shape(await call('phan_tich_ma', Object.assign({ ma, muc }, a))); return r[muc] || (() => { throw new Error(ma + ' thiếu ' + muc + ': ' + r.thieu.join(' | ')); })(); };
 const ALL = 'kham_nhanh,mua_vu,roi_sao_nua,lich_su_lap_lai,ho_so_rui_ro,kenh_dai_han,trong_phien,vi_sao,dem_qua,dinh_gia,ai_art,mau_hinh'.split(',');
 
-test('mọi mục chạy được với mã Việt Nam, danh sách mục khớp', async () => { for (const k of ALL) await one('HPG', k); const r = await call('phan_tich_ma', { ma: 'HPG' }); eq(r.cac_muc_khac.length, ALL.length - 1); ok(r.kham_nhanh.length >= 5); await rejects(call('phan_tich_ma', { ma: 'HPG', muc: ALL.join(',') }), /tối đa 6/); });
+test('mọi mục chạy được với mã Việt Nam, danh sách mục khớp', async () => { for (const k of ALL) await one('HPG', k); const r = await call('phan_tich_ma', { ma: 'HPG' }); eq(r.cac_muc_khac.length, ALL.length); ok(r.kham_nhanh.length >= 5); await rejects(call('phan_tich_ma', { ma: 'HPG', muc: ALL.join(',') }), /tối đa 6/); });
 test('mã Mỹ, coin, vàng, Forex, vàng SJC, dầu, chỉ số', async () => {
   for (const s of ['AAPL', 'BTC', 'XAUUSD', 'EURUSD', 'VNINDEX', 'XAUSJC', 'USOIL']) for (const k of ['kham_nhanh', 'mua_vu', 'roi_sao_nua', 'ho_so_rui_ro', 'kenh_dai_han', 'ai_art']) await one(s, k);
   for (const s of ['AAPL', 'BTC']) for (const k of ['trong_phien', 'mau_hinh', 'lich_su_lap_lai']) await one(s, k); await one('AAPL', 'vi_sao');

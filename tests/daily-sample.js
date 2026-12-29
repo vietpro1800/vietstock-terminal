@@ -11,6 +11,7 @@ function series(s) {
 const net = { empty: false, calls: 0 };
 globalThis.fetch = async (u) => {
   u = decodeURIComponent(String(u)); net.calls++; const res = (data) => ({ ok: true, json: async () => ({ data }) });
+  if (u.includes('vnmarket_prices')) return res(series('VCB').map((b) => ({ code: 'VNINDEX', date: b.date, close: b.adClose * 50 })));
   let m = /floor:(\w+)~date:([\d-]+)/.exec(u);
   if (m) return res(net.empty || !DATES.includes(m[2]) ? [] : ALL.filter((s) => U[s].exchange === m[1].toLowerCase()).map((s) => { const b = series(s).find((y) => y.date === m[2]); return { code: s, type: 'STOCK', close: b.adClose, nmVolume: b.nmVolume, nmValue: b.nmVolume * b.adClose * 1000 }; }));
   m = /code:([A-Z0-9,]+)~date:gte:([\d-]+)~date:lte:([\d-]+)/.exec(u);
