@@ -20,6 +20,7 @@
         ban_tin: () => one('ban_tin', 'loai', 'phien tuan truoc_phien bao_cao').concat('doc_bao'),
         lab: () => one('phan_tich_ma', 'muc', 'kham_nhanh mua_vu roi_sao_nua lich_su_lap_lai ho_so_rui_ro kenh_dai_han trong_phien vi_sao dem_qua dinh_gia ai_art mau_hinh', '~ma=HPG'),
         lab2: () => ['phan_tich_nhieu_ma~cong_cu=tuong_quan~ma=HPG,VCB,FPT', 'phan_tich_nhieu_ma~cong_cu=toi_uu_danh_muc~ma=HPG,VCB,FPT,MWG', 'phan_tich_nhieu_ma~cong_cu=cap_ma~ma=VCB,BID', 'phan_tich_nhieu_ma~cong_cu=dua_tai_san', 'phan_tich_nhieu_ma~cong_cu=phan_bo_tai_san', 'tinh_toan~phep=khoi_luong_lenh~ma=HPG~von=100000000', 'tinh_toan~phep=tich_san~ma=VNINDEX', 'phan_tich_ma~ma=BTC~muc=kenh_dai_han', 'phan_tich_ma~ma=XAUUSD~muc=kham_nhanh', 'phan_tich_ma~ma=XAUSJC~muc=kham_nhanh', 'phan_tich_ma~ma=EURUSD~muc=mua_vu'],
+        quant: () => ['chay_chien_luoc~ma=HPG~chien_luoc=breakout', 'chay_chien_luoc~ma=VN30~chien_luoc=turtle1~so_nam=5', 'chay_chien_luoc~viec=xep_hang~ma=HPG', 'chay_chien_luoc~viec=toi_uu~ma=HPG~chien_luoc=maCross~so_nam=5', 'chay_chien_luoc~viec=xoay_vong~nhan_to=momentum:50;lowvol:50', 'chay_chien_luoc~viec=bao_hieu', 'chay_chien_luoc~viec=phai_sinh', 'chay_chien_luoc~ma=BTC~chien_luoc=supertrend', 'chay_chien_luoc~ma=XAUUSD~chien_luoc=maCross', 'chay_chien_luoc~viec=danh_sach'],
       };
       try {
         const src = await (await fetch('../supabase/functions/vst-mcp/index.ts?t=' + Date.now())).text();
