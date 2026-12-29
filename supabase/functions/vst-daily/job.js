@@ -10,7 +10,8 @@
 //   diem    bảng điểm phiên cuối (đủ đặc điểm), điểm 61 phiên của từng mã, sổ điểm mua 60 phiên, lãi quý và P/E: để vst-mcp chạy Kiểm trước khi mua (js/pre-buy.js) mà không phải tải cả rổ
 //   tkmau   thống kê từng mẫu hình trên cả nhóm mã sôi động (VST.patterns.Market, tab Mẫu nào hiệu quả)
 //   thu     chạy thử danh mục mua theo mẫu hình (VST.patternSim, tab Chạy thử) với thiết lập mặc định của trang
-//   diem, tkmau, thu là phần phụ: mỗi phần thử tối đa 2 lần (dấu <tên>x1, <tên>x2 ghi trước khi chạy), vẫn hỏng thì bỏ qua để các phần chính không bị kẹt.
+//   kcw     các lần mua chứng quyền trong ~400 ngày để kiểm chứng "mua kiểu nào thì có lãi" (VST.cwStudy, tab Kiểm chứng của trang Chứng quyền & Phái sinh)
+//   diem, tkmau, thu, kcw là phần phụ: mỗi phần thử tối đa 2 lần (dấu <tên>x1, <tên>x2 ghi trước khi chạy), vẫn hỏng thì bỏ qua để các phần chính không bị kẹt.
 //   xong    tóm tắt; có phần này thì vst-mcp mới đọc phiên đó
 // Chỉ đọc nguồn công khai VNDirect. Chạy được ở Deno (index.ts) và Node (tests/daily-job.test.js).
 (function (root) {
@@ -191,6 +192,29 @@
     return { rows: { thu: JSON.stringify({ cfg: Object.assign({}, cfg, { index: !!cfg.index }), ma: items.length, runs: runs }) }, note: runs.length + ' bộ luật' };
   }
 
+  // Tab Kiểm chứng của trang Chứng quyền & Phái sinh (js/cw-study-view.js): cả thị trường CW ~400 ngày, đã trừ phí, thuế, không cắt lỗ. Chỉ giữ lần mua ở mã khớp trung bình từ 50 triệu một phiên (mặc định của trang).
+  // r = 'ngày,mã,nhóm của 9 yếu tố,lãi sau 3,5,10,20 phiên (phần nghìn)' cách nhau dấu ;. t = mã có khớp ở phiên cuối.
+  const CWMIN = 5e7;
+  async function warrants(ds) {
+    const C = VST.cwStudy, W = VST.warrants, cfg = VST.config.warrants, from = new Date(Date.parse(ds.day + 'T00:00:00Z') - cfg.studyDays * DAY).toISOString().slice(0, 10), enc = encodeURIComponent, sec = function (d) { return Date.parse(d + 'T00:00:00Z') / 1000; };
+    const l = await rowsOf('derivatives?size=5000&fields=code,cwType,issuer,exercisePrice,exerciseRatio,expiryDate,lastTradingDate,firstTradingDate,underlyingAsset&q=' + enc('derType:CW~lastTradingDate:gte:' + ds.day));
+    const map = W.parseSsi({ data: l.map(function (r) { return { stockSymbol: r.code, underlyingSymbol: r.underlyingAsset, issuerName: r.issuer, coveredWarrantType: r.cwType, exercisePrice: r.exercisePrice, exerciseRatio: r.exerciseRatio, maturityDate: r.expiryDate, lastTradingDate: r.lastTradingDate, firstTradingDate: r.firstTradingDate }; }) }).terms;
+    const terms = Object.keys(map).map(function (k) { return map[k]; }).filter(function (t) { return t.type !== 'P' && !(t.first && t.first > ds.day); }), us = Array.from(new Set(terms.map(function (t) { return t.under; }))), known = {}; terms.forEach(function (t) { known[t.sym] = 1; });
+    if (terms.length < 50) throw new Error('thiếu điều khoản chứng quyền: ' + terms.length);
+    const cut = []; for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(ds.day + 'T00:00:00Z'); t += 50 * DAY) cut.push([new Date(t).toISOString().slice(0, 10), new Date(Math.min(t + 49 * DAY, Date.parse(ds.day + 'T00:00:00Z'))).toISOString().slice(0, 10)]);
+    const cw = {}, under = {}; let next = 0;
+    await Promise.all([1, 2, 3].map(async function () { while (next < cut.length) { const c = cut[next++]; (await rowsOf('derivative_prices?size=20000&fields=code,date,open,close,nmVolume&q=' + enc('type:CW~date:gte:' + c[0] + '~date:lte:' + c[1]))).forEach(function (o) { if (known[o.code] && +o.close > 0) (cw[o.code] = cw[o.code] || []).push({ time: sec(o.date), open: +o.open || 0, close: +o.close, volume: +o.nmVolume || 0 }); }); } }));
+    const ub = await rowsOf('stock_prices?size=' + us.length * 400 + '&fields=code,date,adOpen,adClose&q=' + enc('code:' + us.join(',') + '~date:gte:' + new Date(Date.parse(from + 'T00:00:00Z') - 130 * DAY).toISOString().slice(0, 10) + '~date:lte:' + ds.day));
+    ub.forEach(function (o) { if (+o.adClose > 0) (under[o.code] = under[o.code] || []).push({ time: sec(o.date), open: +o.adOpen, close: +o.adClose, volume: 1 }); });
+    const asc = function (a, b) { return a.time - b.time; }; [cw, under].forEach(function (m) { Object.keys(m).forEach(function (k) { m[k].sort(asc); }); });
+    if (!Object.keys(cw).some(function (k) { return cw[k].some(function (b) { return b.open > 0; }); })) throw new Error('nguồn không có giá mở cửa chứng quyền');
+    const set = C.build({ terms: terms, bars: cw, under: under }, { rate: cfg.rate }), R = C.HOLDS.map(function (h) { return C.returns(set, { hold: h, stop: 0, fee: cfg.fee, tax: cfg.tax, minValue: CWMIN }); });
+    const G = C.FACTORS.map(function (f) { const o = {}; f.groups.forEach(function (g, i) { o[g[0]] = i; }); return [f.id, o]; }), code = function (x) { return G.map(function (g) { const i = g[1][x.g[g[0]]]; return i == null ? '-' : i; }).join(''); };
+    const days = Array.from(new Set(set.rows.map(function (x) { return x.day; }))).sort(function (a, b) { return a - b; }), di = {}, syms = [], si = {}, out = []; days.forEach(function (d, i) { di[d] = i; });
+    set.rows.forEach(function (x, i) { const r = R.map(function (q) { return q[i] == null ? '' : Math.round(q[i] * 1000); }); if (r[0] === '') return; if (si[x.sym] == null) { si[x.sym] = syms.length; syms.push(x.sym); } out.push(di[x.day] + ',' + si[x.sym] + ',' + code(x) + ',' + r.join(',')); });
+    return { rows: { kcw: JSON.stringify({ day: ds.day, from: from, min: CWMIN, count: set.count, holds: C.HOLDS, days: days, syms: syms, r: out.join(';'), t: C.today(set, {}, CWMIN).map(function (x) { return [x.sym, code(x), x.price, Math.round(x.avgValue / 1e5) / 10, x.days]; }) }) }, note: out.length + ' lần mua, ' + set.count + ' mã' };
+  }
+
   function finish(ds, parts) {
     const P = VST.patterns, mau = {}; P.LIST.forEach(function (p) { mau[p.id] = [p.label, p.group, p.dir]; });
     return { rows: { xong: JSON.stringify({ day: ds.day, san: ds.san, ma: ds.groups.reduce(function (n, g) { return n + g.length; }, 0), c: ds.groups.length, m: ds.m, hot: ds.groups.slice(0, ds.m).reduce(function (n, g) { return n + g.length; }, 0), mau: mau, nhom: P.GROUPS.map(function (g) { return [g.id, g.label]; }), phan: parts.length }) }, note: 'đủ' };
@@ -203,11 +227,11 @@
     if (has('xong')) return null; if (!has('ds') || !ds) return 'ds';
     if (!has('quant')) return 'quant'; if (want('diem')) return 'diem';
     for (let k = 0; k < ds.groups.length; k++) if (!has('c' + k)) return 'c' + k;
-    if (want('tkmau')) return 'tkmau'; if (want('thu')) return 'thu';
+    if (want('tkmau')) return 'tkmau'; if (want('thu')) return 'thu'; if (want('kcw')) return 'kcw';
     return 'xong';
   }
   // Dấu cần ghi trước khi chạy một phần phụ → { tên: '1' } | null.
-  function mark(parts, p) { return ['diem', 'tkmau', 'thu'].indexOf(p) < 0 ? null : JSON.parse('{"' + p + (parts.indexOf(p + 'x1') < 0 ? 'x1' : 'x2') + '":"1"}'); }
+  function mark(parts, p) { return ['diem', 'tkmau', 'thu', 'kcw'].indexOf(p) < 0 ? null : JSON.parse('{"' + p + (parts.indexOf(p + 'x1') < 0 ? 'x1' : 'x2') + '":"1"}'); }
   async function step(st) {
     const parts = st.parts || [], ds = st.ds ? JSON.parse(st.ds) : null, p = next(parts, ds);
     if (!p) return { done: true };
@@ -217,7 +241,7 @@
       const tam = {}; KEYS.forEach(function (k) { if (mem[k]) tam[k] = mem[k]; });
       return { part: p, rows: { ds: JSON.stringify(l.ds), tam: JSON.stringify(tam) }, note: l.ds.groups.length + ' nhóm' };
     }
-    const r = p === 'quant' ? await quant(ds, st.tam) : p === 'diem' ? await score(ds, st.tam) : p === 'tkmau' ? await stats(ds, st.tam) : p === 'thu' ? await trial(ds, st.tam) : p === 'xong' ? finish(ds, parts) : await chunk(ds, +p.slice(1), st.tam);
+    const r = p === 'quant' ? await quant(ds, st.tam) : p === 'diem' ? await score(ds, st.tam) : p === 'tkmau' ? await stats(ds, st.tam) : p === 'thu' ? await trial(ds, st.tam) : p === 'kcw' ? await warrants(ds) : p === 'xong' ? finish(ds, parts) : await chunk(ds, +p.slice(1), st.tam);
     return Object.assign({ part: p }, r);
   }
   // Phiên cần tính ở thời điểm now (ms): ngày hôm nay giờ VN, từ 16:05 thứ Hai đến thứ Sáu; ngoài ra null.

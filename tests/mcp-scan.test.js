@@ -17,6 +17,12 @@ async function start() {
     return Object.keys(F.store).filter((k) => k !== 'tam' && (p[1] === 'eq' ? k === p[2] : k[0] === p[2] && /^.\d+$/.test(k))).map((k) => ({ day: F.LAST, at: '2026-12-28T09:32:10.5+00:00', part: k, body: F.store[k] }));
   } };
 }
+test('kiểm chứng chứng quyền: bảng từng yếu tố, ghép điều kiện, mã đang đạt trùng js/cw-study.js', async () => {
+  const r = await call('chung_quyen_phan_tich', { xem: 'kiem_chung' }), k = JSON.parse(F.store.kcw), C = VST.cwStudy; eq([r.tinh_den, r.giu_phien, r.so_ma, r.tung_yeu_to.length], [F.LAST, 5, F.CWT.length, C.FACTORS.length]); ok(r.mua_bat_ky.so_lan > 1000 && r.bo_tot_nhat.bo.length);
+  const all = r.tung_yeu_to.find((x) => x.yeu_to === 'days').nhom.reduce((a, x) => a + x.so_lan, 0); eq(all, r.mua_bat_ky.so_lan);
+  const g = r.tung_yeu_to.find((x) => x.yeu_to === 'money').nhom.find((x) => x.gia_tri === 'itm'), q = await call('chung_quyen_phan_tich', { xem: 'kiem_chung', dieu_kien: { money: 'itm' } }); eq(q.mua_dung_dieu_kien.lai_tb_pct, g.lai_tb_pct); eq(q.mua_dung_dieu_kien.so_lan, g.so_lan); ok(q.dang_dat.every((x) => k.syms.includes(x.ma)));
+  await rejects(call('chung_quyen_phan_tich', { xem: 'kiem_chung', giu_phien: 4 }), /3, 5, 10, 20/); await rejects(call('chung_quyen_phan_tich', { xem: 'kiem_chung', dieu_kien: { abc: 'x' } }), /Các yếu tố/); await rejects(call('chung_quyen_phan_tich', {}), /xem là một trong/);
+});
 test('lọc mã: cùng kết quả với js/scan.js chạy trực tiếp', async () => {
   const from = Date.parse(F.LAST) - 420 * F.DAY, rows = F.ALL.map((s) => ({ symbol: s, m: VST.scan.metrics(F.series(s).filter((b) => Date.parse(b.date) >= from).map((b) => ({ time: Date.parse(b.date) / 1000, open: b.adOpen, high: b.adHigh, low: b.adLow, close: b.adClose, volume: b.nmVolume }))) }));
   for (const p of ['trend', 'breakout', 'rebound', 'money']) { const want = VST.scan.run(rows, VST.scan.PRESETS.find((x) => x.id === p).filters, 0).map((r) => r.symbol).sort(), r = await call('loc_ma', { mau_loc: p, so_dong: 60 }); eq(r.so_ma_dat, want.length, p); if (want.length <= 60) eq(r.ma.map((x) => x.ma).sort(), want, p); }

@@ -201,6 +201,7 @@
       luu_y: (running(r.out.phien, now) ? ['Trong phiên: giá, khối lượng khớp là số mới nhất; giá trị giao dịch, thỏa thuận, khối ngoại của nguồn chậm vài phút.'] : []).concat(['Chênh lệch = giá hợp đồng trừ chỉ số VN30, dương là hợp đồng cao hơn.', 'Giá hợp lý theo chi phí vốn, lãi suất ' + rnd(CFG.futuresRate * 100, 1) + '%, cổ tức ' + rnd(CFG.dividend * 100, 1) + '% mỗi năm như trang web.', 'thang_gan_tung_phien đổi sang hợp đồng tháng mới sau ngày đáo hạn (xem ma), khối lượng mở hai mã khác nhau không trừ cho nhau.', 'Nến VN30F1M, VN30F2M và chỉ báo kỹ thuật: dùng doc_nen, chi_bao_ky_thuat.']), nguon: K.SOURCE });
   }
 
+  Object.assign(K, { cwMarket: market, cwRow: row, cwLate: late, cwNote: NOTE, cwSrc: src });
   const ngay = str('Phiên cần xem, dạng 2026-12-28. Bỏ trống: phiên gần nhất, trong giờ giao dịch là số tạm tính');
   const cond = {}; Object.keys(W.FILTERS).forEach(function (k) { const f = W.FILTERS[k]; cond[k] = { type: 'number', description: f.label + (f.unit ? ' (' + f.unit + ')' : '') }; });
   M.add([
