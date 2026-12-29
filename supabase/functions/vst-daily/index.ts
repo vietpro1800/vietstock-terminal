@@ -18,6 +18,8 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673d
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/tomorrow.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/patterns.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/pattern-sim.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/warrants.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/cw-study.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/supabase/functions/vst-daily/job.js';
 
 const J = (globalThis as any).VST.dailyJob;

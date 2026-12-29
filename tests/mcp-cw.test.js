@@ -73,6 +73,16 @@ test('trong phiên: giá hợp đồng lấy nến mới nhất cho cùng thời
 test('số phiên còn lại: sau giờ đóng cửa không tính hôm nay nữa', async () => {
   const a = (await call('phai_sinh', { ngay: '2026-12-28' }, EVE)).hop_dong[0], b = (await call('phai_sinh', {}, IN)).hop_dong[0]; eq(a.so_phien_con, F.sessionsLeft(a.ngay_gd_cuoi, EVE) - 1); eq(b.so_phien_con, F.sessionsLeft(b.ngay_gd_cuoi, IN));
 });
+test('chọn theo nhận định, kịch bản: đúng bằng js/warrants.js', async () => {
+  const P = (a) => call('chung_quyen_phan_tich', a), r = await P({ xem: 'theo_nhan_dinh', co_so: 'HPG', thay_doi_pct: 12, so_ngay: 20 }), x = r.chung_quyen[0]; ok(r.so_ma_dat && r.chung_quyen.every((o, i) => !i || o.lai_neu_dung_pct <= r.chung_quyen[i - 1].lai_neu_dung_pct)); ok(x.von_thanh_trieu && x.neu_nguoc_5pct_pct <= x.lai_neu_dung_pct); clean(r);
+  const k = await P({ xem: 'kich_ban', ma: x.ma, thay_doi_pct: 12, so_ngay: 20 }); near(k.neu.lai_lo_pct, x.lai_neu_dung_pct, 0.6); near(k.neu.gia_cw_uoc_dong, x.gia_uoc_dong, 1.1); eq(k.theo_gia_va_thoi_gian.length, 8); clean(k);
+  await rejects(P({ xem: 'theo_nhan_dinh' }), /cần co_so/); await rejects(P({ xem: 'theo_nhan_dinh', co_so: 'ACB' }), /Các mã cơ sở/); await rejects(P({ xem: 'kich_ban', ma: 'HPG' }), /chứng quyền/);
+});
+test('phái sinh: thói quen, ngày đáo hạn, lãi lỗ, số hợp đồng, phòng hộ', async () => {
+  const P = (a) => call('chung_quyen_phan_tich', a), r = await P({ xem: 'thoi_quen' }); ok(r.trong_phien.dieu_kien.length > 5 && r.qua_dem && r.ca_ngay, JSON.stringify(r).slice(0, 300)); eq(r.den_ngay, '2026-12-28'); clean(r); const e = await P({ xem: 'dao_han' }); ok(e.so_ky >= 3 && e.tung_ky[0].ngay === '2026-12-17' && e.chenh_lech_theo_so_phien_con.length > 5); clean(e);
+  const t = F.trade({ side: 'short', entry: 1800, exit: 1790, qty: 2, mult: 100000, margin: 0.2, fee: 20000, taxRate: 0.001, call: 0.8 }), q = await P({ xem: 'lai_lo', chieu: 'ban', gia_vao: 1800, gia_ra: 1790, so_hop_dong: 2 }); near(q.lai_lo_sau_phi_trieu, t.net / 1e6, 0.06); eq(q.neu_di_them.length, 8); clean(q);
+  const s = await P({ xem: 'so_hop_dong', gia_vao: 1800, gia_cat_lo: 1790, von_trieu: 500 }); eq(s.toi_da_hop_dong, F.sizing({ capital: 5e8, price: 1800, margin: 0.2, use: 0.7, risk: 0.02, stop: 1790, mult: 100000, fee: 20000 }).n); const h = await P({ xem: 'phong_ho', danh_muc_trieu: 1000 }); eq(h.viec, 'bán'); ok(h.so_hop_dong > 0); clean(h); await rejects(P({ xem: 'phong_ho' }), /danh_muc_trieu/); await rejects(P({ xem: 'so_hop_dong' }), /gia_cat_lo/);
+});
 test('gọn: mỗi câu trả lời dưới 40 KB, cả thị trường không quá 14 lượt gọi nguồn', async () => {
   for (const [n, a] of [['chung_quyen', { so_dong: 60 }], ['ban_tin_cw', { so_ma: 20, kem_bai_viet: true }], ['phai_sinh', { so_phien: 25 }]]) { const k = JSON.stringify(await call(n, a)).length; ok(k < 40000, n + ' ' + k); }
   const c = calls.length; await call('ban_tin_cw', {}, Date.parse('2026-12-24T10:00:00Z')); ok(calls.length - c <= 14, String(calls.length - c));
