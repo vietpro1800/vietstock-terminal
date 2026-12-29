@@ -18,8 +18,8 @@
       q.forEach((v, k) => { if (k !== 'tool' && k !== 'path') a[k] = v; });
       try {
         // Nạp đúng danh sách file mà máy chủ nạp (đọc từ index.ts), bản đang có trên web.
-        const src = await (await fetch('../supabase/functions/vst-mcp/index.ts?t=' + Date.now())).text();
-        for (const m of src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
+        const src = await (await fetch('../supabase/functions/vst-mcp/all.js?t=' + Date.now())).text();
+        for (const m of src.matchAll(/^import '(\.[^']+\.js)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../supabase/functions/vst-mcp/' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
         const t0 = performance.now(), r = await VST.mcp.call(q.get('tool') || 'so_cuoi_phien', a);
         const s = JSON.stringify(r), part = (q.get('path') || '').split('.').filter(Boolean).reduce((o, k) => (o == null ? o : o[k]), r);
         $('st').textContent = 'Xong sau ' + Math.round(performance.now() - t0) + ' ms, dài ' + s.length + ' ký tự.'; $('out').textContent = JSON.stringify(part);

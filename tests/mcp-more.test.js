@@ -2,8 +2,8 @@
 // Nạp đúng danh sách file mà index.ts nạp; phép tính so với chính các file js/ của web. In một kết quả mẫu: node tests/mcp-more.test.js <tên công cụ> '<tham số JSON>'
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), ROOT = path.join(__dirname, '..');
 globalThis.window = globalThis;
-const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/index.ts'), 'utf8');
-const files = Array.from(src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).map((m) => m[1]);
+const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/all.js'), 'utf8');
+const files = Array.from(src.matchAll(/^import '(\.[^']+\.js)';/gm)).map((m) => path.posix.join('supabase/functions/vst-mcp', m[1]));
 files.forEach((f) => require(path.join(ROOT, f)));
 const M = VST.mcp, DAY = 86400000, NOW = Date.parse('2026-12-28T10:00:00Z');
 require(path.join(ROOT, 'js/data.js')); // chỉ để lấy tên khóa kho vĩ mô đúng như web

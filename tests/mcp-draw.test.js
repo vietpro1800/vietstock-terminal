@@ -2,8 +2,8 @@
 // In một kết quả mẫu: node tests/mcp-draw.test.js <tên công cụ> '<tham số JSON>'
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 globalThis.window = globalThis;
-const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/index.ts'), 'utf8');
-Array.from(src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).forEach((m) => require(path.join(ROOT, m[1])));
+const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/all.js'), 'utf8');
+Array.from(src.matchAll(/^import '(\.[^']+\.js)';/gm)).forEach((m) => require(path.join(ROOT, 'supabase/functions/vst-mcp', m[1])));
 const M = VST.mcp, DAY = 86400000, NOW = Date.parse('2026-12-28T10:00:00Z');
 let pass = 0, failn = 0; const jobs = [], test = (n, f) => jobs.push([n, f]);
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); };
