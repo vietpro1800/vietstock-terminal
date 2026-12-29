@@ -50,7 +50,7 @@
 
   // ---------- Radar (js/overview-page.js: pickRadarSymbols, loadRadarBase, onQuote) ----------
   const KIND = { value: 'gtgd', 'speed-up': 'tang_toc', 'speed-down': 'giam_toc', 'zone-demand': 'vung_cau', 'zone-supply': 'vung_can', 'active-buy': 'mua_chu_dong', 'active-sell': 'ban_chu_dong', 'big-buy': 'lenh_lon', 'big-sell': 'lenh_lon', big: 'lenh_lon' };
-  const REAL = 40, WHOLE = 5; // số mã nhiều tiền nhất được xem từng lệnh thật; hỏi tối đa WHOLE mã thì xem từng lệnh cả phiên
+  const REAL = 40, WHOLE = 3; // số mã nhiều tiền nhất được xem từng lệnh thật; hỏi tối đa WHOLE mã thì xem từng lệnh cả phiên
   // Chạy lại một chuỗi khớp qua đúng lớp Radar của web. steps: [[ms, tin giá]]; keep(kind) = loại sự kiện được lấy.
   function replay(cfg, sym, base, steps, keep, out) { const r = new R.Radar(cfg); r.setBaseline(sym, base); steps.forEach(function (x) { r.push(x[1], x[0], { quiet: VST.overview.session(x[0]).id !== 'open' }).forEach(function (e) { if (keep(e.kind)) out.push(e); }); }); return r; }
   async function radar(a, now, S, miss) {
@@ -66,12 +66,12 @@
     });
     const noBase = syms.filter(function (s) { return !base[s]; }).length; if (noBase) miss.push('Radar: ' + noBase + ' mã chưa đủ nến ngày làm mốc nên không xét khối lượng đột biến, vùng cầu cản');
     // Lệnh lớn, mua bán chủ động: cần từng lệnh khớp thật.
-    const whole = asked && asked.length <= WHOLE, real = whole ? asked : fresh ? busy.filter(function (x) { return x[1] >= c.big.minValue; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, REAL).map(function (x) { return x[0]; }) : [], from = whole ? day0 : (stop - win) / 1000; let lost = 0;
+    const whole = asked && asked.length <= WHOLE, real = whole ? asked : fresh ? busy.filter(function (x) { return x[1] >= c.big.minValue; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, REAL).map(function (x) { return x[0]; }) : [], from = whole ? day0 : (stop - win) / 1000; let lost = 0; const cut = [];
     if (real.length) (await K.pool(real, 8, function (s) { return K.ticks(s, now, from); })).forEach(function (t, i) {
-      if (t instanceof Error) { lost++; return; } const s = real[i], steps = []; let sum = 0; t.forEach(function (x) { if (F.dayKey(x.time) !== today) return; sum += x.vol; if (x.time >= from) steps.push([x.time * 1000, { symbol: s, price: x.price, vol: x.vol, totalVol: sum, side: x.side }]); }); if (!steps.length) { if (whole) lost++; return; }
+      if (t instanceof Error) { lost++; return; } const s = real[i], steps = []; let sum = 0; t.forEach(function (x) { if (F.dayKey(x.time) !== today) return; sum += x.vol; if (x.time >= from) steps.push([x.time * 1000, { symbol: s, price: x.price, vol: x.vol, totalVol: sum, side: x.side }]); }); if (!steps.length) { if (whole) lost++; return; } if (whole && F.minuteOfDay(steps[0][0] / 1000) > 565) cut.push(s + ' từ ' + hm(steps[0][0] / 1000)); // mã quá nhiều lệnh: hết giờ lật trang
       replay(c, s, base[s], steps, function (k) { return /^(active|big)/.test(k); }, ev);
     });
-    if (lost) miss.push('Radar: chưa lấy được từng lệnh khớp của ' + lost + ' mã nên thiếu lệnh lớn, mua bán chủ động ở các mã đó'); if (!whole && !fresh) miss.push('Radar: từng lệnh khớp chỉ có trong ngày giao dịch, nên phiên cũ không có lệnh lớn, mua bán chủ động');
+    if (cut.length) miss.push('Radar: chỉ kịp lấy từng lệnh của ' + cut.join(', ')); if (lost) miss.push('Radar: chưa lấy được từng lệnh khớp của ' + lost + ' mã nên thiếu lệnh lớn, mua bán chủ động ở các mã đó'); if (!whole && !fresh) miss.push('Radar: từng lệnh khớp chỉ có trong ngày giao dịch, nên phiên cũ không có lệnh lớn, mua bán chủ động');
     const list = ev.filter(function (e) { return (!kinds || kinds.indexOf(KIND[e.kind]) >= 0) && (since == null || F.minuteOfDay(e.time / 1000) >= since); }).sort(function (x, y) { return y.time - x.time || x.symbol.localeCompare(y.symbol); }), count = {}, per = {};
     list.forEach(function (e) { count[KIND[e.kind]] = (count[KIND[e.kind]] || 0) + 1; per[e.symbol] = (per[e.symbol] || 0) + 1; });
     // Lệnh kê lớn: chỉ có ảnh chụp lúc hỏi, xét bằng đúng phép so của Radar.
@@ -91,5 +91,5 @@
   M.sections = Object.assign(M.sections || {}, { trong_phien: names });
   M.add([{ name: 'trong_phien', title: 'Đang diễn ra trong phiên', run: run,
     description: 'Chứng khoán Việt Nam ngay lúc này trong giờ giao dịch (hoặc xem lại phiên gần nhất): tien_dang_vao = ngành và mã đang hút tiền trong 15 phút qua, dòng tiền từng nửa giờ, khối ngoại theo ngành; radar = sự kiện của khoảng 120 mã từ đầu phiên (khối lượng đột biến, tăng tốc, giảm tốc, về vùng cầu, chạm vùng cản, lệnh lớn, mua bán chủ động áp đảo) và lệnh kê lớn lúc này.',
-    inputSchema: K.obj({ muc: str('tien_dang_vao, radar. Bỏ trống: cả hai'), cua_so_phut: { type: 'integer', minimum: 1, maximum: 240, description: 'tien_dang_vao: số phút nhìn lại, mặc định 15' }, moc: str('tien_dang_vao: xem tại một giờ đã qua của phiên, ví dụ 10:30'), san: str('tien_dang_vao: tat_ca, hose, upcom'), ma: str('radar: chỉ các mã này, cách nhau dấu phẩy; tối đa 5 mã thì có cả lệnh lớn, mua bán chủ động từ đầu phiên'), loai: str('radar: ' + Array.from(new Set(Object.values(KIND))).join(', ')), tu_luc: str('radar: chỉ sự kiện từ giờ này, ví dụ 13:00'), so_dong: { type: 'integer', minimum: 1, maximum: 150, description: 'Số dòng tối đa của danh sách' } }) }]);
+    inputSchema: K.obj({ muc: str('tien_dang_vao, radar. Bỏ trống: cả hai'), cua_so_phut: { type: 'integer', minimum: 1, maximum: 240, description: 'tien_dang_vao: số phút nhìn lại, mặc định 15' }, moc: str('tien_dang_vao: xem tại một giờ đã qua của phiên, ví dụ 10:30'), san: str('tien_dang_vao: tat_ca, hose, upcom'), ma: str('radar: chỉ các mã này, cách nhau dấu phẩy; tối đa 3 mã thì có cả lệnh lớn, mua bán chủ động từ đầu phiên'), loai: str('radar: ' + Array.from(new Set(Object.values(KIND))).join(', ')), tu_luc: str('radar: chỉ sự kiện từ giờ này, ví dụ 13:00'), so_dong: { type: 'integer', minimum: 1, maximum: 150, description: 'Số dòng tối đa của danh sách' } }) }]);
 })(typeof window !== 'undefined' ? window : globalThis);
