@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử báo cáo chỉ số (số giả) · ThảoChi Stock</title>
+  <!-- Bố cục báo cáo VN-Index bằng số giả lập, có cả P/E, P/B 10 năm (trên web phải đăng nhập mới có): tests/index-report-preview.html
+       ?s=down hình dạng khác, ?i=VN30, ?print=1 áp các luật CSS bản in (khổ Letter), ?p=3 chỉ xem một trang. -->
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>body { margin: 0; background: #555; } .rp-page { margin-bottom: 14px; }</style>
+</head>
+<body>
+  <div id="out"></div>
+  <script>
+    (async function () {
+      const load = (f) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      for (const f of ['config', 'exchanges', 'universe', 'indicators', 'priceboard', 'tech-report', 'overview', 'flow', 'impact', 'sector-flow', 'ma-breadth', 'breadth-adv', 'market-timing', 'market-health', 'fear-greed', 'pe-bands', 'index-report', 'index-report-data', 'report-docx']) await load('../js/' + f + '.js');
+      await load('index-report-sample.js');
+      const q = new URLSearchParams(location.search), S = window.IndexReportSample, el = document.createElement('div'), shape = S.SHAPES[q.get('s')] ? q.get('s') : 'up';
+      el.className = 'rp-paper'; el.innerHTML = S.report(q.get('i') || 'VNINDEX', shape, S.long10(shape)).html;
+      if (+q.get('p')) el.querySelectorAll('.rp-page').forEach((x, i) => { if (i + 1 !== +q.get('p')) x.remove(); });
+      document.getElementById('out').appendChild(el);
+      if (q.get('print')) { const c = VST.reportDocx.printClone(el); c.el.parentNode.style.cssText = 'position:static;margin:0 auto;background:#fff'; el.remove(); }
+    })();
+  </script>
+</body>
+</html>

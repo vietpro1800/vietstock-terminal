@@ -4,30 +4,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 ['config', 'exchanges', 'universe', 'indicators', 'priceboard', 'tech-report', 'overview', 'flow', 'impact', 'sector-flow', 'ma-breadth', 'breadth-adv', 'market-timing', 'market-health', 'fear-greed', 'pe-bands', 'index-report', 'index-report-data'].forEach((f) => require('../js/' + f + '.js'));
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('✓ ' + name); }
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const T0 = Date.UTC(2025, 2, 3) / 1000 - 7 * 3600, wave = (i) => Math.sin(i / 6) * 18 + Math.sin(i / 23) * 30;
-const mk = (len, f) => Array.from({ length: len }, (_, i) => { const c = f(i), o = f(Math.max(0, i - 1)), w = 0.006 * c; return { time: T0 + i * 86400, open: o, high: Math.max(o, c) + w, low: Math.min(o, c) - w, close: c, volume: 6e8 * (1 + 0.3 * Math.sin(i)) }; });
-const SHAPES = { up: mk(300, (i) => 1200 + i * 1.6 + wave(i)), down: mk(300, (i) => 1900 - i * 1.9 + wave(i)), rebound: mk(300, (i) => (i < 290 ? 1900 - i * 1.9 + wave(i) : 1349 + wave(289) + (i - 289) * 14)), pullback: mk(300, (i) => (i < 285 ? 1200 + i * 2 : 1770 - (i - 284) * 9)),
-  recover: mk(300, (i) => (i < 240 ? 1800 - i * 2 : 1322 + (i - 240) * 7)), short: mk(120, (i) => 1500 + i * 2 + wave(i)) };
-const U = VST.universe, pick = VST.config.priceboard.groups[0].symbols.concat(U.all.filter((s, i) => U.info[s] && i % 4 === 0)).filter((s, i, a) => U.info[s] && a.indexOf(s) === i);
-function raw(code, bars, over) {
-  const dates = bars.map((b) => VST.overview.dateKey(b.time)), day = dates[dates.length - 1], syms = {}, rows = {}, shares = {}, by = {};
-  pick.forEach((s) => {
-    let p = 10 + rnd() * 60; const beta = 0.5 + rnd(), c = bars.map((b, i) => (p *= i ? 1 + beta * (b.close / bars[i - 1].close - 1) + (rnd() - 0.5) * 0.03 : 1)), ex = U.info[s].exchange;
-    syms[s] = { ex: ex, c: c }; rows[s] = { symbol: s, exchange: ex, ref: c[c.length - 2], close: c[c.length - 1], vol: 1e6, value: 1e10 * (1 + rnd() * 30) }; shares[s] = 1e8 * (1 + rnd() * 40); by[s] = { net: (rnd() - 0.5) * 2e11 };
-  });
-  const days = dates.slice(-5).map((d) => { const j = dates.indexOf(d), o = {}; pick.forEach((s) => { o[s] = { symbol: s, ref: syms[s].c[j - 1], close: syms[s].c[j], value: 1e10 }; }); return VST.sectorFlow.pack(d, o); });
-  return Object.assign({ code: code, day: day, index: bars, snap: { date: day, rows: rows }, shares: shares, store: { dates: dates, syms: syms }, days: days, ftop: { date: day, by: by },
-    val: { pe: dates.map((d, i) => ({ date: d, v: 12 + Math.sin(i / 40) * 2 })), pb: dates.map((d, i) => ({ date: d, v: 1.7 + Math.sin(i / 40) * 0.2 })) }, miss: [] }, over);
-}
-const NONE = { snap: null, shares: null, store: null, days: null, ftop: null, val: null, miss: ['snap', 'store', 'days', 'ftop', 'val'] };
-function report(code, shape, over) {
-  const bars = SHAPES[shape], market = VST.indexReport.build(raw(code, bars, over));
-  const r = VST.techReport.analyze(bars, { symbol: code === 'VNINDEX' ? 'VN-Index' : code, code: code, isIndex: true, name: 'Chỉ số', index: code === 'VNINDEX' ? null : bars, market: market, cfg: VST.config.powerrank.report, brand: Object.assign({}, VST.config.powerrank.report.brand, { disclaimer: null }),
-    foreign: bars.slice(-10).map((b, i) => ({ time: b.time, net: (i % 3 - 1) * 3e11 })) });
-  const html = VST.techReport.render(r, { kind: 'tech' });
-  return { market: market, r: r, html: html, text: html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
-}
+const { SHAPES, pick, raw, NONE, report, long10 } = require('./index-report-sample.js');
 test('VN-Index đủ số: có mọi mục riêng của báo cáo chỉ số', () => {
   const t = report('VNINDEX', 'up').text;
   ['Chiến lược tỷ trọng', 'Tóm tắt thị trường', 'Kháng cự và hỗ trợ theo điểm', 'Độ rộng HOSE', 'Mã kéo và đè chỉ số', 'Ngành khỏe và yếu', 'Tiền vào, ra theo ngành', 'Khối ngoại 10 phiên', 'Nhiệt kế thị trường', 'Sợ hãi &amp; Tham lam', 'P/E thị trường', 'Ba kịch bản', 'Mốc theo dõi'].forEach((x) => assert.ok(t.includes(x), x));
@@ -65,5 +42,19 @@ test('VN30 chỉ tính mã trong rổ', () => {
 });
 test('mọi tệp nạp lúc mở báo cáo đều có thật và đăng ký đúng tên', () => {
   VST.indexReportData.FILES.forEach((f) => { assert.ok(fs.existsSync(path.join(__dirname, '../js/' + f[0] + '.js')), f[0]); assert.ok(VST[f[1]], f[1]); });
+});
+test('P/E, P/B 10 năm: nhãn thời gian là năm, không đè nhau; hai biểu đồ cạnh nhau cùng khung', () => {
+  const html = report('VNINDEX', 'up', long10('up')).html, svgs = html.match(/<svg class="rp-hchart" [\s\S]*?<\/svg>/g);
+  assert.strictEqual(svgs.length, 2);
+  svgs.forEach((g) => {
+    const x = [...g.matchAll(/<text class="rp-h-ax rp-h-tx" x="([\d.]+)"[^>]*>([^<]+)</g)].map((m) => [+m[1], m[2]]);
+    assert.ok(x.length >= 4 && x.length <= 11 && x.every((k) => /^20\d\d$/.test(k[1])), JSON.stringify(x));
+    x.forEach((k, i) => assert.ok(k[0] <= 355 && (!i || k[0] - x[i - 1][0] >= 28), JSON.stringify(x)));
+  });
+  assert.strictEqual(svgs[0].match(/viewBox="[^"]+"/)[0], svgs[1].match(/viewBox="[^"]+"/)[0]);
+  // Mọi cặp hai biểu đồ nằm trong lưới chia đều, trên màn hình cũng như khi in.
+  const css = fs.readFileSync(path.join(__dirname, '../css/style.css'), 'utf8');
+  assert.strictEqual(css.split('.rp-cols.rp-cols-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }').length, 3);
+  html.split('<div class="rp-cols"').slice(1).forEach((p) => assert.ok(!/rp-ihb|rp-hchart/.test(p.split('rp-pagefoot')[0].split('<div class="rp-cols rp-cols-eq"')[0]), 'biểu đồ nằm ở lưới lệch cột'));
 });
 console.log(n + ' kiểm thử đạt');
