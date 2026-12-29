@@ -72,5 +72,15 @@ window.VST = window.VST || {};
     return out;
   }
 
-  VST.prAny = { find: find, fund: fund, fold: fold };
+  // Có báo "không tải được giá" sau một lượt tải không: asked = mã vừa hỏi, prices = giá đang có của mọi mã, res = kết quả tải nến từng mã.
+  // Vài mã đã hủy niêm yết không bao giờ có giá (nguồn trả lời "không có dữ liệu", lỗi không có kind) thì không báo; dòng thông tin đã đếm "… mã chưa có giá".
+  function priceFail(asked, prices, res) {
+    if (!asked.length || asked.some((s) => prices[s] > 0)) return null;
+    const errs = asked.map((s) => (res[s] || {}).error).filter(Boolean);
+    const net = errs.filter((e) => e.kind || e.name !== 'DataError');
+    if (!Object.keys(prices).some((s) => prices[s] > 0)) return { text: 'Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm.', error: net[0] || errs[0] };
+    return net.length * 2 >= asked.length ? { text: 'Chưa tải được giá của ' + asked.length + ' mã, phần định giá của các mã này tạm tính 0 điểm.', error: net[0] } : null;
+  }
+
+  VST.prAny = { find: find, fund: fund, fold: fold, priceFail: priceFail };
 })();

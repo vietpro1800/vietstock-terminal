@@ -24,10 +24,10 @@
     const html = VST.techReport.render(r, { kind: 'tech' });
     return { market: market, r: r, html: html, text: html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
   }
-  // Thêm 10 năm nến VN-Index phía trước và P/E, P/B từng phiên, như số thật của web: report('VNINDEX', 'up', long10('up')).
-  function long10(shape) {
+  // Thêm 10 năm nến VN-Index phía trước và P/E, P/B từng phiên, như số thật của web: report('VNINDEX', 'up', long10('up')); n = số phiên thêm phía trước.
+  function long10(shape, n) {
     const last = SHAPES[shape], old = [];
-    for (let k = 2500; k >= 1; k--) { const c = last[0].close * (1 - 0.2 * Math.sin(k / 300) * Math.min(1, k / 200)); old.push({ time: T0 - Math.round(k * 1.46) * 86400, open: c, high: c * 1.006, low: c * 0.994, close: c, volume: 5e8 }); }
+    for (let k = n || 2500; k >= 1; k--) { const c = last[0].close * (1 - 0.2 * Math.sin(k / 300) * Math.min(1, k / 200)); old.push({ time: T0 - Math.round(k * 1.46) * 86400, open: c, high: c * 1.006, low: c * 0.994, close: c, volume: 5e8 }); }
     const index = old.concat(last).filter((x, i, l) => !i || x.time > l[i - 1].time), at = (f) => index.map((x, i) => ({ date: VST.overview.dateKey(x.time), v: f(i) }));
     return { index: index, val: { pe: at((i) => 15 + Math.sin(i / 260) * 4 + Math.sin(i / 17)), pb: at((i) => 2.2 + Math.sin(i / 260) * 0.5 + Math.sin(i / 17) * 0.1) } };
   }
