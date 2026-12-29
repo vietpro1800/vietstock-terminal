@@ -43,7 +43,7 @@ module.exports = function (html) {
     querySelectorAll(sel) { const out = []; (function go(n) { n.children.forEach((k) => { if (k.matches(sel)) out.push(k); go(k); }); })(this); return out; }
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     addEventListener(t, f) { (this.ls[t] = this.ls[t] || []).push(f); }
-    dispatch(t, more) { const e = Object.assign({ type: t, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }, more); let n = this; while (n) { (n.ls[t] || []).forEach((f) => f(e)); n = n.parentElement; } (doc.ls[t] || []).forEach((f) => f(e)); return e; }
+    dispatch(t, more) { const e = Object.assign({ type: t, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }, more); let n = this; while (n) { (n.ls[t] || []).forEach((f) => f.call(n, e)); n = n.parentElement; } (doc.ls[t] || []).forEach((f) => f(e)); return e; }
     click() {
       this.dispatch('click');
       const b = this.closest('button');

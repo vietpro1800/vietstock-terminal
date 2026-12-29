@@ -72,7 +72,7 @@ const scoreOf = (cos, kind) => pr.score(cos, Object.assign({}, kind === 'bank' ?
   G.document.documentElement = G.document.documentElement || { dataset: {}, classList: { add() {}, remove() {} } };
   require(path.join(root, 'js', 'auth.js'));
   const realAuth = VST.auth;
-  ['indicators', 'priceboard', 'powerrank-review', 'asset-quality', 'valuation', 'snowflake', 'tech-report', 'report-docx', 'report-edit', 'powerrank-screen', 'powerrank-profile'].forEach((f) => require(path.join(root, 'js', f + '.js')));
+  ['indicators', 'priceboard', 'powerrank-review', 'powerrank-any', 'broker-fund', 'asset-quality', 'valuation', 'snowflake', 'tech-report', 'report-docx', 'report-edit', 'powerrank-screen', 'powerrank-profile'].forEach((f) => require(path.join(root, 'js', f + '.js')));
   VST.PowerrankStore = class extends PS { constructor(o) { super(Object.assign({ kv: kv }, o)); } };
   VST.SnowflakeSource = class { put() {} };
   VST.MarketSnapshotSource = class { getDay() { return Promise.reject(new Error('không mạng')); } };
@@ -100,6 +100,24 @@ const scoreOf = (cos, kind) => pr.score(cos, Object.assign({}, kind === 'bank' ?
     eq(ranks(d), adminRanks); assert(/Số liệu có sẵn, cập nhật lúc/.test(info(d)), info(d)); assert(!/\.csv/.test(info(d)));
     eq(d.getElementById('pr-file-label').textContent, 'Dùng file của riêng bạn');
     assert(web.log.every((x) => x.startsWith('get shared/')), web.log.join());
+  });
+  await test('File công ty chứng khoán: admin nạp thêm, lưu lại, không đè file trùng tên, tài khoản khác có số để làm báo cáo', async function () {
+    const csv = (rows) => rows.map((r) => r.map((c) => (/[",\n]/.test(String(c == null ? '' : c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c == null ? '' : c)).join(',')).join('\n');
+    const db2 = S.makeDb(); S.seedFiles(db2, at);
+    const old = JSON.parse(await db2.objects['manifest.json'].text()).files.map((f) => f.name);
+    let d = open('powerrank', '1', db2); await wait(600);
+    const f = new File([csv(S.secTable())], old[0]); // FiinPro đặt tên theo ngày nên trùng tên file doanh nghiệp đã lưu
+    const inp = d.getElementById('pr-file'); inp.files = [f]; inp.dispatch('change'); await wait(700);
+    eq(ranks(d), adminRanks); assert(/4 công ty chứng khoán, số tới Q3\/2026/.test(info(d)), info(d));
+    const names = JSON.parse(await db2.objects['manifest.json'].text()).files.map((x) => x.name);
+    eq(names.length, 3); old.forEach((n) => assert(names.indexOf(n) >= 0, n)); assert(names.some((n) => /\(công ty chứng khoán\)\.csv$/.test(n)), names.join());
+    d = open('powerrank', '1', db2); await wait(600);
+    eq(ranks(d), adminRanks); assert(/4 công ty chứng khoán/.test(info(d)), info(d));
+    d = open('powerrank', '2', db2); await wait(500);
+    eq(ranks(d), adminRanks); assert(/4 công ty chứng khoán/.test(info(d)), info(d));
+    const s = d.getElementById('pr-search'); s.value = 'chứng khoán'; s.dispatch('input'); await wait(400);
+    const box = d.getElementById('pr-any').textContent;
+    assert(/Có nền cơ bản từ file FiinPro/.test(box) && /ACBS[^]*Chưa niêm yết/.test(box), box);
   });
   await test('Quản trị: tắt một tài khoản, trang của người đó về tự nạp file; bật lại thì xem được', async function () {
     const a = open('admin', '1', web); await wait(200);

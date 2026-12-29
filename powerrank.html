@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271400"></script>
-  <script src="js/clock.js?v=20271400"></script>
-  <script src="js/pane-max.js?v=20271400"></script>
-  <script src="js/tips.js?v=20271400"></script>
-  <script src="js/sort-keys.js?v=20271400"></script>
-  <script src="js/sym-menu.js?v=20271400"></script>
+  <script src="js/theme.js?v=20271401"></script>
+  <script src="js/clock.js?v=20271401"></script>
+  <script src="js/pane-max.js?v=20271401"></script>
+  <script src="js/tips.js?v=20271401"></script>
+  <script src="js/sort-keys.js?v=20271401"></script>
+  <script src="js/sym-menu.js?v=20271401"></script>
   <title>Xếp hạng cơ bản · ThảoChi Stock</title>
   <!-- Phông báo cáo kỹ thuật: dùng SVN-Gilroy nếu máy đã cài, không thì Be Vietnam Pro (Google Fonts, giấy phép mở). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271400">
+  <link rel="stylesheet" href="css/style.css?v=20271401">
 </head>
 <body class="prpage">
   <header class="topbar">
@@ -67,7 +67,7 @@
         <summary>Mẫu xuất FiinPro cần có</summary>
         <p class="form-hint">Số Hợp nhất. Cột thông tin: Mã, Tên công ty, Sàn (doanh nghiệp thêm Phân ngành - ICB L2).
           Lấy <b>theo năm, 5 năm gần nhất</b> và <b>các quý</b> từ Q1 năm trước tới nay. Thừa kỳ hoặc thừa chỉ tiêu không sao;
-          quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua. Web tự nhận file doanh nghiệp hay ngân hàng.</p>
+          quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua. Web tự nhận file doanh nghiệp, ngân hàng hay chứng khoán.</p>
         <ul class="pr-fields">
           <li><b>Doanh nghiệp</b> (mẫu "DE - Doanh nghiệp"):
             Doanh thu bán hàng và CCDV · Lợi nhuận gộp · Chi phí bán hàng · Chi phí quản lý DN · Chi phí lãi vay ·
@@ -80,6 +80,11 @@
             Chứng khoán đầu tư · Cho vay khách hàng · Dự phòng rủi ro cho vay KH · Các khoản lãi và phí phải thu ·
             Các khoản phải thu · Tổng nợ phải trả · Tiền gửi và vay các TCTD khác · Tiền gửi của khách hàng · Vốn chủ sở hữu ·
             Nợ cần chú ý · Nợ xấu (giá trị) · Tiền gửi không kỳ hạn · CAR · Số cổ phiếu lưu hành</li>
+          <li><b>Công ty chứng khoán</b> (không xếp hạng, chỉ để báo cáo kỹ thuật có mục Nền cơ bản; lấy các quý, từ Q1 năm trước):
+            Doanh thu hoạt động · Doanh thu nghiệp vụ môi giới chứng khoán · Lãi từ các khoản cho vay và phải thu ·
+            Lãi từ các tài sản tài chính ghi nhận thông qua lãi/lỗ (FVTPL) · Lỗ các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL),
+            nằm trong Chi phí hoạt động · Lợi nhuận sau thuế · Các khoản cho vay (thuộc Tài sản tài chính ngắn hạn) · Nợ phải trả ·
+            Vốn chủ sở hữu · Số cổ phiếu lưu hành</li>
         </ul>
         <p class="form-hint">Giá hiện tại web tự lấy. Có thể chọn nhiều file một lúc (ví dụ số năm và số quý xuất riêng) — web ghép theo mã.</p>
       </details>
@@ -227,27 +232,28 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271400"></script>
-  <script src="js/watch-store.js?v=20271400"></script>
-  <script src="js/exchanges.js?v=20271400"></script>
-  <script src="js/universe.js?v=20271400"></script>
-  <script src="js/auth.js?v=20271400"></script>
-  <script src="js/data.js?v=20271400"></script>
-  <script src="js/indicators.js?v=20271400"></script>
-  <script src="js/priceboard.js?v=20271400"></script>
-  <script src="js/powerrank.js?v=20271400"></script>
-  <script src="js/powerrank-review.js?v=20271400"></script>
-  <script src="js/asset-quality.js?v=20271400"></script>
-  <script src="js/valuation.js?v=20271400"></script>
-  <script src="js/snowflake.js?v=20271400"></script>
-  <script src="js/tech-report.js?v=20271400"></script>
-  <script src="js/index-report-data.js?v=20271400"></script>
-  <script src="js/report-docx.js?v=20271400"></script>
-  <script src="js/report-edit.js?v=20271400"></script>
-  <script src="js/powerrank-any.js?v=20271400"></script>
-  <script src="js/powerrank-screen.js?v=20271400"></script>
-  <script src="js/powerrank-profile.js?v=20271400"></script>
-  <script src="js/journal-holds.js?v=20271400"></script>
-  <script src="js/powerrank-page.js?v=20271400"></script>
+  <script src="js/config.js?v=20271401"></script>
+  <script src="js/watch-store.js?v=20271401"></script>
+  <script src="js/exchanges.js?v=20271401"></script>
+  <script src="js/universe.js?v=20271401"></script>
+  <script src="js/auth.js?v=20271401"></script>
+  <script src="js/data.js?v=20271401"></script>
+  <script src="js/indicators.js?v=20271401"></script>
+  <script src="js/priceboard.js?v=20271401"></script>
+  <script src="js/powerrank.js?v=20271401"></script>
+  <script src="js/powerrank-review.js?v=20271401"></script>
+  <script src="js/asset-quality.js?v=20271401"></script>
+  <script src="js/valuation.js?v=20271401"></script>
+  <script src="js/snowflake.js?v=20271401"></script>
+  <script src="js/broker-fund.js?v=20271401"></script>
+  <script src="js/tech-report.js?v=20271401"></script>
+  <script src="js/index-report-data.js?v=20271401"></script>
+  <script src="js/report-docx.js?v=20271401"></script>
+  <script src="js/report-edit.js?v=20271401"></script>
+  <script src="js/powerrank-any.js?v=20271401"></script>
+  <script src="js/powerrank-screen.js?v=20271401"></script>
+  <script src="js/powerrank-profile.js?v=20271401"></script>
+  <script src="js/journal-holds.js?v=20271401"></script>
+  <script src="js/powerrank-page.js?v=20271401"></script>
 </body>
 </html>

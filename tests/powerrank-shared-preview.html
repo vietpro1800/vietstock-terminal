@@ -21,7 +21,7 @@
       const qs = new URLSearchParams(location.search), f = document.getElementById('f');
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
       const db = window.__db = PR_SAMPLE.makeDb();
-      PR_SAMPLE.seedFiles(db, Date.UTC(2026, 11, 13, 9));
+      PR_SAMPLE.seedFiles(db, Date.UTC(2026, 11, 13, 9), true);
       // Lần online gần nhất (js/seen.js) ở trang Quản trị: số giả, tài khoản 1 và 3 luôn mới.
       const ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
       db.logins = [{ user_id: '1', signed_in_at: ago(50) }, { user_id: '3', signed_in_at: ago(30), active_at: ago(0.2) }, { user_id: '2', signed_in_at: ago(12), active_at: ago(1.7) },

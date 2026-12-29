@@ -42,6 +42,7 @@
     (sheets || []).forEach(function (s) {
       try {
         const p = pr.parseTable(s.rows);
+        if (!lists[p.kind]) return; // công ty chứng khoán: không chấm điểm, không có bông tuyết
         if (p.supplement) supps.push({ rows: s.rows, p: p, file: s.file });
         else {
           lists[p.kind].push(p.companies);

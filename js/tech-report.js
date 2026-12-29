@@ -339,7 +339,7 @@ window.VST = window.VST || {};
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
       scenarios: scenarios, pbStat: pbStat, foreign: foreign, valHist: valHist,
       texts: opts.texts || null, // { concl, thesis }: đoạn người dùng đã sửa (thay bản tự động)
-      row: opts.row || null, review: opts.review || null, valuation: opts.valuation || null, company: co || null, brand: opts.brand || null,
+      row: opts.row || null, review: opts.review || null, valuation: opts.valuation || null, company: co || null, broker: co && co.kind === 'sec' && VST.brokerFund ? VST.brokerFund.info(co, close) : null, brand: opts.brand || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
   }
@@ -1250,6 +1250,7 @@ window.VST = window.VST || {};
     const co = r.company;
     const out = [];
     if (!co || !co.v) return out;
+    if (co.kind === 'sec') return r.broker ? VST.brokerFund.brief(r.broker) : out;
     const bank = co.kind === 'bank';
     const v = (k, pk) => (co.v[k] && co.v[k][pk] != null ? co.v[k][pk] : null);
     const flowKey = bank ? 'toi' : 'rev';
@@ -1340,7 +1341,8 @@ window.VST = window.VST || {};
 
   // Mã chưa có file FiinPro: số có sẵn trên web (VST.prAny.fund), ghi nguồn; không có số nào thì bỏ hẳn bảng.
   function fundTable(r) {
-    const d = r.fund;
+    // Công ty chứng khoán có file FiinPro: số tính từ file; không tính được P/E, P/B thì dùng số có sẵn trên web.
+    const own = r.broker ? VST.brokerFund.fund(r.broker) : null, d = own && (own.pe != null || own.pb != null) ? own : r.fund;
     if (!d) return '';
     const cells = [['P/E', d.pe, 1, 'x'], ['P/B', d.pb, 2, 'x'], ['EPS (đ)', d.eps, 0], ['BVPS (đ)', d.bvps, 0], ['ROE', d.roe != null ? d.roe * 100 : null, 1, '%'], ['Vốn hóa (tỷ)', d.cap != null ? d.cap / 1e9 : null, 0]]
       .filter((c) => c[1] != null && isFinite(c[1])).map((c) => [c[0], '<b>' + fmt(c[1], c[2]) + (c[3] || '') + '</b>']);
@@ -1524,6 +1526,7 @@ window.VST = window.VST || {};
     const fr = [];
     if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, num(fmt(fi.ni / 1e9, 0) + ' tỷ'), fi.niYoY != null ? tone(fi.niYoY, 0) : '–']);
     if (fi.ytd != null) fr.push(['LNST ' + fi.ytdLabel, num(fmt(fi.ytd / 1e9, 0) + ' tỷ'), fi.ytdYoY != null ? tone(fi.ytdYoY, 0) : '–']);
+    if (r.broker) VST.brokerFund.rows(r.broker).forEach((x) => fr.push([x[0], num(x[1]), x[2] != null ? tone(x[2], 0) : '–']));
     if (r.pbStat) fr.push(['P/B (phân vị 1 năm)', num(fmt(r.pbStat.now)), num(fmt(r.pbStat.pctile * 100, 0) + '%')]);
     if (r.row && r.row.pe != null) fr.push(['P/E', num(fmt(r.row.pe, 1)), '']);
     if (r.valuation && r.valuation.fair) fr.push(['Giá trị hợp lý', num(fmt(r.valuation.fair / 1000)), tone(r.valuation.fair / (r.close * 1000) - 1, 1)]);
@@ -1531,6 +1534,7 @@ window.VST = window.VST || {};
     if (r.row) fr.push(['Xếp hạng cơ bản', num(r.row.rank + ''), num(fmt(r.row.total, 1) + '/100')]);
     const fl = [];
     if (r.review && r.review.paragraphs && r.review.paragraphs[0]) fl.push(esc(r.review.paragraphs[0]));
+    if (r.broker) VST.brokerFund.points(r.broker).forEach((t) => fl.push(t));
     if (fi.niYoY != null) fl.push(fi.niYoY <= -0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận suy giảm, nền cơ bản chưa đỡ được đà tăng bền.' : fi.niYoY >= 0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận tăng trưởng mạnh, hỗ trợ xu hướng giá.' : '<b>Tác động kỹ thuật:</b> lợi nhuận đi ngang, tác động trung tính.');
     if (r.pbStat && r.ma200) fl.push('<b>Hàm ý định giá:</b> nếu P/B về trung vị một năm (' + fmt(r.pbStat.median) + ') thì thị giá tương ứng khoảng ' + fmt(r.pbStat.priceAtMedian) + ' — ' + (r.pbStat.priceAtMedian > r.ma200 ? 'trên MA200; ràng buộc nằm ở lợi nhuận và cấu trúc giá hơn là định giá.' : 'vẫn dưới MA200.'));
     if (r.review) fl.push('<b>Đánh giá cơ bản chung:</b> ' + esc(r.review.verdict) + '.');

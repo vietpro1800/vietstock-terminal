@@ -3,7 +3,7 @@
 //   find(chữ gõ, nguồn, tối đa) → { items: [mã khớp nhưng không hiện trong bảng], more: số mã còn lại }
 //   nguồn: { info: VST.universe.info, names: VST.companyNames.all(), indices: [{ symbol, name }],
 //            shown: { MÃ: true } đang hiện trong bảng, scored: { MÃ: 'corp' | 'bank' } đã chấm điểm, files: { MÃ: { name, exchange, sector } } có trong file }
-//   mỗi mục: { symbol, name, exchange, sector, index (true = chỉ số), kind ('corp' | 'bank' | null = chưa chấm) }
+//   mỗi mục: { symbol, name, exchange, sector, listed (false = OTC, chưa niêm yết: không có giá), index (true = chỉ số), kind ('corp' | 'bank' | null = chưa chấm) }
 //   fund(pe/pb VNDirect, tỷ số ratios.json, giá nghìn đồng) → số cơ bản có sẵn cho báo cáo của mã chưa có file.
 window.VST = window.VST || {};
 
@@ -48,7 +48,7 @@ window.VST = window.VST || {};
       }
       if (k == null) return;
       const ex = u.exchange || String(o.exchange || '').toLowerCase();
-      hits.push({ key: [k, 1, ex === 'hose' ? 0 : 1, s], it: { symbol: s, name: name, exchange: EX[ex] || o.exchange || '', sector: sector, index: false, kind: scored[s] || null } });
+      hits.push({ key: [k, EX[ex] ? 1 : 2, ex === 'hose' ? 0 : 1, s], it: { symbol: s, name: name, exchange: EX[ex] || o.exchange || '', listed: !!EX[ex], sector: sector, index: false, kind: scored[s] || null } });
     });
     hits.sort(function (a, b) {
       for (let i = 0; i < 4; i++) if (a.key[i] !== b.key[i]) return a.key[i] < b.key[i] ? -1 : 1;
