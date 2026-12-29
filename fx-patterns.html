@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271403"></script>
-  <script src="js/clock.js?v=20271403"></script>
-  <script src="js/pane-max.js?v=20271403"></script>
-  <script src="js/tips.js?v=20271403"></script>
-  <script src="js/tab-keys.js?v=20271403"></script>
-  <script src="js/sort-keys.js?v=20271403"></script>
-  <script src="js/sym-menu.js?v=20271403"></script>
+  <script src="js/theme.js?v=20271404"></script>
+  <script src="js/clock.js?v=20271404"></script>
+  <script src="js/pane-max.js?v=20271404"></script>
+  <script src="js/tips.js?v=20271404"></script>
+  <script src="js/tab-keys.js?v=20271404"></script>
+  <script src="js/sort-keys.js?v=20271404"></script>
+  <script src="js/sym-menu.js?v=20271404"></script>
   <title>Quét mẫu hình Forex &amp; Vàng · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271403">
-  <link rel="stylesheet" href="css/patterns.css?v=20271403">
+  <link rel="stylesheet" href="css/style.css?v=20271404">
+  <link rel="stylesheet" href="css/patterns.css?v=20271404">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -69,7 +69,12 @@
         <div id="ptn-liq" class="seg" role="group" aria-labelledby="ptn-liq-label"></div>
       </div>
       <label class="form-field"><span>Điểm tin cậy từ <b id="ptn-conf-val">0</b></span><input id="ptn-conf" class="ptn-range" type="range" min="0" max="90" step="5" value="0"></label>
-      <div id="ptn-groups" class="ptn-groups"></div>
+      <div class="ptn-pick">
+        <div class="ptn-pick-head"><span>Chọn mẫu hình</span><button id="ptn-pq-btn" type="button" class="ptn-find-btn" aria-expanded="false" aria-controls="ptn-pq" aria-label="Tìm mẫu hình" title="Tìm mẫu hình"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
+        <input id="ptn-pq" class="input ptn-q" type="search" enterkeyhint="search" placeholder="Tên mẫu, ví dụ: cốc tay cầm" aria-label="Tìm mẫu hình" autocomplete="off" spellcheck="false" hidden>
+        <p id="ptn-pq-note" class="ptn-q-note dim" aria-live="polite" hidden></p>
+        <div id="ptn-groups" class="ptn-groups"></div>
+      </div>
       <label class="form-field"><span>Dữ liệu để đếm xác suất</span><select id="ptn-days" class="input">
         <option value="420">1 năm (nhanh)</option><option value="1130" title="Tải lâu hơn">3 năm (đáng tin hơn)</option>
       </select></label>
@@ -87,10 +92,12 @@
         </nav>
         <div class="ptn-tools">
           <div id="ptn-view" class="seg" role="group" aria-label="Cách xem"><button type="button" data-v="table">Bảng</button><button type="button" data-v="cards">Đồ thị</button></div>
+          <button id="ptn-rq-btn" type="button" class="ptn-find-btn" aria-expanded="false" aria-controls="ptn-rq" aria-label="Tìm mã hoặc mẫu hình trong danh sách" title="Tìm mã hoặc mẫu hình trong danh sách"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
           <button id="ptn-export" type="button" class="btn btn-sm" disabled title="Tải kết quả đang hiện dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
           <button id="ptn-reload" type="button" class="btn btn-sm">Tải lại</button>
         </div>
       </div>
+      <input id="ptn-rq" class="input ptn-q ptn-rq" type="search" enterkeyhint="search" placeholder="Mã, tên hoặc mẫu hình" aria-label="Tìm trong danh sách kết quả" autocomplete="off" spellcheck="false" hidden>
       <div id="ptn-progress" class="ptn-progress" hidden><span id="ptn-progress-text"></span><div class="bar"><i id="ptn-progress-bar"></i></div></div>
       <p id="ptn-summary" class="ptn-summary dim" aria-live="polite">Đang tải…</p>
       <p id="ptn-main-note" class="ptn-note ptn-back" hidden></p>
@@ -116,20 +123,20 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271403"></script>
-  <script src="js/watch-store.js?v=20271403"></script>
-  <script src="js/exchanges.js?v=20271403"></script>
-  <script src="js/auth.js?v=20271403"></script>
-  <script src="js/data.js?v=20271403"></script>
-  <script src="js/assets.js?v=20271403"></script>
-  <script src="js/asset-quant.js?v=20271403"></script>
-  <script src="js/markets.js?v=20271403"></script>
-  <script src="js/indicators.js?v=20271403"></script>
-  <script src="js/board.js?v=20271403"></script>
-  <script src="js/patterns.js?v=20271403"></script>
-  <script src="js/pattern-chart.js?v=20271403"></script>
-  <script src="js/pattern-sim.js?v=20271403"></script>
-  <script src="js/pattern-sim-view.js?v=20271403"></script>
-  <script src="js/patterns-page.js?v=20271403"></script>
+  <script src="js/config.js?v=20271404"></script>
+  <script src="js/watch-store.js?v=20271404"></script>
+  <script src="js/exchanges.js?v=20271404"></script>
+  <script src="js/auth.js?v=20271404"></script>
+  <script src="js/data.js?v=20271404"></script>
+  <script src="js/assets.js?v=20271404"></script>
+  <script src="js/asset-quant.js?v=20271404"></script>
+  <script src="js/markets.js?v=20271404"></script>
+  <script src="js/indicators.js?v=20271404"></script>
+  <script src="js/board.js?v=20271404"></script>
+  <script src="js/patterns.js?v=20271404"></script>
+  <script src="js/pattern-chart.js?v=20271404"></script>
+  <script src="js/pattern-sim.js?v=20271404"></script>
+  <script src="js/pattern-sim-view.js?v=20271404"></script>
+  <script src="js/patterns-page.js?v=20271404"></script>
 </body>
 </html>

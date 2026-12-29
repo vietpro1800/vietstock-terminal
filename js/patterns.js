@@ -1195,7 +1195,61 @@
     return out;
   }
 
+  // ---------- Ô tìm (kính lúp) ở danh sách mẫu và danh sách mã ----------
+
+  // Tên hay gặp khác của mẫu, để gõ "double bottom" hay "2 đáy" cũng ra.
+  const ALIAS = {
+    vcp: 'volatility contraction', cupHandle: 'cup and handle', flatBase: 'flat base', bullFlag: 'bull flag', highFlag: 'high tight flag', ascTri: 'ascending triangle', symTriUp: 'symmetrical triangle', fallWedge: 'falling wedge',
+    rectUp: 'rectangle darvas box', dblBottom: 'double bottom 2 đáy', triBottom: 'triple bottom 3 đáy', invHS: 'inverse head and shoulders', bearFlag: 'bear flag', descTri: 'descending triangle', symTriDown: 'symmetrical triangle',
+    riseWedge: 'rising wedge', rectDown: 'rectangle', dblTop: 'double top 2 đỉnh', triTop: 'triple top 3 đỉnh', headShoulders: 'head and shoulders', high52: 'breakout 52 week high', brk20v: 'breakout', squeezeUp: 'squeeze', spring: 'spring',
+    low52: 'breakdown 52 week low', squeezeDown: 'squeeze', upthrust: 'upthrust bull trap', volUp: 'volume', volDown: 'volume', accum: 'accumulation tích lũy', obvLead: 'obv', climaxSell: 'selling climax', distrib: 'distribution',
+    golden: 'golden cross', death: 'death cross', rsiBull: 'divergence', macdBull: 'divergence', rsiBear: 'divergence', macdBear: 'divergence', bullEngulf: 'bullish engulfing', morningStar: 'morning star', hammer: 'hammer',
+    invHammer: 'inverted hammer', piercing: 'piercing line', soldiers: 'three white soldiers 3', insideUp: 'three inside up 3', dragonfly: 'dragonfly', tweezerB: 'tweezer bottom', bearEngulf: 'bearish engulfing',
+    eveningStar: 'evening star', shooting: 'shooting star', hanging: 'hanging man', darkCloud: 'dark cloud cover', crows: 'three black crows 3', insideDown: 'three inside down 3', gravestone: 'gravestone', tweezerT: 'tweezer top',
+  };
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const wordsOf = (s) => String(s || '').normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+  // Các phần tử có chữ khớp q: mỗi từ gõ là đầu một từ (số từ 2 chữ số thì nằm đâu cũng được: "200" ra MA200). Từ gõ có dấu phải đúng dấu ("cờ" không ra "cốc");
+  // không có gì khớp thì bỏ dấu tìm lại, nên gõ dở hay gõ sai dấu vẫn ra.
+  function search(list, q, textOf) {
+    const tk = wordsOf(q);
+    if (!tk.length) return list.slice();
+    const run = (loose) => list.filter(function (x) {
+      const ws = wordsOf(textOf(x));
+      return tk.every(function (t) {
+        const k = fold(t), marked = !loose && k !== t;
+        return ws.some((w) => (marked ? w.startsWith(t) : fold(w).startsWith(k) || (/^\d{2,}$/.test(k) && w.includes(k))));
+      });
+    });
+    const a = run(false);
+    return a.length ? a : run(true);
+  }
+
+  // Id các mẫu khớp chữ gõ. labelOf: tên đang hiện trên trang (khung tuần đổi "phiên" thành "tuần").
+  function findPatterns(q, list, labelOf) {
+    return new Set(search(list || LIST, q, (p) => (labelOf ? labelOf(p) : p.label) + ' ' + (ALIAS[p.id] || '')).map((p) => p.id));
+  }
+
+  // Tìm trong kết quả filterRows (đã xếp thứ tự): mã khớp đứng trước, rồi mã có mẫu khớp (mẫu đó được đưa lên đầu, thành mẫu chính của dòng),
+  // rồi mã chứa chữ gõ ở giữa. Không có gì thì tìm theo tên công ty, tên ngành. o: { symbol(s) mã hiển thị, name(s), patterns, label(p) }
+  function findRows(list, q, o) {
+    if (!wordsOf(q).length) return list.slice();
+    const text = String(q).trim(), k = fold(text), byCode = !/\s/.test(text) && k === text.toLowerCase(), ids = findPatterns(q, o.patterns, o.label), out = [[], [], [], []];
+    list.forEach(function (x) {
+      const codes = byCode ? [fold(o.symbol(x.row.s)), fold(x.row.s)] : [];
+      if (codes.includes(k)) { out[0].push(x); return; }
+      if (codes.some((c) => c.startsWith(k))) { out[1].push(x); return; }
+      const on = x.hits.filter((h) => ids.has(h.hit.id));
+      if (on.length) out[2].push(Object.assign({}, x, { hits: on.concat(x.hits.filter((h) => !ids.has(h.hit.id))), best: on[0], score: on[0].score }));
+      else if (k.length > 1 && codes.some((c) => c.includes(k))) out[3].push(x);
+    });
+    const all = [].concat.apply([], out);
+    return all.length ? all : search(list, q, (x) => o.name(x.row.s));
+  }
+
   VST.patterns = {
+    findPatterns: findPatterns, findRows: findRows,
     saved: saved, seen: seen, dayOf: vnDay, PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
     columns: columns, weekly: weekly, cutDay: cutDay, cutAt: cutAt, after: after, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
