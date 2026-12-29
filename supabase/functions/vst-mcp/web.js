@@ -6,7 +6,7 @@
 //   UsSource, FeedSource, FxSource   gọi thẳng Yahoo, RSS các báo, PNJ. Hồ sơ SEC qua M.host.sec (index.ts giữ địa chỉ liên hệ).
 // Nguồn từ chối máy chủ thì báo là chưa lấy được, không đi vòng qua proxy.
 // Hàm thêm vào M.kit: src (các nguồn dùng chung), slim (gọn số để trả lời), part (một mục hỏng thì ghi vào `thieu`), choose (đọc tham số muc), closes, market.
-// Kiểm thử: node tests/mcp-web.test.js
+// Kiểm thử: node tests/mcp-stock.test.js, tests/mcp-market.test.js
 (function (root) {
   'use strict';
   const VST = root.VST, M = VST.mcp, K = M.kit, HOUR = K.HOUR, MIN = K.MIN;
