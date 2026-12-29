@@ -254,11 +254,6 @@ test('distToPolyline: khoảng cách điểm tới đường gấp khúc (vùng 
   near(T.distToPolyline({ x: 5, y: 5 }, [{ x: 0, y: 0 }]), Math.hypot(5, 5));
   assert.strictEqual(T.distToPolyline({ x: 0, y: 0 }, []), Infinity);
 });
-test('tổng tối đa 2 chỉ báo: người dùng bật đủ 2 khung dưới nến thì Jarvis không còn chỗ; loại nằm trên nến, cột khối lượng, chỉ báo đang ẩn không đếm', () => {
-  const T = VST.chartTools, m = (l) => T.jarvisRoom(l.map((x, i) => Object.assign({ uid: 'u' + i, params: {} }, typeof x === 'string' ? { id: x } : x)));
-  assert.strictEqual(m(['vp', 'vol', 'ribbon', 'bubble', 'sqz', 'halftrend']), 0); assert.strictEqual(m(['vol', 'sma', 'ribbon', 'bubble']), 1); assert.strictEqual(m(['vol', 'sma']), 2); assert.strictEqual(m(['rsi', 'macd', 'sqz']), 0);
-  assert.strictEqual(m(['rsi', { id: 'sqz', hidden: true }]), 1); assert.strictEqual(m([{ id: 'rsi', pane: 'price' }, { id: 'sma', pane: 'own' }]), 1); assert.strictEqual(m([{ id: 'rsi', uid: 'jv_1' }, 'sqz']), 1);
-});
 test('khung chỉ báo Jarvis: bằng khung người dùng đang bật, không lấy cỡ cũ của cùng loại, tôn trọng cỡ đã kéo', function () {
   const u = { uid: 'a', id: 'bubble' }, w = { uid: 'b', id: 'macd' }, j1 = { uid: 'jv_1', id: 'rsi' }, j2 = { uid: 'jv_2', id: 'sqz' };
   assert.deepStrictEqual(T.jarvisPaneH([u, j1], { a: 96 }, { rsi: 260 }), { jv_1: 96 });

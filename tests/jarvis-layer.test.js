@@ -37,6 +37,11 @@ test('nét Jarvis bản cũ: nhận theo bản vẽ, khôi phục thì thành n�
   await new Promise((f) => setTimeout(f, 450)); Object.keys(store).forEach((k) => delete store[k]);
   eq(K.free('HPG', old).extendData, { text: 'Cản' }); eq(K.free('HPG', Object.assign({}, old, { extendData: { src: 'jv:moi1-1' } })).extendData, { src: 'jv:moi1-1' });
 });
+test('tổng tối đa 2 chỉ báo: người dùng bật đủ 2 khung dưới nến thì Jarvis không còn chỗ; loại nằm trên nến, cột khối lượng, chỉ báo đang ẩn không đếm', () => {
+  const T = VST.chartTools, m = (l) => T.jarvisRoom(l.map((x, i) => Object.assign({ uid: 'u' + i, params: {} }, typeof x === 'string' ? { id: x } : x)));
+  eq(m(['vp', 'vol', 'ribbon', 'bubble', 'sqz', 'halftrend']), 0); eq(m(['vol', 'sma', 'ribbon', 'bubble']), 1); eq(m(['vol', 'sma']), 2); eq(m(['rsi', 'macd', 'sqz']), 0);
+  eq(m(['rsi', { id: 'sqz', hidden: true }]), 1); eq(m([{ id: 'rsi', pane: 'price' }, { id: 'sma', pane: 'own' }]), 1); eq(m([{ id: 'rsi', uid: 'jv_1' }, 'sqz']), 1);
+});
 test('mã Jarvis chưa vẽ: chỉ báo đang bật vẫn được ghi, nhờ dòng gần nhất; không đổi thì không ghi lại; đồ thị chưa dựng thì chưa ghi', async () => {
   delete require.cache[require.resolve('../js/jarvis-layer.js')]; const K = require('../js/jarvis-layer.js'), S = require('./jarvis-sample.js'); let mine = null;
   VST.auth = { client: S.client([row()], []) }; VST.ChartView = { symbols: () => ['VCB'], refreshJarvis: nop, shows: () => true };
