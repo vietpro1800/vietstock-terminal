@@ -54,7 +54,7 @@ const META = 'io.modelcontextprotocol/';
 const MAX_BODY = 40_000;
 
 // Đường đọc cơ sở dữ liệu cho more.js, mine.js, scan.js: chỉ các bảng và bucket ghi ở đây, chỉ đọc.
-const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios|daily_scan)\?select=/;
+const TABLES = /^(macro_store|vn_macro|profiles|paper_portfolios|daily_scan|jarvis_layers)\?select=/;
 const AUTH = { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE };
 async function read(path: string, init?: RequestInit): Promise<Response> {
   const r = await fetch(BASE + path, { ...init, headers: { ...AUTH, ...((init && init.headers) || {}) }, signal: AbortSignal.timeout(15000) });

@@ -24,6 +24,7 @@ globalThis.fetch = async (u) => {
 };
 const store = [], db = { items: [], at: '2026-12-28T01:00:00Z', layer: {}, state: {}, trash: [], drop: null, reply: 'ok' }, sent = [];
 M.host = {
+  rest: async (p) => { if (db.noRest) throw new Error('sập'); if (/^profiles/.test(p)) return [{ id: 'admin-1' }]; ok(/^jarvis_layers\?select=on:state->on&user_id=eq\.admin-1&/.test(p), p); return (db.on ? [{ on: db.on }] : []).concat(db.others || []); },
   rpc: async (n, b) => { sent.push([n, b]); if (n === 'jarvis_read') return { items: db.items, items_at: db.at, layer: db.layer, state: db.state, trash: db.trash, on: db.on }; if (n === 'jarvis_draw') { db.layer = b.p_layer; return '2026-12-28T10:00:00Z'; }
     if (n === 'jarvis_note') { const l = store.filter((x) => x.symbol === b.p_symbol); if (db.full) return { saved: db.full, n: l.length }; if (db.noNote) throw new Error('sập'); if (b.p_fix && l.length) { Object.assign(l[l.length - 1], { at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'sua', n: l.length }; } store.push({ id: 'n' + store.length, symbol: b.p_symbol, at: b.p_view.at, kind: b.p_kind, view: b.p_view }); return { saved: 'moi', n: l.length + 1 }; }
     if (n === 'jarvis_notes') { const l = store.filter((x) => x.symbol === b.p_symbol).reverse(); return { total: l.length, notes: l.slice(0, b.p_limit) }; } return db.reply; },
@@ -142,13 +143,27 @@ test('đọc nét cũ: đánh số, đổi về đồng, nhận ra nét Jarvis c
   const r = await call('doc_net_ve', { ma: 'HPG' }); eq(r.net_cua_chu_web.map((x) => [x.so, x.loai, x.diem[0].gia, x.khoa]), [[1, 'Đường xu hướng', 23100, undefined], [2, 'Đường có nhãn', 27500, true]].map((x) => x.map((v) => v === undefined ? null : v)).map((x) => x)); ok(/Jarvis/.test(r.net_cua_chu_web[1].nguon_goc)); eq(r.lop_jarvis.net[0].chu_web_da_xoa, true); db.state = {};
 });
 test('vẽ lại: báo số nét Jarvis bản trước bị thay, đọc nét nói rõ nét nào sẽ bị thay và chỉ báo chủ web đang bật', async () => {
-  const jv = { name: 'vstAutoPath', points: [{ timestamp: Date.parse('2026-09-01'), value: 23 }], extendData: { src: 'jv:tqranx-7' } }, keep = db.items; db.items = [keep[0], jv]; db.on = { at: 'x', ds: ['Dao động bong bóng (RSI) [bubble]'] };
+  const jv = { name: 'vstAutoPath', points: [{ timestamp: Date.parse('2026-09-01'), value: 23 }], extendData: { src: 'jv:tqranx-7' } }, keep = db.items; db.items = [keep[0], jv]; db.on = { at: '2026-12-28T01:00:00Z', ds: ['Dao động bong bóng (RSI) [bubble]'] };
   const r = await call('doc_net_ve', { ma: 'HPG' }); ok(/ve_do_thi sẽ thay/.test(r.net_cua_chu_web[1].nguon_goc)); eq([r.net_cua_chu_web[0].nguon_goc, r.chi_bao_chu_web_dang_bat], [undefined, db.on.ds]); eq((await call('ve_do_thi', plan())).net_jarvis_ban_cu_da_thay, 1); db.items = keep;
 });
 test('chỉ báo: nhận mọi siêu chỉ báo gợi ý, báo khi trùng ý với nhau hoặc với chỉ báo đang bật; mô tả không lấy RSI làm ví dụ', async () => {
   const ids = 'sqz sqzpro utbot halftrend chandelier ssl trendmagic wavetrend fisher qqe lrsi weis cvd rvol wae minervini'.split(' '), warn = async (l) => (await call('ve_do_thi', plan({ chi_bao: l }))).canh_bao.filter((x) => /[Cc]hỉ báo/.test(x)), d = M.tools.find((x) => x.name === 've_do_thi').inputSchema.properties.chi_bao.description;
   for (const id of ids) { await call('ve_do_thi', plan({ chi_bao: [id] })); eq(db.layer.studies.map((x) => x.id), [id]); ok(d.includes(id), id); }
-  eq(await warn(['sqz', 'weis']), []); ok(/Bong|bong bóng/.test((await warn(['rsi'])).join())); ok(/cùng đo nén/.test((await warn(['sqz', 'sqzpro'])).join())); ok(!/"rsi/.test(d)); db.on = undefined; eq(await warn(['rsi']), []);
+  ok(/Bong|bong bóng/.test((await warn(['rsi'])).join())); ok(!/"rsi/.test(d)); db.on = undefined; eq(await warn(['rsi']), []); eq(await warn(['sqz', 'weis']), []); ok(/cùng đo nén/.test((await warn(['sqz', 'sqzpro'])).join()));
+});
+test('tổng chỉ báo tối đa 2, tính cả chỉ báo chủ web bật dưới nến: đủ 2 thì từ chối và chỉ cách đọc số, có 1 thì thêm 1', async () => {
+  const at = (h) => '2026-12-29T0' + h + ':00:00Z', V = ['Hồ sơ khối lượng [vp]', 'Khối lượng [vol]', 'Dải băng MA + Fibonacci tự động [ribbon]', 'Dao động bong bóng (RSI) [bubble]', 'Squeeze Momentum (nén biến động) [sqz]', 'Half Trend [halftrend]'], drawn = () => sent.filter((x) => x[0] === 'jarvis_draw').length;
+  // Dòng của VIC lúc chị báo lỗi (bản web cũ chỉ ghi tên): hai khung dưới nến, bốn loại nằm trên nến không đếm.
+  db.on = undefined; db.others = [{ on: { at: at(1), ds: V } }]; let r = await call('doc_net_ve', { ma: 'HPG' });
+  eq([r.chi_bao_chu_web_dang_bat, r.chi_bao_tinh_vao_gioi_han.map((x) => x.goi), r.chi_bao_con_duoc_them, r.thieu], [V, ['bubble(14,3)', 'sqz(20,2,1.5)'], 0, []]); ok(/bubble\(14,3\), sqz\(20,2,1\.5\)/.test(r.luu_y[0]));
+  const n = drawn(); await rejects(call('ve_do_thi', plan({ chi_bao: ['halftrend', 'rvol'] })), /CHƯA vẽ.*phải bỏ trống.*bubble\(14,3\), sqz/); await rejects(call('ve_do_thi', plan({ chi_bao: ['rvol'] })), /phải bỏ trống/); eq(drawn(), n);
+  await call('ve_do_thi', plan()); eq([drawn(), db.layer.studies], [n + 1, []]);
+  const num = await call('chi_bao_ky_thuat', { ma: 'HPG', chi_bao: 'bubble(14,3), sqz(20,2,1.5)' }); eq([num.chi_bao.length, num.thieu.filter((x) => /Bong|Squeeze/i.test(x))], [2, []]); ok(num.chi_bao.every((x) => Object.keys(x.gia_tri).length));
+  // Bản ghi mới nhất ở mã khác được dùng, kèm tham số đang đặt.
+  db.others.push({ on: { at: at(2), ds: ['Squeeze Momentum (nén biến động) [sqz]', 'MA [sma]'], panes: [{ id: 'sqz', p: { len: 30 } }] } }); r = await call('doc_net_ve', { ma: 'HPG' }); eq([r.chi_bao_tinh_vao_gioi_han[0].goi, r.chi_bao_con_duoc_them], ['sqz(30,2,1.5)', 1]);
+  await rejects(call('ve_do_thi', plan({ chi_bao: ['halftrend', 'rvol'] })), /chỉ được gửi thêm 1/); await call('ve_do_thi', plan({ chi_bao: ['rvol'] })); eq(db.layer.studies.map((x) => x.id), ['rvol']);
+  db.others.push({ on: { at: at(3), ds: ['MA [sma]'], panes: [] } }); await call('ve_do_thi', plan({ chi_bao: ['halftrend', 'rvol'] })); eq(db.layer.studies.length, 2);
+  db.noRest = true; r = await call('doc_net_ve', { ma: 'HPG' }); eq([r.chi_bao_chu_web_dang_bat, r.chi_bao_con_duoc_them, r.thieu.length], [null, 2, 1]); db.noRest = false; db.others = undefined;
 });
 test('xóa nét của chủ web: phải qua hai bước, có lời đồng ý, đúng nét, còn hạn', async () => {
   const a = { ma: 'HPG', so: [2], ly_do: 'mức này đã bị phá' }, n = () => sent.filter((x) => x[0] === 'jarvis_drop').length, r = await call('xoa_net_cu', a);

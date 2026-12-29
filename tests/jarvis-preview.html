@@ -79,6 +79,8 @@
       const note = 'Giá đang ở giữa vùng cầu và kháng cự. Vượt kháng cự kèm khối lượng thì nhịp tăng được xác nhận. Đóng cửa dưới vùng cầu thì nhận định này hỏng.';
       VST.jarvis.demo({ symbol: SYM, updated_at: 'x', layer: { v: 1, at: new Date().toISOString(), tf: 'D', day: new Date(T(n - 1)).toISOString().slice(0, 10), close: c, note: note, items: items, studies: (Q.get('st') || 'rsi').split(',').map((id) => ({ id: id, params: VST.chartStudies.defaults(id) })) }, state: {}, trash: [{ id: 't1', at: new Date().toISOString(), why: 'Mức này đã bị phá', yes: 'ừ', items: [{ name: 'horizontalStraightLine', points: [{ timestamp: T(n - 60), value: c * 1.06 }] }] }] },
         { button: document.getElementById('jarvis-btn'), symbol: () => SYM, open: (s) => alert(s), notice: (t) => { const e = document.getElementById('notice'); e.textContent = t; e.hidden = false; }, others: [{ symbol: 'VCB', at: '1', updated_at: '1' }, { symbol: 'BTCUSD', at: '1', updated_at: '1' }] });
+      // ?add=macd: 1,5 giây sau người dùng tự bật thêm chỉ báo này (chỉ báo Jarvis phải nhường chỗ, tổng vẫn 2).
+      if (Q.get('add')) setTimeout(() => view.addStudy(Q.get('add')), 1500);
       // Như máy chủ (jarvis_draw + trigger chart_drawings_sweep): bản mới có mã nét mới, bản cũ vào gone.
       if (Q.get('again')) {
         const J = VST.jarvis, base = J.row(SYM), wait = (t) => new Promise((f) => setTimeout(f, t)), G = 'auto', gone = []; let tag = 'thu';

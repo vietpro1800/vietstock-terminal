@@ -106,7 +106,7 @@
 
   // ---------- 4. Chỉ báo kỹ thuật ----------
   const BASIC = ['sma(20)', 'sma(50)', 'sma(200)', 'rsi', 'macd', 'boll', 'dmi', 'supertrend', 'atr', 'mfi', 'stoch', 'cmf', 'techrating', 'sqz', 'wavetrend', 'weis'];
-  const NOT_HERE = { tpo: 1, svp: 1, ribbon: 1, bubble: 1, vap: 1, vp: 1, smc: 1, liqswing: 1, sdzone: 1, darvas: 1, weis: 0 };
+  const NOT_HERE = { tpo: 1, svp: 1, vap: 1, vp: 1, smc: 1, liqswing: 1, sdzone: 1, darvas: 1, weis: 0 };
   // 'macd(8,21,5)', 'RSI 21', 'Bollinger' → { s: định nghĩa, params }. Số trong ngoặc điền lần lượt vào các tham số số.
   function readStudy(text) {
     const S = VST.chartStudies, raw = String(text || '').trim(), m = /^(.*?)\s*\(([^)]*)\)$/.exec(raw) || /^(.*?[^\d\s.,])\s+(\d[\d\s.,]*)$/.exec(raw);
