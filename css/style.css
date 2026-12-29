@@ -1957,8 +1957,20 @@ body.qt-modal-open { overflow: hidden; }
 .pr-cmp-table td:first-child { color: var(--text-dim); white-space: nowrap; }
 .pr-cmp-best { font-weight: 700; color: var(--up); }
 @media (min-width: 768px) { .pr-scr-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; margin-top: 8px; }
+.pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .pr-filter .input { width: 100%; }
+/* Mã ngoài bảng xếp hạng, chỉ số: lấy báo cáo kỹ thuật không cần file (js/powerrank-any.js). */
+.pr-any { margin-top: var(--sp-2); }
+.pr-any:empty { display: none; }
+.pr-any-t { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+.pr-any-t b { color: var(--text); font-weight: 600; }
+.pr-any .btn { min-height: var(--tap); }
+.pr-any-list { margin: 0; padding: 0; list-style: none; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.pr-any-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) var(--sp-2); }
+.pr-any-list li + li { border-top: 1px solid var(--border); }
+.pr-any-list li > div { flex: 1 1 180px; min-width: 0; font-size: var(--fs-sm); line-height: 1.45; }
+.pr-any-list li span, .pr-any-list li small { color: var(--text-dim); }
+.pr-any-list li small { display: block; font-size: var(--fs-xs); }
 .pr-table td.pr-total { font-weight: 700; }
 .pr-table .pr-sym {
   min-height: 40px; padding: 0; border: 0; background: none; color: var(--accent);
@@ -5371,6 +5383,33 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-vchart .rp-vptxt { font-size: 10.5px; font-weight: 700; fill: var(--rp-sell); }
 .rp-fchart .rp-f-lbl { font-size: 9px; fill: var(--rp-dim); }
 
+/* Báo cáo chỉ số (js/index-report.js): cột ngang mã kéo đè, thanh tăng giảm, % mã trên MA, bảng điểm từng phần. */
+.rp-ihb, .rp-split { display: block; width: 100%; height: auto; margin: 2px 0 6px; font-family: var(--rp-font); }
+.rp-ihb .rp-f-up, .rp-split .rp-f-up { fill: var(--rp-up); }
+.rp-ihb .rp-f-dn, .rp-split .rp-f-dn { fill: var(--rp-down); }
+.rp-split .rp-f-flat { fill: var(--rp-warn); }
+.rp-ihb .rp-ihl { font-size: 11px; font-weight: 700; fill: var(--rp-ink); }
+.rp-ihb .rp-ihv { font-size: 11px; fill: var(--rp-ink); }
+.rp-paper p.rp-isplit { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 12px; font-weight: 700; }
+.rp-mchart polyline { fill: none; stroke-width: 1.8; }
+.rp-mchart .rp-h-mid { stroke: var(--rp-dim); stroke-dasharray: 4 3; }
+.rp-mchart .rp-m20 { stroke: var(--rp-ma20); }
+.rp-mchart .rp-m50 { stroke: var(--rp-ma50); }
+.rp-mchart .rp-m200 { stroke: var(--rp-ma200); }
+.rp-h-leg .rp-m20k { border-top-color: var(--rp-ma20); }
+.rp-h-leg .rp-m50k { border-top-color: var(--rp-ma50); }
+.rp-h-leg .rp-m200k { border-top-color: var(--rp-ma200); }
+.rp-itk .rp-tk-sym { font-size: 30px; text-align: center; }
+.rp-itk .rp-tk-r span { font-size: 12px; }
+.rp-itk .rp-itk-a { font-size: 19px; font-weight: 800; color: var(--rp-navy); }
+.rp-iparts td:first-child { font-weight: 700; }
+.rp-table.rp-iparts td:last-child, .rp-table.rp-iparts th { text-align: left; }
+.rp-iparts td:last-child { font-size: 11px; color: var(--rp-dim); }
+.rp-iscore { white-space: nowrap; }
+.rp-iscore b { font-variant-numeric: tabular-nums; }
+.rp-ibar { display: inline-block; width: 44px; height: 6px; margin-right: 6px; border-radius: 3px; background: var(--rp-line); vertical-align: middle; overflow: hidden; }
+.rp-ibar i { display: block; height: 100%; background: var(--rp-green); }
+
 /* Ghi chú, cảnh báo */
 .rp-src { margin: 2px 0 6px; font-size: 11px; font-style: italic; color: var(--rp-ink); text-align: left; }
 .rp-src.rp-src-c { text-align: center; } /* chú thích ngay dưới biểu đồ: căn giữa */
@@ -5453,6 +5492,9 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-strategy .rp-tag { font-size: 11pt; width: 44pt; }
   .rp-tk-sym { font-size: 38pt; padding: 6pt 4pt; }
   .rp-tk-rec { font-size: 14pt; }
+  .rp-itk .rp-tk-sym { font-size: 21pt; }
+  .rp-itk .rp-tk-r span { font-size: 9pt; }
+  .rp-itk .rp-itk-a { font-size: 13pt; }
   .rp-tk-up { font-size: 17pt; }
   .rp-tk-r span { font-size: 11pt; }
   .rp-scn header { font-size: 9.5pt; padding: 5pt 7pt 2pt; }

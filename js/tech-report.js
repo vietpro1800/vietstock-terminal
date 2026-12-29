@@ -4,6 +4,10 @@
 // bars: nến ngày [{time, open, high, low, close, volume}] tăng dần, giá nghìn đồng (VndirectSource).
 // opts: { symbol, name, exchange, index: nến VN-Index, company (số liệu FiinPro của mã), row (kết quả chấm điểm),
 //         review (đoạn đánh giá ngắn), foreign: [{time, net}] giá trị mua ròng khối ngoại (đồng) nếu có, cfg }.
+//   Mã chưa có file FiinPro: bỏ company, row; fund = { pe, pb, eps, bvps, roe, cap, note } (VST.prAny.fund) cho bảng chỉ tiêu tài chính nếu có.
+//   Chỉ số (VN-Index, VN30…): isIndex: true, symbol = tên hiện trên báo cáo, code = mã; đơn vị là điểm, không trần / sàn, không kế hoạch mua bán
+//   như cổ phiếu mà nói theo tỷ trọng; index = null nếu chính là VN-Index. Các trang do js/index-report.js dựng (cần nạp file này), market = số liệu toàn thị trường
+//   (VST.indexReport.build); câu nhận định dùng chung đổi chữ của cổ phiếu sang chữ của chỉ số ở indexWords().
 // Bố cục 7 mục: I tóm tắt; II vị thế xu hướng (MA, hiệu suất, cấu trúc giá, so với VN-Index); III kháng cự – hỗ trợ;
 // IV dòng tiền; V nền cơ bản; VI ba kịch bản; VII kết luận và mốc theo dõi.
 // Luật chính:
@@ -130,7 +134,8 @@ window.VST = window.VST || {};
     // Giá trần / sàn phiên kế tiếp.
     // Sàn vào phiên kế tiếp: mã HNX chuyển sang HOSE từ 28/12/2026 (VST.exchanges).
     const nextEx = VST.exchanges && opts.symbol ? VST.exchanges.next(opts.symbol, opts.exchange || 'hose', bars[bars.length - 1].time) : opts.exchange || 'HOSE';
-    const lim = VST.priceboard ? VST.priceboard.priceLimits(close, nextEx) : { ceil: null, floor: null };
+    const isIndex = !!opts.isIndex;
+    const lim = !isIndex && VST.priceboard ? VST.priceboard.priceLimits(close, nextEx) : { ceil: null, floor: null };
     const band = lim.ceil ? lim.ceil / close - 1 : null;
 
     // ---- Mốc kháng cự / hỗ trợ ----
@@ -243,14 +248,14 @@ window.VST = window.VST || {};
         ] },
       { cls: 'neu', title: 'KỊCH BẢN 2 — RUNG LẮC TÍCH LŨY (CƠ SỞ)', prob: pb2,
         rows: [
-          ['Xác nhận', 'giá dao động trong vùng ' + fmt(keySup ? keySup.p : buyLo) + ' – ' + fmt(kc1 ? kc1.p : close) + ', các nhịp chỉnh được giữ tại ' + (s1 ? fmt(s1.p) : '') + (s2 ? ' hoặc ' + fmt(s2.p) : '') + ', RSI hạ về vùng 50–60.'],
+          ['Xác nhận', 'giá dao động trong vùng ' + fmt(keySup ? keySup.p : buyLo) + ' – ' + fmt(kc1 ? kc1.p : close) + ', các nhịp chỉnh được giữ tại ' + (s1 ? fmt(s1.p) : '') + (s2 ? ' hoặc ' + fmt(s2.p) : '') + (rsi >= 60 ? ', RSI hạ về vùng 50–60.' : rsi < 45 ? ', RSI hồi dần về vùng 45–50.' : ', RSI giữ quanh vùng 45–60.')],
           ['Ý nghĩa', 'nhịp nghỉ để tiêu hóa mức biến động gần đây; tái tạo dư địa động lượng mà không phá cấu trúc đáy.'],
           ['Phủ định', 'đóng cửa trên ' + fmt(kc1 ? kc1.p : close) + ' kèm khối lượng lớn (chuyển sang kịch bản 1) hoặc dưới ' + fmt(keySup ? keySup.p : buyLo) + ' (chuyển sang kịch bản 3).'],
         ] },
       { cls: 'neg', title: 'KỊCH BẢN 3 — ' + (state.id === 'up' || state.id === 'pullback' ? 'ĐIỀU CHỈNH SÂU' : 'HỒI PHỤC THẤT BẠI'), prob: pb3,
         rows: [
           ['Xác nhận', 'đóng cửa dưới ' + (keySup ? fmt(keySup.p) + (keySup.ma ? ' (' + keySup.ma + ')' : '') : fmt(buyLo)) + ' với khối lượng tăng.'],
-          ['Mục tiêu giảm', supP.slice(supP.indexOf(keySup) + 1, supP.indexOf(keySup) + 4).map((x) => fmt(x.p)).join(' — ') || fmt(win[250].lo)],
+          ['Mục tiêu giảm', supP.slice(supP.indexOf(keySup) + 1, supP.indexOf(keySup) + 4).map((x) => fmt(x.p)).join(' — ') || (keySup && win[250].lo >= keySup.p * 0.999 ? 'phía dưới chưa có mốc tham chiếu gần; tạm tính 1,5 ATR là quanh ' + fmt(keySup.p - 1.5 * atr) : fmt(win[250].lo)) + '.'],
           ['Phủ định', 'lấy lại và giữ được ' + (s1 ? fmt(s1.p) : fmt(close)) + '.'],
         ] },
     ];
@@ -324,6 +329,7 @@ window.VST = window.VST || {};
           macd: m.macd[n - 1], macdSig: m.signal[n - 1], hist: hist(n - 1), histPrev: hist(n - 2), macdCross: cross,
           rsiPrev: rsiA[n - 6], adx: d.adx[n - 1], pdi: d.plus[n - 1], mdi: d.minus[n - 1] };
       })(),
+      isIndex: isIndex, code: opts.code || opts.symbol, fund: opts.fund || null, market: opts.market || null,
       symbol: opts.symbol, name: opts.name || '', exchange: opts.exchange || '', date: b.time,
       created: opts.created != null ? opts.created : Math.floor(Date.now() / 1000), // ngày xuất báo cáo (Unix giây)
       bar: b, prev: pb, close: close, chg1: chg1, streak: streak, streakStart: bars[streakStart],
@@ -361,7 +367,7 @@ window.VST = window.VST || {};
   // ---------- Văn bản ----------
 
   function summaryParagraphs(r) {
-    const S = r.symbol, out = [];
+    const S = r.symbol, out = [], dm = r.isIndex ? 2 : 3;
     const up = r.chg1 > 0;
     // (1) Nhịp hiện tại.
     let s;
@@ -370,10 +376,10 @@ window.VST = window.VST || {};
       s = S + ' đang ở phiên thứ ' + r.streak + ' của một nhịp ' + (up ? 'hồi' : 'giảm') + (Math.abs(g) >= 0.07 ? ' mạnh' : '') + ': giá ' +
         (up ? 'tăng' : 'giảm') + ' từ ' + fmt(r.streakStart.close) + ' (' + dateOf(r.streakStart.time) + ') ' + (up ? 'lên' : 'xuống') + ' ' + fmt(r.close) + ', tương đương ' + pct(g) + '';
     } else {
-      s = 'Phiên ' + dateOf(r.date, true) + ', ' + S + ' ' + (r.chg1 > 0 ? 'tăng' : r.chg1 < 0 ? 'giảm' : 'đứng giá') + ' ' + apct(r.chg1) + ' về ' + fmt(r.close);
+      s = 'Phiên ' + dateOf(r.date, true) + ', ' + S + ' ' + (r.chg1 > 0 ? 'tăng' : r.chg1 < 0 ? 'giảm' : 'đứng giá') + ' ' + apct(r.chg1) + (r.chg1 > 0 ? ' lên ' : ' về ') + fmt(r.close);
     }
     const above = [], below = [];
-    [['MA20', r.ma20], ['MA50', r.ma50]].forEach(function (m) { if (m[1]) (r.close >= m[1] ? above : below).push(m[0] + ' (' + fmt(m[1], 3) + ')'); });
+    [['MA20', r.ma20], ['MA50', r.ma50]].forEach(function (m) { if (m[1]) (r.close >= m[1] ? above : below).push(m[0] + ' (' + fmt(m[1], dm) + ')'); });
     if (above.length && up) s += ', và đã lấy lại ' + joinList(above);
     else if (below.length) s += ', giá đang nằm dưới ' + joinList(below);
     s += '.';
@@ -391,17 +397,19 @@ window.VST = window.VST || {};
     const kc1 = r.kc1;
     if (kc1 && kc1.d < 0.03) lims.push('giá chỉ còn cách kháng cự ' + fmt(kc1.p) + ' đúng ' + apct(kc1.d) + (kc1.basis.indexOf('Trần nền') === 0 ? ', và đây là ' + kc1.basis.split(';')[0].toLowerCase() : ''));
     if (r.rsi >= 60) lims.push('RSI14 đã lên ' + fmt(r.rsi, 1) + (r.win[10].pos >= 0.9 ? ' và giá đứng ở ' + fmt(r.win[10].pos * 100, 0) + '% chiều cao nền 10 phiên' : '') + ', gần như không còn khoảng trống kỹ thuật');
-    if (r.idx && r.idx.ma20 && r.idx.close < r.idx.ma20) lims.push('chỉ số chung chưa xác nhận — VN-Index nằm dưới MA20' + (r.idx.volRatio ? ' với thanh khoản chỉ bằng ' + fmt(r.idx.volRatio) + ' lần bình quân' : ''));
+    if (r.idx && r.idx.ma20 && r.idx.close < r.idx.ma20) lims.push('chỉ số chung chưa xác nhận — VN-Index nằm dưới MA20' + (r.idx.volRatio ? ' với thanh khoản ' + (r.idx.volRatio < 1 ? 'chỉ ' : '') + 'bằng ' + fmt(r.idx.volRatio) + ' lần bình quân' : ''));
     if (up && lims.length) out.push('Tuy nhiên biên độ tăng tiếp trong ngắn hạn đang bị giới hạn: ' + lims.map((x, i) => '(' + 'i ii iii iv'.split(' ')[i] + ') ' + x).join('; ') + '.');
 
     // (3) Bản chất xu hướng.
     const peak = r.win[252].full ? r.close / r.win[252].hi - 1 : null;
     const chain = r.lastHighs.map((h) => fmt(h.p)).join(' → ');
-    if (r.state.id === 'rebound' || r.state.id === 'down') {
+    if (!r.ma200) {
+      out.push('Về bản chất, mã chưa đủ 200 phiên giao dịch nên chưa xét được xu hướng lớn; trong ngắn hạn giá đang nằm ' + (r.state.id === 'up' ? 'trên' : 'dưới') + ' MA50' + (r.ma50 ? ' (' + fmt(r.ma50, dm) + ')' : '') + '.');
+    } else if (r.state.id === 'rebound' || r.state.id === 'down') {
       let t = 'Về bản chất, ' + (r.state.id === 'rebound' ? 'đây là nhịp hồi kỹ thuật bên trong xu hướng giảm lớn, chưa phải tín hiệu đảo chiều.' : 'cổ phiếu vẫn trong xu hướng giảm.');
       t += ' Giá còn thấp hơn MA200 ' + apct(r.close / r.ma200 - 1) + (peak != null ? ' và thấp hơn đỉnh 252 phiên ' + apct(peak) : '');
       t += r.lowerHighs ? '; chuỗi đỉnh vẫn thấp dần (' + chain + ').' : '.';
-      t += ' Điều kiện đủ để nói về đảo chiều là chinh phục và giữ được MA200 tại ' + fmt(r.ma200, 3) + '.';
+      t += ' Điều kiện đủ để nói về đảo chiều là chinh phục và giữ được MA200 tại ' + fmt(r.ma200, dm) + '.';
       out.push(t);
     } else if (r.state.id === 'up' || r.state.id === 'pullback') {
       let t = 'Về bản chất, xu hướng lớn vẫn là tăng: giá trên MA200 ' + apct(r.close / r.ma200 - 1) + ', MA50 nằm trên MA200';
@@ -409,9 +417,9 @@ window.VST = window.VST || {};
       if (r.state.id === 'pullback') t += ' Nhịp hiện tại là điều chỉnh về gần MA20/MA50 — vùng thường xuất hiện lực đỡ trong xu hướng tăng.';
       out.push(t);
     } else if (r.state.id === 'recover') {
-      out.push('Về bản chất, giá đã vượt MA200 (' + fmt(r.ma200, 3) + ') nhưng MA50 vẫn nằm dưới MA200 — xu hướng lớn đang cải thiện, cần giữ vững MA200 để xác nhận đảo chiều.');
+      out.push('Về bản chất, giá đã vượt MA200 (' + fmt(r.ma200, dm) + ') nhưng MA50 vẫn nằm dưới MA200 — xu hướng lớn đang cải thiện, cần giữ vững MA200 để xác nhận đảo chiều.');
     } else {
-      out.push('Về bản chất, giá đang dao động quanh MA200 (' + fmt(r.ma200, 3) + '), xu hướng lớn chưa rõ ràng.');
+      out.push('Về bản chất, giá đang dao động quanh MA200 (' + fmt(r.ma200, dm) + '), xu hướng lớn chưa rõ ràng.');
     }
 
     // (4) Điểm tích cực / trừ.
@@ -428,7 +436,12 @@ window.VST = window.VST || {};
 
     // (5) Hàm ý hành động.
     const p = r.plan;
-    if (p.rrChase != null && p.rrPull != null) {
+    if (r.isIndex) {
+      if (p.t1 > r.close && p.stop < r.close) {
+        out.push('Hàm ý hành động: từ mức ' + fmt(r.close) + ', dư địa tới mục tiêu gần nhất ' + fmt(p.t1) + ' là ' + apct(p.t1 / r.close - 1) + ', khoảng cách xuống ngưỡng hạ tỷ trọng ' + fmt(p.stop) + ' là ' +
+          apct(p.stop / r.close - 1) + (p.rrChase < 1.5 ? '; nâng tỷ trọng cổ phiếu ở vùng ' + fmt(p.buyLo) + ' – ' + fmt(p.buyHi) + ' hợp lý hơn mua đuổi' : '; tương quan này đang nghiêng về phía có lợi') + '.');
+      }
+    } else if (p.rrChase != null && p.rrPull != null) {
       out.push('Hàm ý hành động: rủi ro/lợi nhuận tại thị giá ' + fmt(r.close) + (p.rrChase < 1.5 ? ' không hấp dẫn' : ' hợp lý') + ' — mua đuổi đạt ' +
         fmt(Math.max(0, p.rrChase)) + 'R tới mục tiêu gần nhất, trong khi mua lùi về ' + fmt(p.mid) + ' đạt ' + fmt(Math.max(0, p.rrPull)) + 'R cho cùng mục tiêu. Chi tiết kịch bản ở Mục VI.');
     }
@@ -440,7 +453,7 @@ window.VST = window.VST || {};
   // (2) động lượng (MACD, histogram, RSI) + vùng hỗ trợ / vùng cản + mục tiêu nếu vượt;
   // (3) hành động: vùng canh mua, điều kiện gia tăng tỷ trọng, mục tiêu gần/xa, ngưỡng cắt lỗ.
   // Vùng giá = mốc ± ~0,3 ATR (1–3% giá), làm tròn theo bậc giá; số liệu khớp kế hoạch giao dịch (r.plan).
-  function priceStep(p) { return p < 10 ? 0.05 : p < 50 ? 0.1 : 0.5; }
+  function priceStep(p) { return p < 10 ? 0.05 : p < 50 ? 0.1 : p < 600 ? 0.5 : 1; } // từ 600: chỉ số (điểm)
   function rp(v) { const st = priceStep(v); return Math.round(v / st) * st; }
   function fz(v) { return fmt(rp(v), 2).replace(/,?0+$/, ''); }
   function zoneOf(lo, hi, r) {
@@ -545,7 +558,14 @@ window.VST = window.VST || {};
     const t1 = fz(tg[0]), t2 = tg[1] && rp(tg[1]) > rp(tg[0]) ? fz(tg[1]) : null;
     const hot = r.rsi >= 70 || (kc1 && kc1.d < 0.02);
     let c;
-    if (r.stance.cls === 'neg' || score <= -1) {
+    if (r.isIndex) {
+      c = r.stance.cls === 'neg' || score <= -1
+        ? 'Nhà đầu tư nên giữ tỷ trọng cổ phiếu ở mức thấp và theo dõi phản ứng của ' + S + ' quanh vùng ' + (supZ || buyZ).text + '.' +
+          (resZ ? ' Chỉ nên nâng tỷ trọng cổ phiếu khi chỉ số vượt vùng ' + resZ.text + ' với dòng tiền xác nhận.' : '') + ' Nếu đánh mất mốc ' + fz(p.stop) + ', rủi ro tiếp tục điều chỉnh sẽ gia tăng.'
+        : 'Nhà đầu tư có thể nâng dần tỷ trọng cổ phiếu khi ' + S + ' điều chỉnh về vùng ' + buyZ.text + (resZ ? ', nâng thêm khi chỉ số vượt dứt khoát ' + resZ.text + ' kèm thanh khoản cải thiện' : '') + '.' +
+          ' Mục tiêu gần hướng tới ' + t1 + (t2 ? ', xa hơn là ' + t2 + (resZ ? ' nếu bứt phá thành công' : '') : '') + '.' + ' Nên hạ tỷ trọng nếu chỉ số đóng cửa dưới ' + fz(p.stop) + '.' +
+          (hot ? ' Hạn chế mua đuổi khi thị trường tăng nhanh và tiến sát vùng kháng cự mạnh.' : '');
+    } else if (r.stance.cls === 'neg' || score <= -1) {
       c = 'Nhà đầu tư nên ưu tiên theo dõi phản ứng của ' + S + ' quanh vùng ' + (supZ || buyZ).text + ', có thể cân nhắc mua thăm dò khi cổ phiếu giữ vững hỗ trợ và thanh khoản cải thiện.' +
         (resZ ? ' Chỉ nên gia tăng tỷ trọng khi giá vượt vùng ' + resZ.text + ' với dòng tiền xác nhận.' : '') +
         ' Nếu đánh mất vùng ' + fz(p.stop) + ', rủi ro tiếp tục điều chỉnh sẽ gia tăng.';
@@ -591,6 +611,7 @@ window.VST = window.VST || {};
   // lấp kín (trang 1 khi in: kéo dài tới sát chân trang); chữ (trục, Fibonacci, nhãn giá, tiêu đề) là HTML đặt theo %
   // để không bị méo.
   function chartSvg(r) {
+    const dp = r.isIndex ? 0 : 2; // chỉ số: trục và mức Fibonacci tròn điểm
     const W = 800, PH = 284, padR = 62, padT = 8, priceH = 222, volTop = 202, volH = 74;
     const bars = r.chart.bars;
     const n = bars.length;
@@ -614,7 +635,7 @@ window.VST = window.VST || {};
     for (let k = 0; k <= 5; k++) {
       const p = lo + ((hi - lo) * k) / 5, yy = y(p);
       g += '<line class="rp-grid" x1="0" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>';
-      t += '<span class="rp-axis rp-ya" style="top:' + top(yy) + ';right:0.5%">' + fmt(p) + '</span>';
+      t += '<span class="rp-axis rp-ya" style="top:' + top(yy) + ';right:0.5%">' + fmt(p, dp) + '</span>';
     }
     // Khối lượng (mờ, phía dưới).
     bars.forEach(function (b, i) {
@@ -629,7 +650,7 @@ window.VST = window.VST || {};
       const p = up ? fibHi - (fibHi - fibLo) * f : fibLo + (fibHi - fibLo) * f;
       const yy = y(p);
       g += '<line class="rp-fib" x1="' + fx.toFixed(1) + '" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>';
-      t += '<span class="rp-fibt" style="top:' + top(yy) + ';right:' + right(W - padR - 3) + '">' + f + ' (' + fmt(p) + ')</span>';
+      t += '<span class="rp-fibt" style="top:' + top(yy) + ';right:' + right(W - padR - 3) + '">' + f + ' (' + fmt(p, dp) + ')</span>';
     });
     // Nến.
     bars.forEach(function (b, i) {
@@ -678,7 +699,6 @@ window.VST = window.VST || {};
   }
   const tone = (v, d) => ({ cls: 'num ' + (v > 0 ? 'rp-up' : v < 0 ? 'rp-dn' : ''), html: pct(v, d) });
   const num = (html, cls) => ({ cls: 'num' + (cls ? ' ' + cls : ''), html: html });
-  const act = (buy) => ({ cls: 'num rp-act ' + (buy ? 'rp-up' : 'rp-dn'), html: buy ? 'MUA' : 'BÁN' });
   const H2 = (t) => '<h2 class="rp-h">' + esc(t) + '</h2>';
   const bullets = (items) => '<ul class="rp-bul">' + items.map((t) => '<li>' + t + '</li>').join('') + '</ul>';
 
@@ -1296,7 +1316,7 @@ window.VST = window.VST || {};
   // xếp hạng cơ bản, đánh giá chung. Không có dữ liệu cơ bản thì không hiện.
   function keyFinTable(r) {
     const row = r.row, v = r.valuation;
-    if (!row && !v) return '';
+    if (!row && !v) return fundTable(r);
     const num = (x) => ({ html: x, cls: 'num' });
     const mk = (id) => (row && row.marks && row.marks[id] ? row.marks[id].x : null);
     const eps = v && v.eps != null ? v.eps : row && row.eps, bvps = v && v.bvps != null ? v.bvps : row && row.bvps;
@@ -1316,6 +1336,28 @@ window.VST = window.VST || {};
       rows.push([a[0], num('<b>' + a[1] + '</b>'), b[0], num(b[1] ? '<b>' + b[1] + '</b>' : '')]);
     }
     return H2('Chỉ tiêu tài chính') + table(null, rows, 'rp-kv rp-keyfin');
+  }
+
+  // Mã chưa có file FiinPro: số có sẵn trên web (VST.prAny.fund), ghi nguồn; không có số nào thì bỏ hẳn bảng.
+  function fundTable(r) {
+    const d = r.fund;
+    if (!d) return '';
+    const cells = [['P/E', d.pe, 1, 'x'], ['P/B', d.pb, 2, 'x'], ['EPS (đ)', d.eps, 0], ['BVPS (đ)', d.bvps, 0], ['ROE', d.roe != null ? d.roe * 100 : null, 1, '%'], ['Vốn hóa (tỷ)', d.cap != null ? d.cap / 1e9 : null, 0]]
+      .filter((c) => c[1] != null && isFinite(c[1])).map((c) => [c[0], '<b>' + fmt(c[1], c[2]) + (c[3] || '') + '</b>']);
+    if (!cells.length) return '';
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 2) rows.push([cells[i][0], num(cells[i][1]), cells[i + 1] ? cells[i + 1][0] : '', num(cells[i + 1] ? cells[i + 1][1] : '')]);
+    return H2('Chỉ tiêu tài chính') + table(null, rows, 'rp-kv rp-keyfin') + (d.note ? '<p class="rp-src">' + esc(d.note) + '.</p>' : '');
+  }
+
+  // Báo cáo chỉ số: đổi chữ của cổ phiếu ("giá", "cổ phiếu", "thị giá") sang chữ của chỉ số trong phần nhận định dùng chung.
+  // "tỷ trọng cổ phiếu", "đánh giá", "định giá", "giá trị" giữ nguyên.
+  const INDEX_WORDS = [['Vị trí trong nền giá', 'Vị trí trong biên độ dao động'], ['nền giá tham chiếu', 'vùng điểm tham chiếu'], ['Mức giá', 'Mức điểm'], ['vùng giá', 'vùng điểm'],
+    ['đứng giá', 'đứng yên'], ['% thị giá', '% chỉ số']];
+  function indexWords(html) {
+    INDEX_WORDS.forEach(function (w) { html = html.split(w[0]).join(w[1]); });
+    return html.replace(/(tỷ trọng )?([Cc])ổ phiếu/g, (m, keep, c) => (keep ? m : c === 'C' ? 'Chỉ số' : 'chỉ số'))
+      .replace(/(\p{L}+ )?(giá|Giá)(?!\p{L})( trị)?/gu, (m, pre, g, tail) => (tail || /^(đánh|định) $/i.test(pre || '') ? m : (pre || '') + (g === 'Giá' ? 'Chỉ số' : 'chỉ số')));
   }
 
   // Viết hoa chữ cái đầu sau dấu ":" (": giá tăng…" → ": Giá tăng…"), kể cả khi nhãn in đậm "<b>Xác nhận:</b> đóng cửa…".
@@ -1342,10 +1384,12 @@ window.VST = window.VST || {};
   // Bảng "Chỉ báo kỹ thuật" trang 1 (xu hướng ngày/tuần/tháng + RSI, MACD, ADX, SMA): dùng chung báo cáo kỹ thuật và kết hợp.
   function indicatorTables(r) {
     const I = r.ind || {};
-    const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
+    const words = r.isIndex ? ['TĂNG', 'GIẢM'] : ['MUA', 'BÁN'];
+    const act = (buy) => ({ cls: 'num rp-act ' + (buy ? 'rp-up' : 'rp-dn'), html: words[buy ? 0 : 1] });
+    const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">' + words[0] + '</b>' : '<b class="rp-dn">' + words[1] + '</b>') : '–', cls: 'num rp-act' });
     return H2('Chỉ báo kỹ thuật') +
       table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
-      table(['Chỉ báo', 'Giá trị', 'Hành động'], [
+      table(['Chỉ báo', 'Giá trị', r.isIndex ? 'Tín hiệu' : 'Hành động'], [
         ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
         ['MACD (12,26)', num(fmt(I.macd, 2)), act(I.macd > I.macdSig)],
         ['ADX (14)', num(fmt(I.adx, 2)), act(I.pdi > I.mdi)],
@@ -1490,7 +1534,8 @@ window.VST = window.VST || {};
     if (fi.niYoY != null) fl.push(fi.niYoY <= -0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận suy giảm, nền cơ bản chưa đỡ được đà tăng bền.' : fi.niYoY >= 0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận tăng trưởng mạnh, hỗ trợ xu hướng giá.' : '<b>Tác động kỹ thuật:</b> lợi nhuận đi ngang, tác động trung tính.');
     if (r.pbStat && r.ma200) fl.push('<b>Hàm ý định giá:</b> nếu P/B về trung vị một năm (' + fmt(r.pbStat.median) + ') thì thị giá tương ứng khoảng ' + fmt(r.pbStat.priceAtMedian) + ' — ' + (r.pbStat.priceAtMedian > r.ma200 ? 'trên MA200; ràng buộc nằm ở lợi nhuận và cấu trúc giá hơn là định giá.' : 'vẫn dưới MA200.'));
     if (r.review) fl.push('<b>Đánh giá cơ bản chung:</b> ' + esc(r.review.verdict) + '.');
-    h += '<div class="rp-cols"><div>' + H2('Nền cơ bản tác động đến kỹ thuật') + (fl.length ? bullets(fl) : '<p class="rp-muted">Chưa có số liệu cơ bản trong file FiinPro đã nạp.</p>') +
+    // Mã chưa có số liệu FiinPro thì bỏ cả khối.
+    if (fl.length || fr.length) h += '<div class="rp-cols"><div>' + H2('Nền cơ bản tác động đến kỹ thuật') + (fl.length ? bullets(fl) : '<p class="rp-muted">Chưa có số liệu cơ bản trong file FiinPro đã nạp.</p>') +
       '</div><div>' + H2('Thông tin tài chính') + (fr.length ? table(['Chỉ tiêu', 'Giá trị', 'Thay đổi'], fr, 'rp-kv') : '<p class="rp-muted">–</p>') + '</div></div>';
 
     // Kịch bản: 3 thẻ.
@@ -1517,7 +1562,7 @@ window.VST = window.VST || {};
   function banner(r) {
     const B = brandOf(r), unit = esc(B.unit).replace(' ', '<br>');
     return '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">' + esc(B.title) + '</div>' +
-      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + esc(r.symbol) + ') · ' + dateOf(r.created != null ? r.created : r.date, true) + '</div></div>' +
+      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + (r.isIndex ? '' : ' (' + esc(r.exchange) + ': ' + esc(r.symbol) + ')') + ' · ' + dateOf(r.created != null ? r.created : r.date, true) + '</div></div>' +
       '<div class="rp-banner-r">' + (B.logo ? '<img class="rp-logo" src="' + esc(B.logo) + '" alt="' + esc(B.name) + '">' : '<b>' + esc(B.name) + '</b>') +
       '<i>' + unit + '</i></div></header>';
   }
@@ -1774,6 +1819,10 @@ window.VST = window.VST || {};
       pageFoot(r) + '</section>';
   }
 
+  // Mảnh dùng chung cho báo cáo chỉ số (js/index-report.js): cùng bảng, biểu đồ, đầu và chân trang với báo cáo cổ phiếu.
+  const KIT = { fmt: fmt, sgn: sgn, pct: pct, apct: apct, esc: esc, dateOf: dateOf, joinList: joinList, table: table, tone: tone, num: num, H2: H2, bullets: bullets, headline: headline, banner: banner,
+    pageHead: pageHead, pageFoot: pageFoot, chartSvg: chartSvg, indicatorTables: indicatorTables, foreignSvg: foreignSvg, histSvg: histSvg, summaryParagraphs: summaryParagraphs, conclusion: conclusion, indexWords: indexWords };
+
   // Loại báo cáo: 'tech' = kỹ thuật (trang 1–3), 'val' = định giá (trang 1 định giá + các trang định giá),
   // 'full' = kết hợp (kỹ thuật + định giá). Không có định giá thì 'val'/'full' lùi về 'tech'.
   const KINDS = ['tech', 'val', 'full'];
@@ -1789,7 +1838,7 @@ window.VST = window.VST || {};
     // Chất lượng tài sản đứng trước các trang định giá (phân tích trước, định giá sau — như bản tin CTCK).
     const valPages = () => [assetQualityPage(rr)].filter(Boolean).concat(valuationPages(rr, o), [historyPage(rr), finPage(rr)].filter(Boolean)).map(vpage);
     let pages = [];
-    if (kind === 'tech') pages = techPages(rr);
+    if (kind === 'tech') pages = rr.isIndex ? VST.indexReport.pages(rr, KIT) : techPages(rr);
     if (kind === 'full') pages = [mixedCover(rr, o)].concat(techPages(rr).slice(1));
     if (kind === 'val') pages = [valuationCover(rr, o)];
     if (kind !== 'tech') pages = pages.concat(valPages());
@@ -1800,5 +1849,5 @@ window.VST = window.VST || {};
     return '<article class="rp-paper" data-kind="' + kind + '">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { assetQualityPage: assetQualityPage, investmentThesis: investmentThesis, normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, conclusion: conclusion, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
+  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { assetQualityPage: assetQualityPage, investmentThesis: investmentThesis, normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, conclusion: conclusion, indexWords: indexWords, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();

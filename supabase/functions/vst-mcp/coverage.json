@@ -78,7 +78,9 @@
    "Định giá cơ bản": "xep_hang_co_ban:tong_quan + xep_hang_co_ban:chiet_khau_dong_tien",
    "Hồ sơ doanh nghiệp": "xep_hang_co_ban:tai_chinh + xep_hang_co_ban:chat_luong_tai_san + xep_hang_co_ban:cung_nganh + xep_hang_co_ban:co_dong_khoi_ngoai",
    "Báo cáo kỹ thuật": "ho_so_ma:bao_cao + chi_bao_ky_thuat",
-   "+ Bộ lọc, so sánh mã": "xep_hang_co_ban"
+   "+ Bộ lọc, so sánh mã": "xep_hang_co_ban",
+   "+ Báo cáo kỹ thuật cho mã chưa có xếp hạng": "ho_so_ma:bao_cao + chi_bao_ky_thuat + gia_dinh_gia",
+   "+ Báo cáo VN-Index, VN30, UPCoM": "chi_bao_ky_thuat + thi_truong:do_rong + thi_truong:do_rong_nang_cao + thi_truong:tac_dong + thi_truong:dong_tien_nganh + thi_truong:khoi_ngoai + thi_truong:nhiet_ke + so_hai_tham_lam + dai_dinh_gia"
   },
   "rrg": {
    "Sức mạnh tương đối các ngành": "thi_truong:rrg",
@@ -486,7 +488,7 @@
    "us-heatmap-page",
    "us-page",
    "warrants-page",
-   "warrants-pick"
+   "warrants-pick", "powerrank-any", "index-report", "index-report-data"
   ],
   "máy chủ có cách đọc riêng cùng phép tính": [
    "edge-data",
