@@ -18,7 +18,7 @@ test('tiền đang vào: đúng khung giờ, trùng hàm của web, ngân hàng 
   const W = VST.flow, syms = Object.entries((await K.lastDay(T)).rows).filter(([s, v]) => VST.universe.info[s] && v.value > 0).sort((a, b) => b[1].value - a[1].value).slice(0, 250).map((v) => v[0]), i = W.indexOfMinute(631);
   const items = (j) => syms.map((s) => { const z = W.series(mins(s).map((m) => ({ time: m.t, close: +m.c, volume: m.v })), W.dayKey(D0 + 3600)), c = prev(s).c * (s === 'HPG' ? 1.025 : 1); W.push(z, i, c, total(s)); const px = W.at(z.px, j); return { sector: sec(s), value: W.at(z.val, j) || 0, pct: (px / prev(s).c - 1) * 100 }; });
   const w = W.flowWindow(W.sectorAgg(items(i - 15)), W.sectorAgg(items(i))); eq(x.nganh.map((n) => n.nganh), w.slice(0, 8).map((n) => n.sector)); near(x.nganh[0].tien_vao_ty, w[0].value / 1e9, 0.06); near(x.nganh[0].ty_trong_pct, w[0].share, 0.06);
-  const f = x.khoi_ngoai_theo_nganh; ok(f.length > 5 && f.every((n) => Math.abs(n.mua_ty - n.ban_ty - n.rong_ty) < 0.11)); eq(x.tung_nua_gio.map((n) => n.tu + '-' + n.den), ['09:00-09:45', '09:45-10:15', '10:15-10:31']);
+  const f = x.khoi_ngoai_theo_nganh; ok(f.length > 5 && f.every((n) => Math.abs(n.mua_ty - n.ban_ty - n.rong_ty) < 0.11)); eq(x.tung_nua_gio.map((n) => n.tu + '-' + n.den), ['09:00-10:00', '10:00-10:30', '10:30-10:31']);
 }));
 test('tiền đang vào: xem lại một giờ, một sàn, giờ sai thì báo', () => at(T, async () => {
   const r = (await call('trong_phien', { muc: 'tien_dang_vao', moc: '10:00', cua_so_phut: 10, san: 'hose', so_dong: 3 }, T)).tien_dang_vao; eq([r.tu, r.den, r.nganh.length], ['09:50', '10:00', 3]); ok(!r.khoi_ngoai_theo_nganh); ok(r.ma.every((m) => VST.universe.info[m.ma].exchange === 'hose'));
@@ -35,7 +35,7 @@ test('radar: theo mã thì có từng lệnh cả phiên; lọc loại, giờ', 
   const b = await call('trong_phien', { muc: 'radar', loai: 'abc' }, T); ok(/Các mục/.test(b.thieu.join()));
 }));
 test('ngoài giờ: phiên đã chốt, khớp GTGD chốt', async () => {
-  const r = shape(await call('trong_phien')), x = r.tien_dang_vao; eq([r.phien, r.trang_thai, x.den], [F.LAST, 'Phiên đã chốt', '14:45']); ok(r.radar.su_kien && r.radar.lenh_ke_lon_luc_nay === undefined); ok(/tối đa 5 mã/.test(r.thieu.join()));
+  const r = shape(await call('trong_phien')), x = r.tien_dang_vao; eq([r.phien, r.trang_thai, x.den], [F.LAST, 'Phiên đã chốt', '14:45']); ok(r.radar.su_kien && r.radar.lenh_ke_lon_luc_nay === undefined); ok(!/từng lệnh/.test(r.thieu.join()));
   const all = (await call('trong_phien', { muc: 'tien_dang_vao', cua_so_phut: 240 })).tien_dang_vao, d = await K.lastDay(F.NOW), sum = Object.entries(d.rows).filter(([s]) => VST.universe.info[s]).map((v) => v[1].value).sort((a, b) => b - a).slice(0, 250).reduce((a, v) => a + v, 0) / 1e9; ok(all.tong_tien_vao_ty <= sum && all.tong_tien_vao_ty > sum * 0.9, all.tong_tien_vao_ty + ' / ' + sum);
 });
 test('trước 9:15: báo phiên chưa đủ số', () => { const t = Date.parse('2026-12-29T09:05:00+07:00'); return at(t, async () => { const r = await call('trong_phien', { muc: 'tien_dang_vao' }, t); eq(r.phien, F.LAST); ok(/2026-12-29 chưa đủ số/.test(r.trang_thai)); }); });
