@@ -23,8 +23,8 @@
         quant: () => ['chay_chien_luoc~ma=HPG~chien_luoc=breakout', 'chay_chien_luoc~ma=VN30~chien_luoc=turtle1~so_nam=5', 'chay_chien_luoc~viec=xep_hang~ma=HPG', 'chay_chien_luoc~viec=toi_uu~ma=HPG~chien_luoc=maCross~so_nam=5', 'chay_chien_luoc~viec=xoay_vong~nhan_to=momentum:50;lowvol:50', 'chay_chien_luoc~viec=bao_hieu', 'chay_chien_luoc~viec=phai_sinh', 'chay_chien_luoc~ma=BTC~chien_luoc=supertrend', 'chay_chien_luoc~ma=XAUUSD~chien_luoc=maCross', 'chay_chien_luoc~viec=danh_sach'],
       };
       try {
-        const src = await (await fetch('../supabase/functions/vst-mcp/index.ts?t=' + Date.now())).text();
-        for (const m of src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
+        const src = await (await fetch('../supabase/functions/vst-mcp/all.js?t=' + Date.now())).text();
+        for (const m of src.matchAll(/^import '(\.[^']+\.js)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../supabase/functions/vst-mcp/' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
         const list = q.get('c') ? q.get('c').split('|') : SETS[q.get('set') || 'thi_truong'](); let ok = 0, n = 0;
         for (const c of list) {
           const p = c.split('~'), a = Object.fromEntries(p.slice(1).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })), t0 = performance.now(); let line;

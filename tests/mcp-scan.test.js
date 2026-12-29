@@ -2,7 +2,7 @@
 // In kết quả mẫu: node tests/mcp-scan.test.js <tên công cụ> '<tham số JSON>'
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'); globalThis.window = globalThis;
 const filesOf = (f) => Array.from(fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).map((m) => m[1]);
-filesOf('supabase/functions/vst-mcp/index.ts').forEach((f) => require(path.join(ROOT, f)));
+Array.from(fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/all.js'), 'utf8').matchAll(/^import '(\.[^']+\.js)';/gm)).forEach((m) => require(path.join(ROOT, 'supabase/functions/vst-mcp', m[1])));
 const M = VST.mcp;
 const ok = (x, m) => { if (!x) throw new Error(m || 'sai'); }, eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); };
 const rejects = async (p, re) => { try { await p; } catch (e) { if (!e.user || !re.test(e.message)) throw new Error('lỗi khác: ' + e.message); return; } throw new Error('đáng ra phải lỗi'); };

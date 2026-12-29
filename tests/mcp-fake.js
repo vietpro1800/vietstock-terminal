@@ -6,8 +6,8 @@ const NOW = Date.parse('2026-12-29T03:00:00Z') - 86400000 + 9 * 3600000; // 28/1
 const RealDate = Date; // máy chạy kiểm thử có thể ở ngày khác: giữ đúng ngày giả cho các hàm gọi Date.now()
 class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
 globalThis.Date = FakeDate;
-const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/index.ts'), 'utf8');
-const files = Array.from(src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).map((m) => m[1]);
+const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/all.js'), 'utf8');
+const files = Array.from(src.matchAll(/^import '(\.[^']+\.js)';/gm)).map((m) => path.posix.join('supabase/functions/vst-mcp', m[1]));
 
 const DAY = 86400000, iso = (t) => new Date(t).toISOString().slice(0, 10), LAST = '2026-12-28';
 const DATES = []; for (let t = Date.parse('2019-01-02'); t <= Date.parse(LAST); t += DAY) if (new Date(t).getUTCDay() % 6) DATES.push(iso(t));

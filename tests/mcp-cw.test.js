@@ -1,7 +1,7 @@
 // Kiểm thử ba công cụ chứng quyền, phái sinh (supabase/functions/vst-mcp/cw.js) với nguồn giả: node tests/mcp-cw.test.js
 // Phép tính so với chính js/warrants.js, js/futures.js. In một kết quả mẫu: node tests/mcp-cw.test.js <tên công cụ> '<tham số JSON>'
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'); globalThis.window = globalThis;
-Array.from(fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/index.ts'), 'utf8').matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).forEach((m) => require(path.join(ROOT, m[1])));
+Array.from(fs.readFileSync(path.join(ROOT, 'supabase/functions/vst-mcp/all.js'), 'utf8').matchAll(/^import '(\.[^']+\.js)';/gm)).forEach((m) => require(path.join(ROOT, 'supabase/functions/vst-mcp', m[1])));
 const M = VST.mcp, W = VST.warrants, F = VST.futures, DAY = 86400000, EVE = Date.parse('2026-12-28T10:00:00Z'), IN = Date.parse('2026-12-29T03:00:00Z');
 const ok = (x, m) => { if (!x) throw new Error(m || 'sai'); }, eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); }, near = (a, b, e, m) => ok(a != null && Math.abs(a - b) <= e, (m || '') + ' ' + a + ' khác ' + b);
 const rejects = async (p, re) => { try { await p; } catch (e) { if (!e.user || !re.test(e.message)) throw new Error('lỗi khác: ' + e.message); return; } throw new Error('đáng ra phải lỗi'); };
