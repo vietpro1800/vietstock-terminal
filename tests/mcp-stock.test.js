@@ -12,6 +12,7 @@ test('lãnh đạo: công bố HOSE quét ảnh thì báo thiếu số, kèm lin
   const r = await call('ho_so_ma', { ma: 'HPG', muc: 'lanh_dao, co_dong' }), a = r.lanh_dao.danh_sach.find((x) => x.nguoi === 'Đặng Ngọc Khánh'), b = r.lanh_dao.danh_sach.find((x) => x.nguoi === 'Nguyễn Thị Hoa');
   ok(/ảnh/.test(a.thieu)); ok(a.da_giao_dich_cp == null && a.cong_bo_goc.startsWith('https://')); ok(r.thieu.some((x) => /quét ảnh/.test(x)));
   eq([b.dang_ky_cp, b.truoc_pct, b.chieu, b.tu_ngay], [530000, 4.53, 'bán', '2026-12-29']); eq(r.lanh_dao.trong_90_ngay.dang_ky_ban_cp, 530000);
+  const c = r.lanh_dao.danh_sach.find((x) => x.nguoi === 'Trần Tuấn Dương'); eq([c.chieu, c.da_giao_dich_cp, c.truoc_cp, c.sau_cp, c.thieu, c.so_lay_tu], ['bán', 150000, 1000000, 850000, undefined, 'bảng giao dịch nội bộ của Vietcap']);
   eq(r.co_dong.danh_sach.map((x) => [x.ten, x.ty_le_pct])[0], ['Trần Đình Long', 25.8]);
 });
 test('số trùng hàm của web: rủi ro, hạng RS, tác động chỉ số', async () => {

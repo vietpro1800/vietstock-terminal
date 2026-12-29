@@ -1153,6 +1153,36 @@ window.VST = window.VST || {};
   }
   VST.WarrantSource = WarrantSource;
 
+  // ---------- Số cổ phiếu lãnh đạo, cổ đông lớn mua bán trên HOSE (js/insider.js fill, js/insider-card.js) ----------
+  // HOSE để số trong tệp PDF quét ảnh nên lấy bảng giao dịch nội bộ của Vietcap IQ qua máy chủ trung gian vst-val (?insider=, cần đăng nhập; nguồn không mở CORS).
+  // get([mã], từ ngày, onStep) → { MÃ: [dòng gốc] }: mỗi lượt 30 mã, onStep(kết quả tới lúc đó) sau từng lượt; mã lỗi thì không có trong kết quả.
+  // Giữ ở IndexedDB 'ins.iq.v1' = { MÃ: { at, from, rows } } 2 giờ (nguồn thêm số mỗi sáng sớm). Chưa đăng nhập → {}.
+  class InsiderNumberSource {
+    constructor(opts) {
+      opts = opts || {}; const sb = (VST.config && VST.config.supabase) || {}, vc = (VST.config && VST.config.valHistory) || {};
+      this.url = opts.url !== undefined ? opts.url : vc.enabled === false ? null : (vc.url || (sb.url ? sb.url + '/functions/v1/vst-val' : null));
+      this.apikey = opts.apikey || sb.publishableKey || ''; this.token = opts.token || defaultToken; this.fetch = opts.fetch || fetchBody;
+      this.kv = opts.kv || kvStore('vst-cache', 'kv'); this.ttlMs = opts.ttlMs || 2 * 3600000; this.key = 'ins.iq.v1';
+    }
+    async get(symbols, from, onStep) {
+      const now = Date.now(), had = (await this.kv.get(this.key)) || {}, keep = {}, by = {}; let err = null;
+      Object.keys(had).forEach((s) => { if (now - had[s].at < this.ttlMs) keep[s] = had[s]; });
+      const todo = symbols.filter((s) => { const c = keep[s]; if (!c || c.from > from) return true; by[s] = c.rows; return false; });
+      if (onStep && Object.keys(by).length) onStep(by);
+      const token = todo.length && this.url ? await this.token() : null; if (!token) return by;
+      for (let i = 0; i < todo.length; i += 30) {
+        try {
+          const j = await this.fetch(this.url + '?insider=' + todo.slice(i, i + 30).join(',') + '&from=' + from, 'json', { Authorization: 'Bearer ' + token, apikey: this.apikey });
+          Object.keys((j && j.by) || {}).forEach((s) => { if (Array.isArray(j.by[s])) { by[s] = j.by[s]; keep[s] = { at: now, from: from, rows: j.by[s] }; } });
+          if (onStep) onStep(by);
+        } catch (e) { err = e; }
+      }
+      if (err && !Object.keys(by).length) throw err;
+      await this.kv.set(this.key, keep); return by;
+    }
+  }
+  VST.InsiderNumberSource = InsiderNumberSource;
+
   // ---------- Tên công ty niêm yết (ô tìm mã, tiêu đề Tổng quan mã) ----------
   // API finfo VNDirect /v4/stocks (type STOCK, đang niêm yết; 1 lệnh ~1.500 mã, 2 tên miền) → { MÃ: tên ngắn }
   // (shortName, không có thì companyName bỏ "Công ty Cổ phần"). Lưu localStorage `vst.names.v1` = { at, map }, dùng 7 ngày;

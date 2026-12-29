@@ -1,5 +1,6 @@
 // Thẻ "Lãnh đạo, cổ đông lớn mua bán" (Tổng quan thị trường và Tổng quan một mã, lớp CSS ins-, css/market-plus.css). Đọc số ở js/insider.js.
 //   new VST.InsiderCard({ body, note, price: (mã) => giá nghìn đồng | null, onOpen(mã) }).start()        cả thị trường, 30 / 90 ngày, lọc theo việc, sàn, mã
+//   Số cổ phiếu của HOSE điền thêm từ VST.InsiderNumberSource (Vietcap) sau khi đã hiện danh sách; công bố nguồn này chưa có thì vẫn ghi thiếu, kèm link gốc.
 //   new VST.InsiderCard({ body, note, tile, mode: 'symbol', price }).setSymbol('HPG' | null)             một mã: công bố gần đây + ai đang nắm bao nhiêu
 // Chỉ tải khi thẻ sắp vào khung nhìn; tự hỏi lại mỗi 15 phút khi trang đang mở. Bấm một dòng → xem đủ chi tiết và đường dẫn công bố gốc.
 // Lựa chọn lưu 'vst.insider.v1' = { days, act, ex, by }. Chỉ nêu sự việc, không kết luận mua bán.
@@ -40,7 +41,8 @@ window.VST = window.VST || {};
 
   class InsiderCard {
     constructor(o) {
-      this.o = o; this.sym = null; this.rows = null; this.more = PAGE; this.open = {}; this.at = 0; this.q = '';
+      this.o = o; this.sym = null; this.rows = null; this.more = PAGE; this.open = {}; this.at = 0; this.q = ''; this.by = {}; this.wait = 0;
+      this.num = o.numbers || (VST.InsiderNumberSource ? new VST.InsiderNumberSource() : null);
       let p = {}; try { p = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* bỏ qua */ }
       const ok = (l, v, d) => (l.some((x) => x[0] === v) ? v : d);
       this.p = { days: ok(DAYS, p.days, 30), act: ok(ACT, p.act, ''), ex: ok(EX, p.ex, ''), by: ok(BY, p.by, 'd') };
@@ -54,7 +56,7 @@ window.VST = window.VST || {};
     }
     get symbol() { return this.o.mode === 'symbol'; }
     start() { this.ready = true; this.load(); }
-    setSymbol(s) { this.sym = s || null; this.rows = null; this.err = null; this.holders = null; this.more = PAGE; this.open = {}; this.o.note.textContent = ''; if (this.o.tile) this.o.tile.hidden = !s; this.ready = !!s; if (s) { this.draw(); this.load(); } }
+    setSymbol(s) { this.sym = s || null; this.rows = null; this.err = null; this.wait = 0; this.holders = null; this.more = PAGE; this.open = {}; this.o.note.textContent = ''; if (this.o.tile) this.o.tile.hidden = !s; this.ready = !!s; if (s) { this.draw(); this.load(); } }
     tick() { if (this.ready && this.near && !document.hidden && !this.busy && Date.now() - this.at > (this.err ? 120000 : REFRESH)) this.load(); }
 
     async load() {
@@ -65,10 +67,21 @@ window.VST = window.VST || {};
         const same = () => key === (this.symbol ? this.sym : this.p.days);
         if (this.symbol) {
           const [n, h, ev] = await Promise.all([I().symbol(key), I().holders(key).catch(() => null), I().splits(key).catch(() => null)]);
-          if (!same()) return; this.rows = n; this.raw = h; this.holders = h && ev ? I().mergeHolders(h, n, ev) : null;
-        } else { const n = await I().recent(key); if (!same()) return; this.rows = n; }
-        this.err = null; this.draw();
+          if (!same()) return; this.raw = h; this.ev = ev; this.put(n);
+        } else { const n = await I().recent(key); if (!same()) return; this.put(n); }
+        this.err = null; this.draw(); this.numbers(same);
       } catch (e) { if (this.rows) console.error('insider', e); if (key === (this.symbol ? this.sym : this.p.days)) { this.err = e; if (!this.rows) this.draw(); } } finally { if (this.busy === key) this.busy = null; }
+    }
+
+    // Danh sách đang hiện = công bố + số của HOSE đã có (this.by, giữ qua các lần tải lại nên không nhấp nháy).
+    put(base) { this.base = base; this.rows = I().fill(base, this.by); if (this.symbol) this.holders = this.raw && this.ev ? I().mergeHolders(this.raw, this.rows, this.ev) : null; }
+    async numbers(same) {
+      const base = this.base, l = this.num ? I().lacking(base) : []; if (!l.length) return;
+      const d = base.filter((o) => o.need).reduce((m, o) => (o.d < m ? o.d : m), base[0].d), live = () => same() && this.base === base;
+      const step = (by) => { Object.assign(this.by, by); if (live()) { this.put(base); this.draw(); } };
+      if (!l.every((s) => this.by[s])) { this.wait = 1; this.draw(); }
+      try { await this.num.get(l, I().add(d, -5), step); } catch (e) { console.error('insider số', e); }
+      if (live()) { this.wait = 0; this.draw(); }
     }
 
     val(o) { const n = main(o), px = this.o.price ? this.o.price(o.s) : null; return n > 0 && px > 0 && o.kind !== 'fund' ? n * px * 1000 : null; }
@@ -93,9 +106,9 @@ window.VST = window.VST || {};
       add(o.k === 'reg' ? 'Dự kiến giao dịch' : 'Ngày giao dịch', o.f || o.z ? span(o) : ''); add('Cách giao dịch', esc(o.how || '')); add('Lý do họ ghi', esc(o.why || ''));
       const v = this.val(o); add('Giá trị ước tính', v ? 'khoảng ' + money(v) + ' theo giá gần nhất' : '');
       el.innerHTML = (kv.length ? '<dl class="ins-kv">' + kv.join('') + '</dl>' : '') +
-        (o.need ? '<p>' + (o.x === 'HOSE' ? 'Trên HOSE, số cổ phiếu mua bán chỉ nằm trong tệp PDF quét ảnh nên web chưa đọc được. Mở công bố gốc để xem số.' : 'Công bố này không ghi số trong phần chữ. Mở công bố gốc để xem.') + '</p>' : '') +
+        (o.need ? '<p>' + (o.x === 'HOSE' ? 'HOSE để số cổ phiếu trong tệp PDF quét ảnh. Web lấy số từ bảng của Vietcap, thường có sau khoảng một phiên, và chưa thấy công bố này ở đó. Mở công bố gốc để xem số.' : 'Công bố này không ghi số trong phần chữ. Mở công bố gốc để xem.') + '</p>' : '') +
         (o.odd ? '<p>Số trước, số đã giao dịch và số sau trong công bố không khớp nhau, nên xem lại công bố gốc.</p>' : '') + '<p class="ins-hold" hidden></p>' +
-        '<p class="ins-src">' + (this.symbol ? '' : '<a href="overview.html?symbol=' + esc(o.s) + '" data-open="' + esc(o.s) + '">Xem mã ' + esc(o.s) + '</a> · ') + esc(o.title) + (o.url ? ' <a href="' + esc(o.url) + '" target="_blank" rel="noopener">Mở công bố gốc trên ' + esc(o.x === 'HOSE' ? 'HOSE' : 'HNX') + '</a>' : '') + '</p>';
+        '<p class="ins-src">' + (this.symbol ? '' : '<a href="overview.html?symbol=' + esc(o.s) + '" data-open="' + esc(o.s) + '">Xem mã ' + esc(o.s) + '</a> · ') + esc(o.title) + (o.src === 'iq' ? ' · Số cổ phiếu lấy từ bảng của Vietcap.' : '') + (o.url ? ' <a href="' + esc(o.url) + '" target="_blank" rel="noopener">Mở công bố gốc trên ' + esc(o.x === 'HOSE' ? 'HOSE' : 'HNX') + '</a>' : '') + '</p>';
       if (!o.need || !o.who || o.kind === 'co' || o.kind === 'fund') return;
       Promise.all([I().holders(o.s), I().splits(o.s).catch(() => [])]).then((r) => {
         const names = o.who.split(/\s*[,;]\s*/).filter(Boolean), l = I().mergeHolders(r[0], [], r[1]), hit = [o.who].concat(names.length > 1 ? names : []).map((n) => I().holderOf(l, n)).filter(Boolean), p = el.querySelector('.ins-hold');
@@ -109,7 +122,7 @@ window.VST = window.VST || {};
       return '<li><details data-id="' + esc(o.id) + '"' + (this.open[o.id] ? ' open' : '') + '><summary>' +
         '<span class="ins-d">' + dl(o.d) + '</span>' + (this.symbol ? '' : '<b class="ins-s">' + esc(o.s) + '<small class="dim">' + esc(o.x) + '</small></b>') +
         '<span class="ins-w"><b>' + esc(o.who || (o.kind === 'co' ? 'Công ty' : 'Chưa ghi tên')) + '</b><small class="dim">' + esc(role) + '</small></span>' +
-        '<span class="ins-a"><b class="' + cls(o) + '">' + esc(what(o)) + '</b><small class="dim">' + (o.need ? 'chưa đọc được số' : [v ? '≈ ' + money(v) : '', o.b != null ? 'còn ' + short(o.b) + (o.bp != null ? ' (' + pc(o.bp) + ')' : '') : '', PHASE[ph] ? PHASE[ph] + (ph !== 'end' ? ' ' + dm(o.f) + '–' + dm(o.z) : '') : ''].filter(Boolean).join(' · ')) + (o.issue ? (o.need ? ' · ' : ' · ') + 'phát hành, quyền mua' : '') + (o.fix ? ' · đính chính' : '') + '</small></span>' +
+        '<span class="ins-a"><b class="' + cls(o) + '">' + esc(what(o)) + '</b><small class="dim">' + (o.need ? (this.wait ? 'đang lấy số…' : 'chưa có số') : [v ? '≈ ' + money(v) : '', o.b != null ? 'còn ' + short(o.b) + (o.bp != null ? ' (' + pc(o.bp) + ')' : '') : '', PHASE[ph] ? PHASE[ph] + (ph !== 'end' ? ' ' + dm(o.f) + '–' + dm(o.z) : '') : ''].filter(Boolean).join(' · ')) + (o.issue ? (o.need ? ' · ' : ' · ') + 'phát hành, quyền mua' : '') + (o.fix ? ' · đính chính' : '') + '</small></span>' +
         '</summary><div class="ins-more"></div></details></li>';
     }
     filtered() {
@@ -128,19 +141,19 @@ window.VST = window.VST || {};
       const c = this.o.body.querySelector('.ins-n'); if (c) c.textContent = l.length + ' công bố';
     }
 
-    // Câu tóm tắt: cộng giá trị ước tính theo giá gần nhất, chỉ những công bố đọc được số.
+    // Câu tóm tắt: cộng giá trị ước tính theo giá gần nhất, chỉ những công bố có số.
     lead() {
       const R = this.rows, from = I().add(I().today(), -(this.symbol ? 365 : this.p.days)), a = { reg: { buy: 0, sell: 0 }, done: { buy: 0, sell: 0 } }, z = I().sum(R, from);
       if (this.symbol) {
         const part = (w, n, q) => (n ? w + ' ' + short(q) + ' CP (' + n + ' lần)' : ''), l = [part('đã mua', z.nBuy, z.buy), part('đã bán', z.nSell, z.sell)].filter(Boolean);
         const on = R.filter((o) => { const p = I().phase(o); return p === 'on' || p === 'wait'; }), run = on.map((o) => esc(o.who || 'một người') + (o.need ? '' : ' ' + (o.side === 'buy' ? 'mua' : 'bán') + ' ' + short(o.reg || 0)) + ' tới ' + dm(o.z)).slice(0, 3);
-        const why = R[0] && R[0].x === 'HOSE' ? ' vì HOSE đăng dạng ảnh quét' : '', done = l.length ? 'lãnh đạo, người liên quan và cổ đông lớn ' + l.join(', ') + '.' + (z.need ? ' Còn ' + z.need + ' công bố chưa đọc được số' + why + ', nên tổng này còn thiếu.' : '')
-          : 'có ' + z.n + ' công bố' + (z.need === z.n ? ', đều chưa đọc được số' + why + '.' : z.need ? ', trong đó ' + z.need + ' chưa đọc được số' + why + '.' : '.');
+        const done = l.length ? 'lãnh đạo, người liên quan và cổ đông lớn ' + l.join(', ') + '.' + (z.need ? ' Còn ' + z.need + ' công bố chưa có số, nên tổng này còn thiếu.' : '')
+          : 'có ' + z.n + ' công bố' + (z.need === z.n ? ', đều chưa có số.' : z.need ? ', trong đó ' + z.need + ' chưa có số.' : '.');
         return (z.n ? 'Một năm qua ' + done : 'Một năm qua không có công bố mua bán nào của lãnh đạo hay cổ đông lớn.') + (run.length ? ' Đang mở đợt đăng ký: ' + run.join('; ') + '.' : '');
       }
       R.forEach((o) => { if (o.need || o.issue || o.fix || o.kind === 'co' || o.side === 'both' || !o.side) return; const v = this.val(o); if (v) a[o.k === 'reg' ? 'reg' : 'done'][o.side] += v; });
       const h = R.filter((o) => o.need && o.x === 'HOSE').length, t = {}; R.forEach((o) => { t[o.s] = 1; });
-      return R.length + ' công bố ở ' + Object.keys(t).length + ' mã. Ở những công bố đọc được số: đăng ký mua khoảng <b class="up">' + money(a.reg.buy) + '</b>, đăng ký bán <b class="down">' + money(a.reg.sell) + '</b>; đã mua <b class="up">' + money(a.done.buy) + '</b>, đã bán <b class="down">' + money(a.done.sell) + '</b>.' + (h ? ' Chưa gồm ' + h + ' công bố trên HOSE, vì HOSE để số trong ảnh quét.' : '');
+      return R.length + ' công bố ở ' + Object.keys(t).length + ' mã. Ở những công bố có số: đăng ký mua khoảng <b class="up">' + money(a.reg.buy) + '</b>, đăng ký bán <b class="down">' + money(a.reg.sell) + '</b>; đã mua <b class="up">' + money(a.done.buy) + '</b>, đã bán <b class="down">' + money(a.done.sell) + '</b>.' + (h ? (this.wait ? ' Đang lấy số của ' + h + ' công bố trên HOSE…' : ' Chưa gồm ' + h + ' công bố trên HOSE chưa có số; số của HOSE thường có sau khoảng một phiên.') : '');
     }
     holdHtml() {
       const h = this.holders; if (!h) return this.raw === undefined ? '' : '<p class="state-msg is-empty">Chưa lấy được danh sách cổ đông của mã này.</p>';
@@ -156,7 +169,7 @@ window.VST = window.VST || {};
       b.innerHTML = '<p class="cf-lead">' + this.lead() + '</p>' +
         (this.symbol ? '<div class="ins-two"><div><h3 class="cr-sub">Công bố mua bán</h3><div class="ins-list" tabindex="0" aria-label="Công bố mua bán"></div></div><div><h3 class="cr-sub">Ai đang nắm nhiều</h3><div class="ins-holders">' + this.holdHtml() + '</div></div></div>'
           : '<div class="ins-ctl">' + seg('days', DAYS, p.days, 'Khoảng thời gian') + seg('act', ACT, p.act, 'Loại công bố') + seg('ex', EX, p.ex, 'Sàn') + seg('by', BY, p.by, 'Xếp theo') + '<input class="input" data-q type="search" maxlength="9" placeholder="Lọc mã" aria-label="Lọc theo mã" autocapitalize="characters" spellcheck="false" value="' + esc(this.q) + '"><span class="ins-n dim" aria-live="polite"></span></div><div class="ins-list" tabindex="0" aria-label="Danh sách công bố"></div>') +
-        '<p class="cr-note dim">Từ công bố trên HOSE, HNX, UPCoM do VNDirect gom lại, lên web trong ngày. Bấm một dòng để xem chi tiết và mở công bố gốc. Giá trị là ước tính theo giá gần nhất. ' + (this.symbol ? 'Dấu ≈ là số web quy đổi theo các lần chia cổ phiếu sau ngày ghi. ' : '') + 'Đăng ký chưa chắc giao dịch hết, và họ bán có thể vì việc riêng, nên đây là thông tin để tham khảo, không phải lời khuyên mua bán.</p>';
+        '<p class="cr-note dim">Từ công bố trên HOSE, HNX, UPCoM do VNDirect gom lại, lên web trong ngày; số cổ phiếu của HOSE lấy từ bảng của Vietcap, chậm khoảng một phiên. Bấm một dòng để xem chi tiết và mở công bố gốc. Giá trị là ước tính theo giá gần nhất. ' + (this.symbol ? 'Dấu ≈ là số web quy đổi theo các lần chia cổ phiếu sau ngày ghi. ' : '') + 'Đăng ký chưa chắc giao dịch hết, và họ bán có thể vì việc riêng, nên đây là thông tin để tham khảo, không phải lời khuyên mua bán.</p>';
       this.list(); const l = b.querySelector('.ins-list'); if (l && y) l.scrollTop = y;
       if (foc) { const q = b.querySelector('[data-q]'); if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); } }
     }

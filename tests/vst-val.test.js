@@ -43,6 +43,14 @@ function eq(a, b, msg) {
     eq(v.parseIndexSeries({}), []);
   });
 
+  test('parseDeals: giữ trường cần dùng, bỏ dòng không có ngày; dạng lạ thì báo lỗi', function () {
+    eq(v.parseDeals({ data: { content: [{ publicDate: '2026-12-25T00:00:00', shareAcquire: -5, id: 'x', traderNameVi: '' }, { shareAcquire: 1 }] } }), [{ publicDate: '2026-12-25T00:00:00', shareAcquire: -5 }]);
+    let e = null; try { v.parseDeals({ data: null }); } catch (x) { e = x; } eq(!!e, true);
+  });
+  test('dealSymbols: mã 3 ký tự, không trùng, không quá số cho phép', function () {
+    eq(v.dealSymbols('hpg, VCB,HPG', 30), ['HPG', 'VCB']); eq(v.dealSymbols('HPG,VCB', 1), null); eq(v.dealSymbols('', 30), null); eq(v.dealSymbols('../x', 30), null);
+  });
+
   console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
   if (fail) process.exit(1);
 })();

@@ -8,12 +8,13 @@
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
        tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
        page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm.
-       page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); jarvis=paste: dán JSON { symbol, layer, view } vào ô rồi bấm Xem. -->
+       page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); iq=1 thẻ Lãnh đạo mua bán có vài dòng số mẫu của HOSE; jarvis=paste: dán JSON { symbol, layer, view } vào ô rồi bấm Xem. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
   <iframe id="f" title="Xem thử"></iframe>
   <script src="jarvis-sample.js"></script>
+  <script src="insider-sample.js"></script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), f = document.getElementById('f');
@@ -31,6 +32,8 @@
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
         .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')()<\/script>'; });
+      // iq=1: số mẫu của HOSE cho thẻ lãnh đạo mua bán (nguồn thật cần đăng nhập), đặt ngay sau data.js, trước khi trang tạo thẻ.
+      if (qs.get('iq')) html = html.replace(/(<script src="js\/data\.js[^>]*><\/script>)/, function (m) { return m + '<script>VST.InsiderNumberSource = class { async get(l, from, step) { step(window.parent.INSIDER_SAMPLE); } };<\/script>'; });
       // hold=HPG:18.5,VNM:60 giả lập mã đang nắm (chỉ trong bộ nhớ của khung xem thử, không đụng Nhật ký lệnh lưu trên máy).
       if (qs.get('hold')) html = html.replace(/(<script src="js\/journal-holds\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + fakeHold + ')(' + JSON.stringify(qs.get('hold').replace(/[^A-Z0-9:.,@-]/g, '')) + ')<\/script>'; });
       const d = f.contentDocument;

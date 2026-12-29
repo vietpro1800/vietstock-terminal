@@ -12,15 +12,22 @@
   function deal(o, day) {
     return { ma: o.s, ngay_cong_bo: o.d, loai: o.k === 'reg' ? 'đăng ký giao dịch' : o.k === 'own' ? 'thay đổi sở hữu' : 'kết quả giao dịch', nguoi: o.who || null, la: KIND[o.kind] || undefined, chuc_vu: o.role || undefined, quan_he: o.rel || undefined, lien_quan_toi: o.via ? o.via + (o.viaRole ? ' (' + o.viaRole + ')' : '') : undefined,
       chieu: SIDE[o.side] || null, dang_ky_cp: o.reg, da_giao_dich_cp: o.did, mua_cp: o.nb, ban_cp: o.ns, truoc_cp: o.a, truoc_pct: o.ap, sau_cp: o.b, sau_pct: o.bp, tu_ngay: o.f, den_ngay: o.z, cach_giao_dich: o.how, muc_dich: o.why, tinh_trang: PHASE[VST.insider.phase(o, day)] || undefined,
-      canh_bao: o.odd ? 'số trước cộng trừ số đã giao dịch không khớp số sau, xem công bố gốc' : undefined, thieu: o.need ? 'số lượng nằm trong ảnh quét của công bố gốc, máy không đọc được' : undefined, tieu_de: o.title, cong_bo_goc: o.url || undefined };
+      canh_bao: o.odd ? 'số trước cộng trừ số đã giao dịch không khớp số sau, xem công bố gốc' : undefined, thieu: o.need ? (o.x === 'HOSE' ? 'chưa có số: HOSE để số trong tệp quét ảnh, bảng của Vietcap (chậm khoảng một phiên) chưa có công bố này' : 'công bố không ghi số trong phần chữ') : undefined, so_lay_tu: o.src === 'iq' ? 'bảng giao dịch nội bộ của Vietcap' : undefined, tieu_de: o.title, cong_bo_goc: o.url || undefined };
   }
-  const scanned = function (l) { const n = l.filter(function (o) { return o.need; }).length; return n ? n + ' công bố của HOSE là tệp quét ảnh nên thiếu số lượng, xem ở cong_bo_goc' : null; };
+  const scanned = function (l) { const n = l.filter(function (o) { return o.need; }).length; return n ? n + ' công bố chưa có số lượng (HOSE để số trong tệp quét ảnh, bảng của Vietcap thường có sau khoảng một phiên), xem ở cong_bo_goc' : null; };
+  // Điền số của HOSE từ bảng giao dịch nội bộ Vietcap như thẻ trên web (js/insider.js fill). Tối đa max mã mới nhất, nguồn lỗi thì để thiếu.
+  const iqKept = new Map(); // không dùng K.memo vì mỗi lượt có thể tới 60 mã, đẩy hết kết quả khác ra khỏi bộ nhớ
+  async function numbers(list, max) {
+    const by = {}, all = VST.insider.lacking(list), l = all.slice(0, max); if (!l.length) return list;
+    await K.pool(l, 8, async function (s) { try { const c = iqKept.get(s); if (c && Date.now() - c.at < 2 * HOUR) { by[s] = c.r; return; } const j = await K.json(K.IQ + 'company/' + s + '/insider-transaction?page=0&size=60', K.IQ_UA, 12000), r = j && j.data && j.data.content; if (!Array.isArray(r)) throw new Error('lạ'); by[s] = r; iqKept.set(s, { at: Date.now(), r: r }); } catch (e) { console.log('iqdeal', s, String(e.message).slice(0, 60)); } });
+    return VST.insider.fill(list, by);
+  }
   async function insiders(s, a, now, miss) {
-    const I = VST.insider, l = await I.symbol(s), n = K.count(a.so_dong, 15, 60), day = K.vnNow(now).date, z = I.sum(l, K.addDays(day, -90)), t = l.slice(0, n), w = scanned(t); if (w) miss.push('Lãnh đạo, cổ đông mua bán: ' + w);
+    const I = VST.insider, l = await numbers(await I.symbol(s), 1), n = K.count(a.so_dong, 15, 60), day = K.vnNow(now).date, z = I.sum(l, K.addDays(day, -90)), t = l.slice(0, n), w = scanned(t); if (w) miss.push('Lãnh đạo, cổ đông mua bán: ' + w);
     return { trong_90_ngay: { so_cong_bo: z.n, dang_ky_mua_cp: z.regBuy, dang_ky_ban_cp: z.regSell, da_mua_cp: z.buy, da_ban_cp: z.sell, cong_bo_thieu_so: z.need }, tong_so_cong_bo_doc_duoc: l.length, danh_sach: t.map(function (o) { return deal(o, day); }) };
   }
   async function owners(s, a, now) {
-    const I = VST.insider, day = K.vnNow(now).date, g = await Promise.all([I.holders(s), I.symbol(s).catch(function () { return []; }), I.splits(s).catch(function () { return []; })]), l = I.mergeHolders(g[0], g[1], g[2], day); if (!l.length) return null;
+    const I = VST.insider, day = K.vnNow(now).date, g = await Promise.all([I.holders(s), I.symbol(s).then(function (l) { return numbers(l, 1); }).catch(function () { return []; }), I.splits(s).catch(function () { return []; })]), l = I.mergeHolders(g[0], g[1], g[2], day); if (!l.length) return null;
     return { so_nguoi: l.length, danh_sach: l.slice(0, K.count(a.so_dong, 20, 60)).map(function (h) { return { ten: h.n, vai_tro: h.r || undefined, so_cp: h.q, ty_le_pct: rnd(h.p), ty_le_ca_nhom_pct: h.g == null ? undefined : rnd(h.g), so_tai_ngay: h.d, to_chuc: !!h.org, uoc_tinh: h.est ? 'đã nhân theo các lần chia cổ phiếu sau ngày đó' : undefined, lay_tu_cong_bo: h.src ? true : undefined }; }),
       cach_doc: 'Nguồn không xóa ngay cổ đông đã bán hết, và ngày ghi số của từng người khác nhau (so_tai_ngay).' };
   }
@@ -157,7 +164,7 @@
   // Dùng chung với market.js: hạng RS cả thị trường, tác động chỉ số.
   K.rs = function (now) { return K.market(now).then(function (m) { return K.memo('rs|' + m.last, 6 * HOUR, async function () { const d = await K.src.snap.getDay(m.last).catch(function () { return { rows: {} }; }), v = {}; Object.keys(d.rows).forEach(function (s) { v[s] = d.rows[s].value; }); const r = VST.rsRating.build(m.store, { info: VST.universe.info, value: v, index: m.index.map(function (b) { return { date: K.dayOf(b.time), close: b.close }; }) }); if (!r) throw new Error('thiếu giá để xếp hạng'); return r; }); }); };
   K.impact = function (d) { return K.memo('impact|' + d.date, 6 * HOUR, async function () { const sh = await K.shares(), l = d.index, rows = Object.keys(d.rows).map(function (s) { return d.rows[s]; }).filter(function (r) { return r.exchange === 'hose' && /^[A-Z0-9]{3}$/.test(r.symbol); }).map(function (r) { return { symbol: r.symbol, ref: r.ref, price: r.close }; }), x = VST.impact.vnindex(rows, sh, l[l.length - 2].close), cap = {}; rows.forEach(function (r) { if (sh[r.symbol]) cap[r.symbol] = r.ref * sh[r.symbol]; }); return { list: x.list, total: x.total, denom: x.denom, cap: cap, missing: x.missing, change: l[l.length - 1].close - l[l.length - 2].close }; }); };
-  Object.assign(K, { deal: deal, scanned: scanned, newsRow: newsRow, pct: pct, dong: dong, SAN: SAN, snowScore: snowScore });
+  Object.assign(K, { numbers: numbers, deal: deal, scanned: scanned, newsRow: newsRow, pct: pct, dong: dong, SAN: SAN, snowScore: snowScore });
 
   M.add([{ name: 'ho_so_ma', title: 'Hồ sơ một mã', run: profile,
     description: 'Mọi thẻ của trang Tổng quan một cổ phiếu Việt Nam. Chọn bằng muc (nhiều mục cách nhau dấu phẩy): ' + Object.keys(MUC).map(function (k) { return k + ' = ' + MUC[k][0]; }).join('; ') + '. Lãnh đạo, người liên quan, cổ đông lớn đăng ký hoặc đã mua bán bao nhiêu: lanh_dao; ai đang nắm: co_dong.',
