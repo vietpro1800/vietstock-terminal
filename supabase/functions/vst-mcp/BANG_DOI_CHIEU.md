@@ -95,6 +95,8 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Hồ sơ doanh nghiệp | `xep_hang_co_ban` mục `tai_chinh`, `xep_hang_co_ban` mục `chat_luong_tai_san`, `xep_hang_co_ban` mục `cung_nganh`, `xep_hang_co_ban` mục `co_dong_khoi_ngoai` |
 | Báo cáo kỹ thuật | `ho_so_ma` mục `bao_cao`, `chi_bao_ky_thuat` |
 | Bộ lọc, so sánh mã | `xep_hang_co_ban` |
+| Báo cáo kỹ thuật cho mã chưa có xếp hạng | `ho_so_ma` mục `bao_cao`, `chi_bao_ky_thuat`, `gia_dinh_gia` |
+| Báo cáo VN-Index, VN30, UPCoM | `chi_bao_ky_thuat`, `thi_truong` mục `do_rong`, `thi_truong` mục `do_rong_nang_cao`, `thi_truong` mục `tac_dong`, `thi_truong` mục `dong_tien_nganh`, `thi_truong` mục `khoi_ngoai`, `thi_truong` mục `nhiet_ke`, `so_hai_tham_lam`, `dai_dinh_gia` |
 
 ## RRG (`rrg.html`)
 

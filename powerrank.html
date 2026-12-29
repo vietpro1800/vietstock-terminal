@@ -88,7 +88,7 @@
         Xếp hạng theo: doanh nghiệp — 23 tiêu chí so với trung bình ngành ICB cấp 2; ngân hàng — 41 tiêu chí kiểu CAMELS
         (đủ vốn, chất lượng tài sản, quản trị, sinh lời, thanh khoản, định giá) so với trung bình các ngân hàng niêm yết.
         Giá trị mỗi tiêu chí là trung bình 4 năm tài chính gần nhất và 12 tháng gần nhất, cộng điểm vĩ mô.
-        Bảo hiểm và công ty chứng khoán chưa được chấm.
+        Bảo hiểm và công ty chứng khoán chưa được chấm, nhưng vẫn lấy được báo cáo kỹ thuật như mọi mã khác: gõ mã ở ô Tìm mã.
         Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
       </aside>
     </section>
@@ -110,9 +110,11 @@
         </label>
         <label class="form-field">
           <span>Tìm mã</span>
-          <input id="pr-search" class="input upper" type="search" title="Gõ mã hoặc tên doanh nghiệp" placeholder="VD: HPG" autocomplete="off" spellcheck="false" maxlength="40">
+          <input id="pr-search" class="input upper" type="search" enterkeyhint="search" title="Gõ mã, tên doanh nghiệp hoặc chỉ số (VNINDEX), có trong file hay không đều tìm được" placeholder="VD: SSI, VNINDEX" autocomplete="off" spellcheck="false" maxlength="40">
         </label>
       </div>
+      <!-- Mã chưa có trong bảng xếp hạng và chỉ số: chỉ lấy báo cáo kỹ thuật, không cần file (js/powerrank-any.js). -->
+      <div id="pr-any" class="pr-any" aria-live="polite"></div>
       <!-- Bộ lọc nhanh, bộ lọc đã lưu, so sánh mã (js/powerrank-screen.js, lưu vst.powerrank.filters.v1). -->
       <details id="pr-scr" class="pr-scr">
         <summary>Bộ lọc nhanh <span id="pr-scr-on" class="dim"></span></summary>
@@ -228,6 +230,7 @@
   <script src="js/config.js?v=20271397"></script>
   <script src="js/watch-store.js?v=20271397"></script>
   <script src="js/exchanges.js?v=20271397"></script>
+  <script src="js/universe.js?v=20271397"></script>
   <script src="js/auth.js?v=20271397"></script>
   <script src="js/data.js?v=20271397"></script>
   <script src="js/indicators.js?v=20271397"></script>
@@ -238,8 +241,10 @@
   <script src="js/valuation.js?v=20271397"></script>
   <script src="js/snowflake.js?v=20271397"></script>
   <script src="js/tech-report.js?v=20271397"></script>
+  <script src="js/index-report-data.js?v=20271397"></script>
   <script src="js/report-docx.js?v=20271397"></script>
   <script src="js/report-edit.js?v=20271397"></script>
+  <script src="js/powerrank-any.js?v=20271397"></script>
   <script src="js/powerrank-screen.js?v=20271397"></script>
   <script src="js/powerrank-profile.js?v=20271397"></script>
   <script src="js/journal-holds.js?v=20271397"></script>

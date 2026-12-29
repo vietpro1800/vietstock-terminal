@@ -14,11 +14,14 @@ VST.auth.guard().then(function (ctx) {
   const PRICE_KEY = 'vst.powerrank.prices.v1';
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
   const PAGE_SIZE = 200;
+  const ANY_MAX = 30; // số mã tối đa trong danh sách "chỉ có báo cáo kỹ thuật"
   const KINDS = ['corp', 'bank'];
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const foreignSource = new VST.ForeignSource(cfg.report.foreign);
   const snapshot = new VST.MarketSnapshotSource();
+  const fundSource = new VST.FundamentalSource(); // P/E, P/B, ROE có sẵn cho mã chưa có file FiinPro
+  const INDICES = VST.config.priceboard.indices;  // chỉ số còn đang tính
   const PRICE_TF = { label: 'Ngày', resolution: 'D', days: cfg.priceDays };
 
   // Thiết lập theo loại: doanh nghiệp dùng cfg gốc, ngân hàng dùng cfg.bank.
@@ -137,6 +140,18 @@ VST.auth.guard().then(function (ctx) {
       state.shown = PAGE_SIZE;
       render();
     });
+    // Enter: bảng xếp hạng không có mã nào khớp thì mở luôn báo cáo của mã đứng đầu danh sách phía trên bảng.
+    $('pr-search').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      const b = !$('pr-list').querySelector('tr[data-symbol]') && $('pr-any').querySelector('[data-any-tech]');
+      if (b) { e.preventDefault(); this.blur(); openTechReport(b.dataset.anyTech); }
+    });
+    $('pr-any').addEventListener('click', function (e) {
+      const t = e.target.closest('[data-any-tech]'), g = e.target.closest('[data-any-rank]');
+      if (t) openTechReport(t.dataset.anyTech);
+      else if (g) showRanked(g.dataset.anyRank, g.dataset.kind);
+    });
+    if (VST.companyNames) VST.companyNames.load().then(function () { if (state.search) renderAny(); }).catch(function () {});
     bindScreen();
     $('pr-head').addEventListener('click', function (e) {
       const th = e.target.closest('th[data-sort]');
@@ -210,7 +225,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-docx').addEventListener('click', exportDocx);
     $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
     $('pr-report-kind').value = cfg.report.defaultKind;
-    $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
+    $('pr-report-kind').addEventListener('change', function () { state.reportKind = this.value; if (state.report) showReport(); });
     $('pr-report-reset').addEventListener('click', resetReportEdits);
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
@@ -666,6 +681,51 @@ VST.auth.guard().then(function (ctx) {
     return 'File bạn nạp chỉ được đọc trên trình duyệt, không gửi lên máy chủ và không lưu lại. Tải lại trang là mất.';
   }
 
+  // ---------- Mã chưa có trong bảng xếp hạng (js/powerrank-any.js): chỉ lấy báo cáo kỹ thuật, không trộn vào thứ hạng ----------
+
+  function indexOf(sym) { return INDICES.find((x) => x.symbol === sym) || null; }
+  function companyOf(sym) {
+    for (const k of KINDS) {
+      const c = state.data[k] && state.data[k].companies.find((x) => x.symbol === sym);
+      if (c) return c;
+    }
+    return null;
+  }
+  function renderAny(rows) {
+    const box = $('pr-any');
+    if (!state.search) {
+      box.innerHTML = '<p class="pr-any-t">Lấy báo cáo kỹ thuật không cần file: gõ mã bất kỳ, hoặc chọn chỉ số.</p><div class="pr-scr-chips">' +
+        INDICES.map((x) => '<button type="button" class="btn btn-sm" data-any-tech="' + esc(x.symbol) + '">' + esc(x.name) + '</button>').join('') + '</div>';
+      return;
+    }
+    const shown = {}, scored = {}, files = {};
+    (rows || visibleRows(columns())).forEach((r) => { shown[r.symbol] = true; });
+    KINDS.forEach(function (k) {
+      const d = state.data[k];
+      if (!d) return;
+      d.companies.forEach((c) => { files[c.symbol] = c; });
+      if (d.result) d.result.rows.forEach((r) => { scored[r.symbol] = k; });
+    });
+    const res = VST.prAny.find(state.search, { info: VST.universe && VST.universe.info, names: VST.companyNames ? VST.companyNames.all() : {},
+      indices: INDICES, shown: shown, scored: scored, files: files }, ANY_MAX);
+    if (!res.items.length) { box.innerHTML = Object.keys(shown).length ? '' : '<p class="pr-any-t">Không có mã hay chỉ số nào khớp "' + esc(state.search) + '".</p>'; return; }
+    box.innerHTML = '<p class="pr-any-t"><b>Ngoài bảng xếp hạng đang hiện</b>, vẫn lấy được báo cáo kỹ thuật:</p><ul class="pr-any-list">' + res.items.map(function (x) {
+      const note = x.kind ? (x.kind !== state.kind ? 'Đã chấm điểm ở tab ' + pr.MODELS[x.kind].label : 'Đã chấm điểm, đang bị Phạm vi hoặc Bộ lọc nhanh ẩn đi') : x.index ? '' : 'Chưa có xếp hạng';
+      return '<li' + (x.index ? '' : ' data-sym="' + esc(x.symbol) + '"') + '><div><b>' + esc(x.index ? x.name : x.symbol) + '</b> <span>' + esc((x.index ? ['Chỉ số'] : [x.name, x.exchange, x.sector]).filter(Boolean).join(' · ')) + '</span>' +
+        (note ? '<small>' + esc(note) + '</small>' : '') + '</div>' +
+        (x.kind ? '<button type="button" class="btn btn-sm" data-any-rank="' + esc(x.symbol) + '" data-kind="' + x.kind + '">Xem xếp hạng</button>' : '') +
+        '<button type="button" class="btn btn-sm btn-primary" data-any-tech="' + esc(x.symbol) + '">Báo cáo kỹ thuật</button></li>';
+    }).join('') + '</ul>' + (res.more ? '<p class="pr-any-t">Còn ' + res.more + ' mã nữa, gõ thêm để thu hẹp.</p>' : '');
+  }
+  // Mã đã chấm nhưng nằm ở tab kia hoặc đang bị lọc ẩn: đưa về đúng tab, bỏ phạm vi và bộ lọc nhanh, chọn mã.
+  function showRanked(sym, kind) {
+    if (kind !== state.kind) switchKind(kind);
+    view().scope = '';
+    scrState.filter = {};
+    saveScreen(); savePrefs(); fillScreen(); buildScopes();
+    select(sym, true);
+  }
+
   function visibleRows(cols) {
     const d = cur();
     if (!d || !d.result) return [];
@@ -844,13 +904,15 @@ VST.auth.guard().then(function (ctx) {
     renderHead(cols);
     const d = cur();
     if (!d || !d.result) {
-      $('pr-summary').textContent = 'Chưa có dữ liệu.';
+      renderAny([]);
+      $('pr-summary').textContent = 'Chưa có dữ liệu xếp hạng.';
       $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Bấm "Nạp file FiinPro" để chấm điểm ' +
-        (state.kind === 'bank' ? 'ngân hàng' : 'doanh nghiệp') + '.</td></tr>';
+        (state.kind === 'bank' ? 'ngân hàng' : 'doanh nghiệp') + '. Báo cáo kỹ thuật thì không cần file, gõ mã ở ô Tìm mã.</td></tr>';
       $('pr-more').hidden = true;
       return;
     }
     const rows = visibleRows(cols);
+    renderAny(rows);
     const shown = rows.slice(0, state.shown);
     const scopeLabel = $('pr-scope').selectedOptions[0] ? $('pr-scope').selectedOptions[0].textContent.replace(/ \(\d+ mã\)$/, '') : '';
     $('pr-summary').innerHTML = '<b>' + rows.length + '</b> mã · ' + esc(scopeLabel) +
@@ -858,7 +920,7 @@ VST.auth.guard().then(function (ctx) {
       (scr.isEmpty(scrState.filter) ? '' : ' · lọc: ' + esc(scr.describe(scrState.filter))) +
       ' · thang tổng điểm 0–100, vĩ mô ' + fmtNum(state.macro, 2) + '/10';
     if (!rows.length) {
-      $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Không có mã nào khớp.</td></tr>';
+      $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Bảng xếp hạng không có mã nào khớp.</td></tr>';
     } else {
       $('pr-list').innerHTML = shown.map(function (x) {
         return '<tr data-symbol="' + esc(x.symbol) + '"' + (x.symbol === state.selected ? ' class="active"' : '') + '>' +
@@ -908,6 +970,7 @@ VST.auth.guard().then(function (ctx) {
       box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một dòng trong bảng xếp hạng để xem điểm từng tiêu chí, nhấn vào mã để mở hồ sơ doanh nghiệp.</p>'
         : '<ol class="pr-steps">' +
           '<li><b>Nạp file FiinPro</b><span>Doanh nghiệp hoặc ngân hàng, chọn nhiều file một lúc được. Xem "Mẫu xuất FiinPro cần có".</span></li>' +
+          '<li><b>Chỉ cần báo cáo kỹ thuật?</b><span>Không cần file: gõ mã hoặc VNINDEX vào ô Tìm mã rồi bấm "Báo cáo kỹ thuật".</span></li>' +
           '<li><b>Chọn một mã</b><span>Nhấn vào mã trong bảng xếp hạng để mở hồ sơ doanh nghiệp, nhấn vào dòng để xem điểm từng tiêu chí.</span></li>' +
           '<li><b>Đánh giá, định giá, báo cáo</b><span>Nút trong khung chi tiết: đoạn đánh giá, định giá cơ bản (DCF, P/E, P/B…), xuất PDF / Word.</span></li>' +
           '</ol>';
@@ -996,24 +1059,43 @@ VST.auth.guard().then(function (ctx) {
   let indexCache = null; // { at, bars } — VN-Index dùng chung cho mọi mã trong vài phút
   let reportToken = 0;
 
+  // Mở lớp phủ ở trạng thái đang tải → số thứ tự lượt (lượt sau mở thì lượt trước bỏ kết quả). Ô loại báo cáo về lựa chọn của người dùng
+  // (báo cáo trước có thể đã ép về Kỹ thuật vì mã đó không có định giá).
+  function reportStart(label, msg) {
+    const token = ++reportToken;
+    state.report = null;
+    $('pr-report-kind').value = state.reportKind || cfg.report.defaultKind;
+    state.reportEdits = {};
+    state.reportShown = null;
+    $('pr-report-reset').disabled = true;
+    $('pr-report-kind').disabled = true;
+    $('pr-report-title').textContent = 'Báo cáo ' + label;
+    $('pr-report-body').innerHTML = '<p class="pr-report-msg state-msg is-loading">' + esc(msg) + '</p>';
+    $('pr-report-print').disabled = true;
+    $('pr-report-docx').disabled = true;
+    $('pr-report').hidden = false;
+    document.documentElement.classList.add('pr-report-open');
+    return token;
+  }
+  function reportReady(rep) {
+    const val = rep.valuation;
+    state.report = rep;
+    // Không có định giá (thiếu số liệu, mã chưa có file, chỉ số) thì chỉ chọn được báo cáo kỹ thuật.
+    Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
+    $('pr-report-kind').disabled = false;
+    showReport();
+  }
+  function reportFailed(err) {
+    $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc((err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
+  }
+
   async function openReport() {
     const d = cur();
     const sym = state.selected;
     if (!d || !d.result || !sym) return;
     const row = d.result.rows.find((y) => y.symbol === sym);
     const company = d.companies.find((c) => c.symbol === sym);
-    const token = ++reportToken;
-    state.report = null;
-    state.reportEdits = {};
-    state.reportShown = null;
-    $('pr-report-reset').disabled = true;
-    $('pr-report-kind').disabled = true;
-    $('pr-report-title').textContent = 'Báo cáo ' + sym;
-    $('pr-report-body').innerHTML = '<p class="pr-report-msg state-msg is-loading">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
-    $('pr-report-print').disabled = true;
-    $('pr-report-docx').disabled = true;
-    $('pr-report').hidden = false;
-    document.documentElement.classList.add('pr-report-open');
+    const token = reportStart(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
     try {
       const [pair, fr] = await Promise.all([
         loadBars(sym),
@@ -1026,15 +1108,40 @@ VST.auth.guard().then(function (ctx) {
       // để tiềm năng tăng giá khớp với "Giá hiện tại" trên báo cáo.
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = buildReport(sym, row, company, bars, idx, { review: rv, foreign: fr && fr.rows, foreignSource: fr && fr.source, texts: state.noteEdits[sym] || null });
-      const val = rep.valuation;
-      state.report = rep;
-      // Không có định giá (thiếu số liệu) thì chỉ chọn được báo cáo kỹ thuật.
-      Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
-      $('pr-report-kind').disabled = false;
-      showReport();
+      reportReady(rep);
     } catch (err) {
+      if (token === reportToken) reportFailed(err);
+    }
+  }
+
+  // Báo cáo kỹ thuật của mã không cần xếp hạng: mã chưa có trong file, mã chưa chấm (chứng khoán, bảo hiểm), chỉ số. Giá, khối ngoại, P/E, P/B
+  // lấy từ nguồn chung của web; mã có trong file FiinPro thì phần cơ bản dùng số của file.
+  const INDEX_FOREIGN = { VNINDEX: 'STOCK_HOSE', UPCOM: 'STOCK_UPCOM' }; // dòng tổng khối ngoại cả sàn trong bảng foreigns VNDirect; VN30 không có
+  const SIDE_MS = 8000; // số phụ (khối ngoại, P/E, P/B) chậm hơn thì bỏ, không giữ báo cáo lại
+  function within(job) { return Promise.race([job, new Promise((res) => setTimeout(() => res(null), SIDE_MS))]).catch(() => null); }
+  async function openTechReport(sym) {
+    const ix = indexOf(sym), fcode = ix ? INDEX_FOREIGN[sym] : sym;
+    const token = reportStart(ix ? ix.name : sym, 'Đang tải dữ liệu giá ' + (ix ? ix.name : sym + ' và VN-Index') + '…');
+    const info = !ix && VST.universe ? VST.universe.info[sym] : null, company = ix ? null : companyOf(sym);
+    try {
+      const say = (t) => { const el = $('pr-report-body').querySelector('.pr-report-msg'); if (token === reportToken && el) el.textContent = t; };
+      const [pair, fr, val, ratio, market] = await Promise.all([
+        loadBars(sym),
+        fcode ? within(foreignSource.getHistory(fcode, cfg.report.foreignSessions)) : null,
+        ix ? null : within(fundSource.getValuation(sym)),
+        ix ? null : within(fundSource.getRatios(sym)),
+        ix ? VST.indexReportData.load(sym, say) : null, // độ rộng, mã kéo đè, ngành, tâm lý, định giá; khối nào lỗi thì tự ghi thiếu
+      ]);
       if (token !== reportToken) return;
-      $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
+      const bars = pair.bars, name = (VST.companyNames && VST.companyNames.get(sym)) || (company && company.name) || '';
+      reportReady(VST.techReport.analyze(bars, {
+        symbol: ix ? ix.name : sym, code: sym, isIndex: !!ix, name: ix ? 'Chỉ số ' + ix.name : name,
+        exchange: info ? VST.exchanges.NAMES[info.exchange] : (company && company.exchange) || '',
+        index: sym === cfg.report.indexSymbol ? null : pair.index, company: company, brand: cfg.report.brand, cfg: cfg.report,
+        foreign: fr && fr.rows, foreignSource: fr && fr.source, market: market, fund: ix || !bars.length ? null : VST.prAny.fund(val, ratio, bars[bars.length - 1].close),
+      }));
+    } catch (err) {
+      if (token === reportToken) reportFailed(err);
     }
   }
 
@@ -1602,7 +1709,7 @@ VST.auth.guard().then(function (ctx) {
     const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
     $('pr-report-docx').disabled = !docxOk;
     $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Loại báo cáo này chưa hỗ trợ xuất Word';
-    state.reportName = REPORT_FILE[kind] + rep.symbol + '_' + fileDate(rep.created || rep.date);
+    state.reportName = REPORT_FILE[kind] + (rep.code || rep.symbol) + '_' + fileDate(rep.created || rep.date);
   }
 
   // Xuất Word: nạp thư viện docx (lần đầu), chuyển báo cáo đang hiển thị sang .docx (js/report-docx.js) rồi tải về.
