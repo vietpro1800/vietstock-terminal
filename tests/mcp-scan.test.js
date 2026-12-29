@@ -35,6 +35,21 @@ test('mẫu hình: lọc theo mẫu, chiều, trạng thái, số phiên', async
   const r = await call('mau_hinh', {}); ok(r.tin_hieu.length && r.tin_hieu.every((x) => x.gtgd_tb20_ty >= 5 && (x.so_phien_truoc == null || x.so_phien_truoc < 3) && x.trang_thai)); ok(r.tin_hieu.every((x, i) => !i || x.diem_tin_cay <= r.tin_hieu[i - 1].diem_tin_cay));
   const u = await call('mau_hinh', { chieu: 'tang', trang_thai: 'dang_hinh_thanh', so_dong: 100 }); ok(u.tin_hieu.every((x) => x.chieu === 'tăng' && x.ngay_bao === null)); const h = await call('mau_hinh', { mau: 'hai đáy', so_phien: 10 }); ok(h.tin_hieu.every((x) => /Hai đáy/.test(x.mau))); await rejects(call('mau_hinh', { mau: 'khong co' }), /Các mẫu/);
 });
+test('kiểm trước khi mua: trùng VST.preBuy chạy trên cả rổ như trang web; sổ điểm mua', async () => {
+  const K = M.kit, E = VST.edge, P = VST.preBuy, d = JSON.parse(F.store.diem), ds = JSON.parse(F.store.ds), from = Date.parse(F.LAST) - 420 * F.DAY, sector = (s) => VST.universe.info[s].sector || '', data = { symbols: ds.basket, bars: {} };
+  const bar = (s) => F.series(s).filter((b) => Date.parse(b.date) >= from).map((b) => ({ time: Date.parse(b.date) / 1000, open: b.adOpen, high: b.adHigh, low: b.adLow, close: b.adClose, volume: b.nmVolume })); ds.basket.forEach((s) => { data.bars[s] = bar(s); });
+  const pn = E.panel(data, sector, { sessions: 61 }), last = pn.at.get(pn.days[60]), kinds = {}; last.forEach((r, s) => { kinds[r.kind] = kinds[r.kind] || s; }); const keep = K.bars; K.bars = async () => bar('VCB');
+  const thin = F.ALL.find((s) => !ds.basket.includes(s)); let n = 0;
+  for (const s of Object.values(kinds).concat(thin)) {
+    const r = await K.preBuy({ s, bars: bar(s), now: NOW, px: (v) => v }, {}, []), dt = { symbols: data.symbols, bars: Object.assign({}, data.bars, { [s]: bar(s) }) }, w = P.build({ sym: s, sector: sector(s), pn, data: dt, index: bar('VCB'), nearCeil: false, below100: null, note: '', events: null, earn: VST.earnings.info(s) });
+    eq([r.ket_luan, r.diem, r.giai_thich], [w.head.title, w.row.score, w.head.text], s); const t = (x) => !['Thị trường', 'Sát trần', 'Lưu ý'].includes(x); eq(r.soat.filter((x) => t(x.muc)).map((x) => x.noi_dung), w.checks.filter((x) => t(x.title)).map((x) => x.text), s); eq(r.cung_nganh.map((x) => x.ma), w.peers.slice(0, 6).map((x) => x.symbol)); eq(r.diem_cac_phien.map((x) => x.diem), w.history.slice(-30).map((x) => x[1])); n++;
+  }
+  K.bars = keep; ok(n >= 4); const g = (await call('diem_mua', { nhom: 'so_diem_mua' })).so_diem_mua, tot = d.led.length; eq(g.con_giu_duoc.length + g.cham_luat_ban.length, d.led.filter((x) => x[5]).length); ok(g.hai_diem_mua_chinh.so_lan + g.dang_thu.so_lan === tot && g.so_voi_muc_chung.tung_loai.length > 2);
+});
+test('mẫu hình: thống kê cả thị trường và chạy thử danh mục', async () => {
+  const t = await call('mau_hinh', { xem: 'thong_ke', giu_phien: 20 }), st = JSON.parse(F.store.tkmau); eq(t.mau.length, Object.keys(st.byId).length); ok(t.mau.every((x) => x.danh_gia && x.so_lan >= 0) && t.so_mau_bao_tang_cung_luc.length === 3); await rejects(call('mau_hinh', { xem: 'abc' }), /xem/);
+  const c = await call('mau_hinh', { xem: 'chay_thu' }); eq(c.bo_luat.length, 4); ok(c.bo_luat[1].cac_cach_ban.length === 6 && c.bo_luat[1].lenh_gan_day[0].vi_sao); const h = await call('mau_hinh', {}); ok(h.tin_hieu.every((x) => x.thong_ke_mau && x.diem_tin_cay >= 0)); ok(JSON.stringify([t, c]).length < 90000 && !/NaN/.test(JSON.stringify([t, c])));
+});
 test('trả lời gọn: dưới 60 KB mỗi lượt; kho chỉ hỏi một lần cho cùng phiên', async () => { for (const [n, a] of [['loc_ma', { so_dong: 60, gtgd_tu: 0 }], ['diem_mua', { so_dong: 30 }], ['mau_hinh', { so_dong: 100, so_phien: 10, gtgd_tu: 0 }]]) { const k = JSON.stringify(await call(n, a)).length; ok(k < 60000, n + ' ' + k); } eq(asked.filter((q) => /like\.c/.test(q)).length, 1); });
 test('chưa có phiên hôm nay thì nói rõ; trình duyệt không có kho thì báo', async () => { eq((await call('diem_mua', {})).moi_nhat, undefined); ok(/hôm nay chưa có/.test((await call('diem_mua', {}, Date.parse('2026-12-29T11:00:00Z'))).moi_nhat)); });
 

@@ -13,7 +13,7 @@
 // Số liệu và công cụ: các tệp ghi trong all.js (kèm các file js/ của web), ghim theo mã commit REV ở dòng import dưới đây. Sửa bất kỳ tệp nào trong đó: đẩy lên GitHub, đổi REV, triển khai lại (kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/171ad24fa1253f67a65f3f157b343e3df05d9b02/supabase/functions/vst-mcp/all.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ca39e3f61860d441582d3db9d6b7ccbc58808225/supabase/functions/vst-mcp/all.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';

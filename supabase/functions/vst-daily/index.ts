@@ -17,6 +17,7 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/daily.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/tomorrow.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/patterns.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/pattern-sim.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-daily/job.js';
 
 const J = (globalThis as any).VST.dailyJob;
@@ -33,6 +34,8 @@ const reply = (status: number, data: unknown) => new Response(JSON.stringify(dat
 async function work(token: string, day: string, st: any): Promise<void> {
   const t0 = Date.now();
   try {
+    const mark = J.mark(st.parts, J.next(st.parts, st.ds ? JSON.parse(st.ds) : null));
+    if (mark) await rpc('daily_put', { p_token: token, p_day: day, p_rows: mark });
     const r = await J.step({ day, parts: st.parts, ds: st.ds, tam: st.tam });
     if (r.rows) await rpc('daily_put', { p_token: token, p_day: day, p_rows: r.rows });
     console.log('vst-daily', day, r.part || '', r.note || r.wait || (r.done ? 'đã đủ' : ''), Date.now() - t0 + ' ms');

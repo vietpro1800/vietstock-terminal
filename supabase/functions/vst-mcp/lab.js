@@ -163,6 +163,7 @@
   const ONE = {
     kham_nhanh: ['Khám nhanh', quick], mua_vu: ['Mùa vụ', seasonal], roi_sao_nua: ['Rồi sao nữa', eventStudy], lich_su_lap_lai: ['Lịch sử lặp lại', analog], ho_so_rui_ro: ['Hồ sơ rủi ro và vùng giá sắp tới', riskOf], kenh_dai_han: ['Kênh giá dài hạn', channel], trong_phien: ['Trong phiên và qua đêm', session], vi_sao: ['Vì sao tăng giảm (thị trường, ngành, riêng mã)', why], dem_qua: ['Đêm qua thế giới (chỉ mã Việt Nam)', night],
     dinh_gia: ['Định giá 6 cách (cổ phiếu Việt Nam, Mỹ)', value], ai_art: ['AI Art: xu hướng, mô hình, mức giá tự nhận', art], mau_hinh: ['Mẫu hình của mã trong 10 phiên', patterns],
+    kiem_truoc_khi_mua: ['Kiểm trước khi mua (cổ phiếu Việt Nam, theo phiên đã chốt)', K.preBuy],
   };
   async function one(a, now) {
     const s = K.anyCode(a.ma), mk = marketOf(s), names = Object.keys(ONE), ask = K.choose(a.muc, names, ['kham_nhanh']), miss = []; if (ask.length > 6) throw bad('Mỗi lượt hỏi tối đa 6 mục.');
