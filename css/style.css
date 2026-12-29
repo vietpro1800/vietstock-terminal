@@ -1957,7 +1957,7 @@ body.qt-modal-open { overflow: hidden; }
 .pr-cmp-table td:first-child { color: var(--text-dim); white-space: nowrap; }
 .pr-cmp-best { font-weight: 700; color: var(--up); }
 @media (min-width: 768px) { .pr-scr-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; margin-top: 8px; }
+.pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .pr-filter .input { width: 100%; }
 /* Mã ngoài bảng xếp hạng, chỉ số: lấy báo cáo kỹ thuật không cần file (js/powerrank-any.js). */
 .pr-any { margin-top: var(--sp-2); }

@@ -14,7 +14,7 @@ VST.auth.guard().then(function (ctx) {
   const PRICE_KEY = 'vst.powerrank.prices.v1';
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
   const PAGE_SIZE = 200;
-  const ANY_MAX = 30; // số mã tối đa trong danh sách "chỉ có báo cáo kỹ thuật"
+  const ANY_MAX = 80; // số mã tối đa trong danh sách "chỉ có báo cáo kỹ thuật"
   const KINDS = ['corp', 'bank'];
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });

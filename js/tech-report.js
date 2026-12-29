@@ -397,7 +397,7 @@ window.VST = window.VST || {};
     const kc1 = r.kc1;
     if (kc1 && kc1.d < 0.03) lims.push('giá chỉ còn cách kháng cự ' + fmt(kc1.p) + ' đúng ' + apct(kc1.d) + (kc1.basis.indexOf('Trần nền') === 0 ? ', và đây là ' + kc1.basis.split(';')[0].toLowerCase() : ''));
     if (r.rsi >= 60) lims.push('RSI14 đã lên ' + fmt(r.rsi, 1) + (r.win[10].pos >= 0.9 ? ' và giá đứng ở ' + fmt(r.win[10].pos * 100, 0) + '% chiều cao nền 10 phiên' : '') + ', gần như không còn khoảng trống kỹ thuật');
-    if (r.idx && r.idx.ma20 && r.idx.close < r.idx.ma20) lims.push('chỉ số chung chưa xác nhận — VN-Index nằm dưới MA20' + (r.idx.volRatio ? ' với thanh khoản chỉ bằng ' + fmt(r.idx.volRatio) + ' lần bình quân' : ''));
+    if (r.idx && r.idx.ma20 && r.idx.close < r.idx.ma20) lims.push('chỉ số chung chưa xác nhận — VN-Index nằm dưới MA20' + (r.idx.volRatio ? ' với thanh khoản ' + (r.idx.volRatio < 1 ? 'chỉ ' : '') + 'bằng ' + fmt(r.idx.volRatio) + ' lần bình quân' : ''));
     if (up && lims.length) out.push('Tuy nhiên biên độ tăng tiếp trong ngắn hạn đang bị giới hạn: ' + lims.map((x, i) => '(' + 'i ii iii iv'.split(' ')[i] + ') ' + x).join('; ') + '.');
 
     // (3) Bản chất xu hướng.
