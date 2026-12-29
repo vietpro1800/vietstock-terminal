@@ -48,7 +48,7 @@
     if (!out.length) throw new Error('không có nến'); return out;
   }
   async function coinbase(w, from, now) { // Binance có thể từ chối máy chủ đặt ở Mỹ
-    const p = w.pair.replace(/USDT$/, '') + '-USD', end = Math.floor(now / 1000), starts = []; for (let t = sec(from); t < end && starts.length < 14; t += 300 * 86400) starts.push(t);
+    const p = w.pair.replace(/USDT$/, '') + '-USD', end = Math.floor(now / 1000), starts = []; for (let t = Math.max(sec(from), sec('2015-07-20')); t < end && starts.length < 20; t += 300 * 86400) starts.push(t);
     const got = await K.pool(starts, 4, function (t) { return json('https://api.exchange.coinbase.com/products/' + p + '/candles?granularity=86400&start=' + new Date(t * 1000).toISOString() + '&end=' + new Date(Math.min(end, t + 299 * 86400) * 1000).toISOString(), BROWSER); });
     const out = []; got.forEach(function (l) { if (l instanceof Error) throw l; l.forEach(function (r) { out.push({ time: r[0], open: +r[3], high: +r[2], low: +r[1], close: +r[4], volume: +r[5] || 0 }); }); });
     if (!out.length) throw new Error('không có nến'); return out;
@@ -63,7 +63,8 @@
       try { const l = await binance(w, from, now); FEED[w.symbol] = 'Binance ' + w.pair; return l; } catch (e) { const l = await coinbase(w, from, now); FEED[w.symbol] = 'Coinbase ' + w.pair.replace(/USDT$/, '') + '-USD (Binance không trả lời), giá lệch nhẹ so với đồ thị trên web'; return l; }
     }
     if (w.src === 'ecb' || w.src === 'ref') { FEED[w.symbol] = 'Frankfurter, tỷ giá tham chiếu mỗi ngày một giá nên nến không có bóng và khối lượng'; return reference(w, from); }
-    throw bad(w.name + ' chưa đọc được nến từ máy chủ. Đang đọc được: cổ phiếu và chỉ số Việt Nam, chứng khoán Mỹ, coin, vàng thế giới (XAUUSD), Forex, bạc.');
+    if (K.src && (w.src === 'fred' || w.src === 'sjc')) { FEED[w.symbol] = w.src === 'sjc' ? 'Giá vàng miếng SJC niêm yết tại TP.HCM (kho công khai trên GitHub), giá đóng cửa là giá tiệm mua vào' : 'FRED, giá giao ngay mỗi ngày một giá, chậm vài ngày'; try { return await K.src.world.getHistoryRange(w.symbol, sec(from), Math.floor(now / 1000) + 3600); } catch (e) { throw bad(w.name + ': lần này chưa đọc được nến từ nguồn (' + (w.src === 'sjc' ? 'kho giá SJC trên GitHub' : 'FRED') + '), thử lại sau.'); } }
+    throw bad(w.name + ' chưa đọc được nến từ máy chủ. Đang đọc được: cổ phiếu và chỉ số Việt Nam, chứng khoán Mỹ, coin, vàng thế giới (XAUUSD), vàng miếng SJC (XAUSJC), Forex, bạc, dầu.');
   }
   // Mã của mọi thị trường theo cách Đồ thị kỹ thuật hiểu: mã Việt Nam trước, rồi "GOLD", "BTC", "AAPL", "EUR/USD"…
   function anyCode(v) {

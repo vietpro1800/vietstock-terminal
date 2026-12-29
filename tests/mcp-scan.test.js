@@ -3,15 +3,15 @@
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'); globalThis.window = globalThis;
 const filesOf = (f) => Array.from(fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)).map((m) => m[1]);
 filesOf('supabase/functions/vst-mcp/index.ts').forEach((f) => require(path.join(ROOT, f)));
-const M = VST.mcp; // vst-mcp không nạp edge.js, patterns.js: công cụ phải chạy được khi chưa có hai file đó
+const M = VST.mcp;
 const ok = (x, m) => { if (!x) throw new Error(m || 'sai'); }, eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); };
 const rejects = async (p, re) => { try { await p; } catch (e) { if (!e.user || !re.test(e.message)) throw new Error('lỗi khác: ' + e.message); return; } throw new Error('đáng ra phải lỗi'); };
 let pass = 0, failn = 0, F, asked = []; const jobs = [], test = (n, f) => jobs.push([n, f]), NOW = Date.parse('2026-12-28T11:00:00Z'), call = (n, a, t) => M.call(n, a, t || NOW);
 
 async function start() {
-  const keep = { edge: VST.edge, patterns: VST.patterns }; ok(!keep.edge && !keep.patterns, 'vst-mcp nay nạp edge.js / patterns.js, sửa lại bài kiểm thử');
+  const keep = ['edge', 'patterns', 'earnings', 'peRank'].filter((k) => VST[k]); // file nào vst-mcp không nạp thì gỡ ra sau khi vst-daily chạy, để công cụ chạy đúng như trên máy chủ
   filesOf('supabase/functions/vst-daily/index.ts').forEach((f) => require(path.join(ROOT, f)));
-  F = require('./daily-sample.js')(VST, ok); await F.runAll(F.LAST); delete VST.edge; delete VST.patterns; delete VST.earnings; delete VST.peRank;
+  F = require('./daily-sample.js')(VST, ok); await F.runAll(F.LAST); ['edge', 'patterns', 'earnings', 'peRank'].forEach((k) => { if (keep.indexOf(k) < 0) delete VST[k]; });
   M.host = { rest: async (q) => {
     asked.push(q); ok(/^daily_scan\?select=/.test(q), q); const p = /part=(eq|like)\.(\w+)/.exec(q), d = /day=eq\.([\d-]+)/.exec(q); if (d && d[1] !== F.LAST) return [];
     return Object.keys(F.store).filter((k) => k !== 'tam' && (p[1] === 'eq' ? k === p[2] : k[0] === p[2] && /^.\d+$/.test(k))).map((k) => ({ day: F.LAST, at: '2026-12-28T09:32:10.5+00:00', part: k, body: F.store[k] }));
