@@ -29,6 +29,8 @@
     // Phiên cũ được hỏi đích danh thì tính thời hạn từ cuối phiên đó; còn lại tính từ lúc hỏi như trang web.
     return { day: day, days: days, rows: rows.filter(function (r) { return r.d <= day; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }), at: want && want < t.date ? Date.parse(day + 'T08:00:00Z') : now, ttl: day < t.date ? 10 * MIN : MIN };
   }
+  const running = function (day, now) { return K.state(day, now) !== K.state('2000-01-01', now); };
+  const LATE = 'Trong phiên giá, khối lượng chứng quyền của nguồn chậm bảng điện vài phút.', late = function (day, now, l) { return running(day, now) ? [LATE].concat(l) : l; };
   const flow = function (table, type, day, ttl, miss, label) {
     const fr = table === 'foreigns';
     return K.soft(K.get(table, 'type:' + type + (fr ? '~tradingDate:' : '~date:') + day, '&size=5000&fields=code,' + (fr ? 'tradingDate,buyVol,sellVol,netVol,buyVal,sellVal,netVal' : 'date,buyingVol,sellingVol,netVol,buyingVal,sellingVal,netVal'), ttl), miss, label)
@@ -115,7 +117,7 @@
         const b = m.raw.filter(function (x) { return x.s === s; }), l = b[b.length - 1]; miss.push(s + (l ? ': có giá nhưng nguồn chưa có giá thực hiện, tỷ lệ, ngày đáo hạn nên không tính được điểm hòa vốn và giá lý thuyết' : ': không có trong danh sách chứng quyền đang giao dịch phiên ' + m.day));
         return l ? { ma: s, gia_dong: Math.round(l.c * 1000), thay_doi_pct: rnd(l.pct, 1), khoi_luong: l.v, gtgd_trieu: tr(l.val) } : null;
       }).filter(Boolean);
-      return Object.assign(head, { chung_quyen: hit, thieu: miss, luu_y: NOTE }, src(m));
+      return Object.assign(head, { chung_quyen: hit, thieu: miss, luu_y: late(m.day, now, NOTE) }, src(m));
     }
     const under = a.co_so ? K.symbol(a.co_so) : null; if (under && !live.some(function (r) { return r.under === under; })) throw bad(under + ' không có chứng quyền nào đang giao dịch. Các mã cơ sở: ' + Array.from(new Set(live.map(function (r) { return r.under; }))).sort().join(', ') + '.');
     const issuer = a.to_chuc ? W.issuerOf(ISSUER[String(a.to_chuc).trim().toUpperCase()] || a.to_chuc) : null; if (issuer && !live.some(function (r) { return r.issuer === issuer; })) throw bad('Không có tổ chức phát hành "' + String(a.to_chuc).slice(0, 20) + '". Đang có: ' + Array.from(new Set(live.map(function (r) { return r.issuer; }))).sort().join(', ') + '.');
@@ -124,7 +126,7 @@
     const rule = Object.keys(f).map(function (k) { return W.FILTERS[k].label + ' ' + String(f[k]).replace('.', ',') + (W.FILTERS[k].unit ? ' ' + W.FILTERS[k].unit : ''); }), g = under ? W.byGroup(m.rows, 'under').find(function (x) { return x.key === under; }) : null;
     return Object.assign(head, { dieu_kien: (under ? ['cơ sở ' + under] : []).concat(issuer ? ['phát hành ' + issuer] : [], st ? [TEN[st]] : [], rule), xep_theo: S[2], so_ma_dat: all, tren_tong_so: live.length,
       co_so: g ? { ma: under, gia_dong: g.S, thay_doi_pct: pc(g.underChg, 2), so_chung_quyen: g.n, gtgd_ty: ty(g.value), ty_trong_gtgd_pct: pc(g.share), bien_dong_ngu_y_trung_vi_pct: pc(g.iv, 0), bien_dong_60_phien_pct: pc(g.hv60, 0), so_ly_thuyet_trung_vi_pct: pc(g.diff) } : undefined,
-      chung_quyen: W.sortRows(hit, S[0], S[1]).slice(0, n).map(row), thieu: m.miss, luu_y: NOTE }, src(m));
+      chung_quyen: W.sortRows(hit, S[0], S[1]).slice(0, n).map(row), thieu: m.miss, luu_y: late(m.day, now, NOTE) }, src(m));
   }
 
   // ---------- 2. Bộ số bản tin CW ----------
@@ -151,7 +153,7 @@
       dinh_gia: { bien_dong_ngu_y_trung_vi_pct: pc(W.median(iv.map(function (r) { return r.iv; })), 0), gap_bien_dong_lich_su_lan: rnd(W.median(iv.map(function (r) { return r.iv / r.sigma; })), 2), so_ly_thuyet_trung_vi_pct: pc(s.diff) },
       khoi_ngoai: side(m.nn), tu_doanh: side(m.td), phai_sinh: ps ? ps.short : null };
     if (a.kem_bai_viet) out.bai_web_tu_soan = VST.cwBulletin.build({ session: K.sec(m.day), rows: m.rows, history: m.days.map(function (d) { return { day: K.sec(d) / 86400, value: g[d].val, vol: g[d].v }; }), ps: ps ? ps.raw : null }, { now: now }).text;
-    return Object.assign(out, { don_vi: 'giá: đồng; gtgd_ty, mua, bán, ròng: tỷ đồng; _trieu: triệu đồng', thieu: miss, luu_y: ['Tổng khối lượng, giá trị, số mã tăng giảm đếm trên mọi chứng quyền có giá trong phiên, chỉ khớp lệnh.', 'Tự doanh chứng quyền chủ yếu là tổ chức phát hành tạo lập thị trường, không phải nhận định về cổ phiếu cơ sở.', NOTE[2]] }, src(m));
+    return Object.assign(out, { don_vi: 'giá: đồng; gtgd_ty, mua, bán, ròng: tỷ đồng; _trieu: triệu đồng', thieu: miss, luu_y: late(m.day, now, ['Tổng khối lượng, giá trị, số mã tăng giảm đếm trên mọi chứng quyền có giá trong phiên, chỉ khớp lệnh.', 'Tự doanh chứng quyền chủ yếu là tổ chức phát hành tạo lập thị trường, không phải nhận định về cổ phiếu cơ sở.', NOTE[2]]) }, src(m));
   }
 
   // ---------- 3. Phái sinh VN30 ----------
@@ -159,6 +161,15 @@
     const p = await prices('FU', ngay, 45, now), day = p.day, miss = [], from = addDays(day, -45);
     const got = await Promise.all([flow('foreigns', 'FU', 'gte:' + from + '~tradingDate:lte:' + day, p.ttl, miss, 'Khối ngoại phái sinh'), flow('proprietary_trading', 'FU', 'gte:' + from + '~date:lte:' + day, p.ttl, miss, 'Tự doanh phái sinh'),
       K.bars('VN30', addDays(day, -300), now).catch(function () { return []; }), K.bars('VN30F1M', addDays(day, -300), now).catch(function () { return []; })]);
+    // Trong phiên bảng derivative_prices chậm nến dchart vài phút (29/12/2026 đo được 2,4 điểm) còn VN30 lấy từ dchart: giá, khối lượng hợp đồng cũng lấy dchart cho cùng thời điểm.
+    if (running(day, now)) {
+      const today = p.rows.filter(function (r) { return r.d === day && r.alias; }), live = await K.pool(today, 4, function (r) { return r.alias === 'VN30F1M' ? got[3] : K.bars(r.alias, addDays(day, -10), now); }), old = [];
+      today.forEach(function (r, i) {
+        const l = live[i] instanceof Error ? [] : live[i], b = l[l.length - 1]; if (!b || K.dayOf(b.time) !== day || !(b.close > 0)) { old.push(r.alias); return; }
+        const ref = r.c - r.chg; r.c = b.close; r.v = Math.max(r.v, b.volume || 0); r.chg = r.c - ref; r.pct = ref ? (r.c / ref - 1) * 100 : null;
+      });
+      if (old.length) miss.push('Giá mới nhất trong phiên của ' + old.join(', ') + ': dùng bảng giá chậm vài phút, chênh lệch với VN30 có thể lệch vài điểm');
+    }
     const cut = function (l) { return l.filter(function (b) { return K.dayOf(b.time) <= day; }); }, ix = cut(got[2]), f1 = cut(got[3]), spot = {}; ix.forEach(function (b) { spot[K.dayOf(b.time)] = b.close; });
     const key = function (s, d) { return s + '|' + d; }, at = {}, nn = {}, td = {}; p.rows.forEach(function (r) { at[key(r.s, r.d)] = r; }); got[0].forEach(function (r) { nn[key(r.s, r.d)] = r; }); got[1].forEach(function (r) { td[key(r.s, r.d)] = r; });
     const S = spot[day] || null, i = p.days.indexOf(day), pd = p.days[i - 1], S0 = spot[pd] || null; if (!S) miss.push('Chỉ số VN30 phiên ' + day + ': chưa có nên không tính được chênh lệch');
@@ -187,7 +198,7 @@
   async function derivative(a, now) {
     const n = K.count(a.so_phien, 10, 25), r = await futures(a.ngay, now);
     return Object.assign({}, r.out, { thang_gan_tung_phien: r.hist.slice(-n).reverse(), don_vi: 'giá, chênh lệch: điểm; khối lượng, khối lượng mở, khối ngoại, tự doanh: hợp đồng',
-      luu_y: ['Chênh lệch = giá hợp đồng trừ chỉ số VN30, dương là hợp đồng cao hơn.', 'Giá hợp lý theo chi phí vốn, lãi suất ' + rnd(CFG.futuresRate * 100, 1) + '%, cổ tức ' + rnd(CFG.dividend * 100, 1) + '% mỗi năm như trang web.', 'thang_gan_tung_phien đổi sang hợp đồng tháng mới sau ngày đáo hạn (xem ma), khối lượng mở hai mã khác nhau không trừ cho nhau.', 'Nến VN30F1M, VN30F2M và chỉ báo kỹ thuật: dùng doc_nen, chi_bao_ky_thuat.'], nguon: K.SOURCE });
+      luu_y: (running(r.out.phien, now) ? ['Trong phiên: giá, khối lượng khớp là số mới nhất; giá trị giao dịch, thỏa thuận, khối ngoại của nguồn chậm vài phút.'] : []).concat(['Chênh lệch = giá hợp đồng trừ chỉ số VN30, dương là hợp đồng cao hơn.', 'Giá hợp lý theo chi phí vốn, lãi suất ' + rnd(CFG.futuresRate * 100, 1) + '%, cổ tức ' + rnd(CFG.dividend * 100, 1) + '% mỗi năm như trang web.', 'thang_gan_tung_phien đổi sang hợp đồng tháng mới sau ngày đáo hạn (xem ma), khối lượng mở hai mã khác nhau không trừ cho nhau.', 'Nến VN30F1M, VN30F2M và chỉ báo kỹ thuật: dùng doc_nen, chi_bao_ky_thuat.']), nguon: K.SOURCE });
   }
 
   const ngay = str('Phiên cần xem, dạng 2026-12-28. Bỏ trống: phiên gần nhất, trong giờ giao dịch là số tạm tính');
