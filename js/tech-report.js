@@ -1119,7 +1119,8 @@ window.VST = window.VST || {};
     const lo = Math.min(st.lo, st.mean - st.sd), hi = Math.max(st.hi, st.mean + st.sd);
     const pad = (hi - lo) * 0.08 || 1;
     const y0 = lo - pad, y1 = hi + pad;
-    const X = (i) => L + (W - L - R) * i / Math.max(1, s.length - 1);
+    // Hoành độ theo ngày, không theo thứ tự điểm: chuỗi đã rút gọn có chỗ dày chỗ thưa, hai đồ thị cạnh nhau sẽ lệch năm.
+    const X = (i) => L + (W - L - R) * (s[i].t - s[0].t) / Math.max(1, s[s.length - 1].t - s[0].t);
     const Y = (v) => T + (Hh - T - B) * (1 - (v - y0) / (y1 - y0));
     let g = '';
     for (let k = 0; k <= 4; k++) {

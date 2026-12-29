@@ -51,10 +51,12 @@ test('P/E, P/B 10 năm: nhãn thời gian là năm, không đè nhau; hai biểu
     assert.ok(x.length >= 4 && x.length <= 11 && x.every((k) => /^20\d\d$/.test(k[1])), JSON.stringify(x));
     x.forEach((k, i) => assert.ok(k[0] <= 355 && (!i || k[0] - x[i - 1][0] >= 28), JSON.stringify(x)));
   });
+  const tx = (g) => (g.match(/rp-h-tx" x="[^<]+/g) || []).join();
+  assert.strictEqual(tx(svgs[0]), tx(svgs[1]));
   assert.strictEqual(svgs[0].match(/viewBox="[^"]+"/)[0], svgs[1].match(/viewBox="[^"]+"/)[0]);
   // Mọi cặp hai biểu đồ nằm trong lưới chia đều, trên màn hình cũng như khi in.
   const css = fs.readFileSync(path.join(__dirname, '../css/style.css'), 'utf8');
   assert.strictEqual(css.split('.rp-cols.rp-cols-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }').length, 3);
-  html.split('<div class="rp-cols"').slice(1).forEach((p) => assert.ok(!/rp-ihb|rp-hchart/.test(p.split('rp-pagefoot')[0].split('<div class="rp-cols rp-cols-eq"')[0]), 'biểu đồ nằm ở lưới lệch cột'));
+  html.split('<div class="rp-cols"').slice(1).forEach((p) => assert.ok(!/rp-ihb|rp-hchart/.test(p.split('</section>')[0].split('<div class="rp-cols rp-cols-eq"')[0]), 'biểu đồ nằm ở lưới lệch cột'));
 });
 console.log(n + ' kiểm thử đạt');
