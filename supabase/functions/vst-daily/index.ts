@@ -4,21 +4,21 @@
 // daily_state / daily_put, sai mã thì cơ sở dữ liệu từ chối. Chỉ đọc nguồn công khai VNDirect.
 // Các file js/ của web và job.js ghim theo mã commit REV: sửa file nào trong danh sách thì đẩy lên GitHub, đổi REV rồi triển khai lại với --no-verify-jwt. Kiểm thử: node tests/daily-job.test.js
 import './shim.ts';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/config.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/exchanges.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/universe.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/market-clock.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/indicators.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/backtest.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/scan.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/pe-rank.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/earnings.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/edge.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/daily.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/tomorrow.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/patterns.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/js/pattern-sim.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/2cf46fb0e0b0a821c2590d04f7ddc89032d271fa/supabase/functions/vst-daily/job.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/config.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/exchanges.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/universe.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/market-clock.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/indicators.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/backtest.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/scan.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/pe-rank.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/earnings.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/edge.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/daily.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/tomorrow.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/patterns.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/js/pattern-sim.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/6ca673debedaa7da4fe2778edccaf58fdc6aac2c/supabase/functions/vst-daily/job.js';
 
 const J = (globalThis as any).VST.dailyJob;
 const BASE = Deno.env.get('SUPABASE_URL') || '', ANON = Deno.env.get('SUPABASE_ANON_KEY') || '';
