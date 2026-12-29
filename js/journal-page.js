@@ -445,8 +445,8 @@ VST.journalPage = function (search) {
       (warn.length ? '<ul class="jn-al-warn">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       (cap > 0 ? '' : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để xem tỷ trọng trên tổng vốn và phần tiền còn lại.</p>') + '</section>';
   }
-  // Chứng quyền đang nắm: ngày giao dịch cuối theo bảng điều khoản của trang Chứng quyền (js/warrants-data.js + bản người dùng cập nhật
-  // 'vst.warrants.terms.v1'), nạp khi sổ có chứng quyền đang mở. → { last, left (số phiên còn lại tính cả hôm nay) } | null.
+  // Chứng quyền đang nắm: ngày giao dịch cuối theo điều khoản của trang Chứng quyền (VST.WarrantSource.loadTerms: lấy từ VNDirect, lỗi thì
+  // js/warrants-data.js), nạp khi sổ có chứng quyền đang mở. → { last, left (số phiên còn lại tính cả hôm nay) } | null.
   function cwInfo(sym) {
     const t = state.cwTerms && state.cwTerms[sym];
     if (!t || !t.last) return null;
@@ -460,8 +460,8 @@ VST.journalPage = function (search) {
     const add = (src) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
     (VST.warrants ? Promise.resolve() : add('js/warrants.js' + v)).then(() => (VST.warrantTerms ? null : add('js/warrants-data.js' + v))).then(function () {
       const W = VST.warrants;
-      let t = W.parseTerms(VST.warrantTerms.text);
-      try { const c = JSON.parse(localStorage.getItem('vst.warrants.terms.v1') || 'null'); if (c && c.terms && W.mergeTerms) t = W.mergeTerms(t, c.terms); } catch (e) { /* bỏ qua */ }
+      return new VST.WarrantSource().loadTerms().then((r) => W.mergeTerms(W.parseTerms(VST.warrantTerms.text), r.terms)); // giữ cả mã đã hết hạn ở bảng nền
+    }).then(function (t) {
       state.cwTerms = t;
       if (state.tab === 'book' && state.list === 'open') renderList();
     }).catch(function () { state.cwTerms = {}; });
