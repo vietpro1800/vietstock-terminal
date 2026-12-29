@@ -1,8 +1,8 @@
-// Kiểm thử máy chủ MCP (supabase/functions/vst-mcp/index.ts) với Supabase và VNDirect giả, cùng khối "Kết nối Claude" (js/mcp-key.js): node tests/mcp-fn.test.js
+// Kiểm thử máy chủ MCP (supabase/functions/vst-mcp/server.ts) với Supabase và VNDirect giả, cùng khối "Kết nối Claude" (js/mcp-key.js): node tests/mcp-fn.test.js
 // MCP_DB=<cổng Postgres đã nạp mục 17 schema.sql> thì mã được kiểm bằng hàm SQL thật (cần psql).
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'supabase/functions/vst-mcp');
-const src = fs.readFileSync(path.join(DIR, 'index.ts'), 'utf8');
+const index = fs.readFileSync(path.join(DIR, 'index.ts'), 'utf8'), src = fs.readFileSync(path.join(DIR, 'server.ts'), 'utf8');
 const FILES = Array.from(fs.readFileSync(path.join(DIR, 'all.js'), 'utf8').matchAll(/^import '(\.[^']+\.js)';/gm)).map((m) => path.posix.join('supabase/functions/vst-mcp', m[1])); // đúng thứ tự máy chủ nạp
 let pass = 0, fail = 0, handler = null, state = 'ok', dbDown = false;
 const jobs = [], test = (n, f) => jobs.push([n, f]);
@@ -73,13 +73,13 @@ test('đường ghi: chỉ các hàm jarvis_* đã khai, gửi khóa máy chủ;
   const a = await H.sign('a'); ok(/^[0-9a-f]{64}$/.test(a) && a === await H.sign('a') && a !== await H.sign('b'));
 });
 test('không ghi mã ra nhật ký; mã nguồn không có khóa', () => {
-  ok(!logs.join('\n').includes(KEY) && !logs.join('\n').includes(HASH), 'lộ mã trong nhật ký'); ok(!/eyJ|sb_secret|tc[0-9a-f]{48}/.test(src));
+  ok(!logs.join('\n').includes(KEY) && !logs.join('\n').includes(HASH), 'lộ mã trong nhật ký'); ok(!/eyJ|sb_secret|tc[0-9a-f]{48}/.test(src + index));
 });
 test('các tệp ghim đúng một mã commit và khớp bản đang có', () => {
-  const revs = Array.from(new Set(src.match(/vietstock-terminal\/([^/']+)\//g))); eq(revs.length, 1); const rev = revs[0].split('/')[1]; ok(/^[0-9a-f]{40}$/.test(rev), rev);
+  const revs = Array.from(new Set(index.match(/vietstock-terminal\/([^/']+)\//g))); eq(revs.length, 1); const rev = revs[0].split('/')[1]; ok(/^[0-9a-f]{40}$/.test(rev), rev);
   const g = (f) => cp.spawnSync('git', ['show', rev + ':' + f], { cwd: ROOT, encoding: 'utf8' });
   if (g('CLAUDE.md').status !== 0) return; // bản tải nông
-  FILES.filter((f) => f.startsWith('supabase/')).concat(['all.js', 'sec.ts'].map((n) => 'supabase/functions/vst-mcp/' + n)).forEach((f) => ok(g(f).stdout === fs.readFileSync(path.join(ROOT, f), 'utf8'), f + ' đã đổi: đẩy lên, đổi REV trong index.ts rồi triển khai lại vst-mcp'));
+  FILES.filter((f) => f.startsWith('supabase/')).concat(['all.js', 'sec.ts', 'server.ts'].map((n) => 'supabase/functions/vst-mcp/' + n)).forEach((f) => ok(g(f).stdout === fs.readFileSync(path.join(ROOT, f), 'utf8'), f + ' đã đổi: đẩy lên, đổi REV trong index.ts rồi triển khai lại vst-mcp'));
   FILES.forEach((f) => ok(g(f).status === 0, 'commit ghim không có ' + f));
 });
 test('khối Kết nối Claude: chữ theo trạng thái', () => {
@@ -110,7 +110,7 @@ test('khối Kết nối Claude: chữ theo trạng thái', () => {
   };
   ['error', 'log', 'warn'].forEach((k) => { const f = console[k]; console[k] = (...a) => { logs.push(a.join(' ')); if (!/^vst-mcp/.test(String(a[0]))) f(...a); }; });
   FILES.concat('js/mcp-key.js').forEach((f) => require(path.join(ROOT, f)));
-  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vstm-')), 'index.mts');
+  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vstm-')), 'server.mts');
   fs.writeFileSync(tmp, src.replace(/^import '[^\n]+\n/gm, ''));
   process.removeAllListeners('warning');
   await import(require('url').pathToFileURL(tmp).href);
