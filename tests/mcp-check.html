@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Gọi thử các công cụ MCP · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Gọi lần lượt nhiều công cụ MCP với số thật ngay trong trình duyệt (cách nạp như mcp-preview.html), mỗi lượt một dòng: đạt hay lỗi, thời gian, độ dài, phần thiếu, vài chữ đầu.
+       Mở: tests/mcp-check.html?set=thi_truong | ban_tin | lab | lab2 | the_gioi | quant ; &len=600 xem dài hơn. Hoặc tự ghi: ?c=ho_so_ma~ma=HPG~muc=su_kien|thi_truong~muc=rrg -->
+  <p id="st">Đang tải…</p>
+  <pre id="out" style="white-space:pre-wrap;font-size:12px"></pre>
+  <script>
+    (async function () {
+      const q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), len = +q.get('len') || 260;
+      const one = (t, k, l, x) => l.split(' ').map((m) => t + '~' + k + '=' + m + (x || ''));
+      const SETS = {
+        thi_truong: () => one('thi_truong', 'muc', VST.mcp.kit.MARKET_MUC.join(' ')),
+        ban_tin: () => one('ban_tin', 'loai', 'phien tuan truoc_phien bao_cao').concat('doc_bao'),
+        lab: () => one('phan_tich_ma', 'muc', 'kham_nhanh mua_vu roi_sao_nua lich_su_lap_lai ho_so_rui_ro kenh_dai_han trong_phien vi_sao dem_qua dinh_gia ai_art mau_hinh', '~ma=HPG'),
+        lab2: () => ['phan_tich_nhieu_ma~cong_cu=tuong_quan~ma=HPG,VCB,FPT', 'phan_tich_nhieu_ma~cong_cu=toi_uu_danh_muc~ma=HPG,VCB,FPT,MWG', 'phan_tich_nhieu_ma~cong_cu=cap_ma~ma=VCB,BID', 'phan_tich_nhieu_ma~cong_cu=dua_tai_san', 'phan_tich_nhieu_ma~cong_cu=phan_bo_tai_san', 'tinh_toan~phep=khoi_luong_lenh~ma=HPG~von=100000000', 'tinh_toan~phep=tich_san~ma=VNINDEX', 'phan_tich_ma~ma=BTC~muc=kenh_dai_han', 'phan_tich_ma~ma=XAUUSD~muc=kham_nhanh', 'phan_tich_ma~ma=XAUSJC~muc=kham_nhanh', 'phan_tich_ma~ma=EURUSD~muc=mua_vu'],
+      };
+      try {
+        const src = await (await fetch('../supabase/functions/vst-mcp/index.ts?t=' + Date.now())).text();
+        for (const m of src.matchAll(/^import 'https[^\n]*?vietstock-terminal\/[^\/']+\/([^']+)';/gm)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../' + m[1] + '?t=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('không nạp được ' + m[1])); document.head.appendChild(s); });
+        const list = q.get('c') ? q.get('c').split('|') : SETS[q.get('set') || 'thi_truong'](); let ok = 0, n = 0;
+        for (const c of list) {
+          const p = c.split('~'), a = Object.fromEntries(p.slice(1).map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })), t0 = performance.now(); let line;
+          $('st').textContent = 'Đang chạy ' + (++n) + '/' + list.length;
+          try { const r = await VST.mcp.call(p[0], a), miss = r.thieu || []; const body = Object.assign({}, r); delete body.thieu; delete body.cac_muc_khac; delete body.luu_y; delete body.nguon; if (!miss.length) ok++; line = (miss.length ? 'THIẾU ' : 'ĐẠT ') + c + ' ' + Math.round(performance.now() - t0) + 'ms ' + JSON.stringify(r).length + ' ' + (miss.length ? '[' + miss.join(' | ') + '] ' : '') + JSON.stringify(body).slice(0, len); } catch (e) { line = 'LỖI ' + c + ' ' + e.message; }
+          $('out').textContent += line + '\n';
+        }
+        $('st').textContent = 'Hoàn tất ' + ok + '/' + list.length;
+      } catch (e) { $('st').textContent = 'Lỗi: ' + e.message; }
+    })();
+  </script>
+</body>
+</html>

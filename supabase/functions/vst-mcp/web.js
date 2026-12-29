@@ -72,7 +72,7 @@
     hist: function () { return new VST.VndirectSource({ batchSize: 8 }); }, snap: function () { return new VST.MarketSnapshotSource(); }, foreign: function () { return new VST.ForeignSource(); }, fund: function () { return new VST.FundamentalSource(); },
     turn: function () { return new VST.TurnoverSource({ snap: src.snap }); }, sflow: function () { return new VST.SectorFlowSource({ snap: src.snap, parallel: 5 }); }, news: function () { return new VST.NewsSource(); }, feed: function () { return new VST.FeedSource({ proxies: [], cacheMs: 10 * MIN }); },
     macro: function () { return new VST.MacroSource(); }, val: function () { return new VST.ValuationHistorySource(); }, ticks: function () { return new VST.TradeHistorySource(); }, world: function () { return new VST.WorldSource(); }, us: function () { return new VST.UsSource(); },
-    crypto: function () { return new VST.CryptoSource(); }, fx: function () { return new VST.FxSource(); }, sjc: function () { return new VST.SjcGoldSource(); }, flow: function () { return new VST.CoinFlowSource(); }, fxflow: function () { return new VST.FxFlowSource(); },
+    crypto: function () { return new VST.CryptoSource(); }, fx: function () { return new VST.FxSource(); }, sjc: function () { return new VST.SjcGoldSource(); }, flow: function () { return new VST.CoinFlowSource(); }, fxflow: function () { return new VST.FxFlowSource(); }, usfund: function () { return new VST.UsFundSource({ us: src.us }); },
   };
   Object.keys(make).forEach(function (k) { Object.defineProperty(src, k, { get: function () { return made[k] || (made[k] = make[k]()); } }); });
 
