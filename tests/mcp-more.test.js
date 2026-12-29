@@ -76,7 +76,7 @@ test('ve_do_thi kèm ý kiến: số cạnh bài đúng bằng số công cụ X
   eq([r.q, r.score, r.pos, r.pe, r.up, r.sectorPos], [x.ky_so_lieu, x.diem, x.hang, x.pe, x.dinh_gia.chenh_so_gia_pct, x.hang_trong_nganh]); ok(Math.abs(r.fair * 1000 - x.dinh_gia.gia_tri_hop_ly_dong) <= 5);
 });
 test('danh sách công cụ: tên hợp lệ, chỉ ba công cụ được ghi, mô tả và lược đồ đủ', () => {
-  eq(M.tools.length, 21); eq(new Set(M.tools.map((t) => t.name)).size, 21); const W = ['ve_do_thi', 'luu_y_kien', 'xoa_net_cu'];
+  eq(M.tools.length, 24); eq(new Set(M.tools.map((t) => t.name)).size, 21); const W = ['ve_do_thi', 'luu_y_kien', 'xoa_net_cu'];
   M.tools.forEach((t) => { ok(/^[a-z_]{3,40}$/.test(t.name), t.name); ok(t.annotations.readOnlyHint === !W.includes(t.name) && t.annotations.destructiveHint === (t.name === 'xoa_net_cu') && t.description.length > 60 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false, t.name); (t.inputSchema.required || []).forEach((k) => ok(t.inputSchema.properties[k])); });
   ok(files.length === 29 && files.indexOf('js/chart-super.js') < files.indexOf('js/chart-studies.js') && files.indexOf('js/config.js') < files.indexOf('js/exchanges.js'), 'thứ tự nạp');
 });
