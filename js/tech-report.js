@@ -669,7 +669,7 @@ window.VST = window.VST || {};
     // Nhãn giá hiện tại.
     const last = bars[n - 1], yl = y(last.close);
     g += '<line class="rp-lastl" x1="0" x2="' + (W - padR) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '"/>';
-    t += '<span class="rp-tagt ' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" style="top:' + top(yl) + ';right:0;width:' + ((padR - 2) / W * 100).toFixed(2) + '%">' + fmt(last.close) + '</span>';
+    t += '<span class="rp-tagt ' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" style="top:' + top(yl) + ';right:0;min-width:' + ((padR - 2) / W * 100).toFixed(2) + '%">' + fmt(last.close) + '</span>';
     // Trục thời gian.
     let ax = '';
     for (let k = 0; k < 6; k++) {
