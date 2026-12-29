@@ -222,16 +222,21 @@
     const sh = +by[ks[ks.length - 1]].numberOfSharesMktCap, f = function (r, k) { const m = pos(r[k]); return m == null ? null : +r.marketCap / m / sh; };
     return ks.map(function (k) { const r = by[k]; return { year: Math.floor(k / 10), quarter: k % 10, eps: f(r, 'pe'), bvps: f(r, 'pb'), sps: f(r, 'ps'), cfps: f(r, 'priceToCashFlow') }; });
   }
+  // Lịch sử định giá từ Vietcap: cổ phiếu → { quarterly: EPS, BVPS… mỗi quý }, VN-Index → { daily: { pe, pb } } theo ngày.
+  async function valuation(s) {
+    if (INDEXES[s]) {
+      const r = await Promise.all(['PE', 'PB'].map(function (t) { return json(IQ + 'market-watch/index-valuation?comGroupCode=VNINDEX&indexCode=VNINDEX&timeFrame=ALL&type=' + t, UA, 20000); })), d = {};
+      ['pe', 'pb'].forEach(function (id, i) { d[id] = ((r[i].data && r[i].data.values) || []).map(function (x) { return { date: String(x.date || '').slice(0, 10), v: +x.value }; }); });
+      return { quarterly: null, daily: d };
+    }
+    const q = perShare(await json(IQ + 'company/' + s + '/statistics-financial', UA, 20000)); return q ? { quarterly: q, daily: null } : null;
+  }
   async function funds(s, l) {
     const P = VST.peBands, out = {}, ix = !!INDEXES[s];
     try {
-      if (ix) {
-        const r = await Promise.all(['PE', 'PB'].map(function (t) { return json(IQ + 'market-watch/index-valuation?comGroupCode=VNINDEX&indexCode=VNINDEX&timeFrame=ALL&type=' + t, UA, 20000); }));
-        ['pe', 'pb'].forEach(function (id, i) { const v = ((r[i].data && r[i].data.values) || []).map(function (x) { return { date: String(x.date || '').slice(0, 10), v: +x.value }; }); out[id] = P.fromRatios(l, v); });
-      } else {
-        const q = perShare(await json(IQ + 'company/' + s + '/statistics-financial', UA, 20000));
-        if (q) [['pe', 'eps'], ['pb', 'bvps'], ['pcf', 'cfps'], ['ps', 'sps']].forEach(function (x) { out[x[0]] = P.fromQuarterly(q, x[1], { lag: 45, scale: 1 / 1000 }); });
-      }
+      const v = await valuation(s);
+      if (v && v.daily) ['pe', 'pb'].forEach(function (id) { out[id] = P.fromRatios(l, v.daily[id]); });
+      if (v && v.quarterly) [['pe', 'eps'], ['pb', 'bvps'], ['pcf', 'cfps'], ['ps', 'sps']].forEach(function (x) { out[x[0]] = P.fromQuarterly(v.quarterly, x[1], { lag: 45, scale: 1 / 1000 }); });
     } catch (e) { /* thử nguồn sau */ }
     if ((out.pe && out.pe.length) || (out.pb && out.pb.length)) return { f: out, src: 'Vietcap' };
     if (!ix) {
@@ -383,5 +388,5 @@
       inputSchema: obj({ nhom: { type: 'string', enum: VST.commodity ? VST.commodity.GROUPS.map(function (g) { return g.label; }) : undefined, description: 'Bỏ trống: mọi nhóm' } }) },
   ]);
   M.tools.find(function (t) { return t.name === 'chi_bao_ky_thuat'; }).inputSchema.required = undefined;
-  Object.assign(K, { obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
+  Object.assign(K, { obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
 })(typeof window !== 'undefined' ? window : globalThis);

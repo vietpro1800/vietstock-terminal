@@ -121,6 +121,7 @@
       thieu: miss.concat('Thống kê từng mẫu trên cả thị trường (tab Mẫu nào hiệu quả): không tính sẵn'), luu_y: ['Điểm tin cậy ở đây chấm từ hình dạng, khối lượng, xu hướng; trên trang web còn cộng thống kê quá khứ cả thị trường nên có thể khác vài điểm.', 'Mẫu hình không phải khuyến nghị mua bán.'], nguon: SRC + '; bộ quét: trang Quét mẫu hình' });
   }
 
+  Object.assign(K, { scanSession: session, scanTable: table, scanQuant: quant, scanParts: parts });
   const crit = VST.scan.CRITERIA.map(VN).join('; ');
   M.add([
     { name: 'loc_ma', title: 'Lọc cổ phiếu cả thị trường', run: scan,

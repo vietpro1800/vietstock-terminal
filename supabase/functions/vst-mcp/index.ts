@@ -41,12 +41,43 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/warrants-data.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/futures.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/cw-bulletin.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/data.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/overview.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/priceboard.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/insider.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/corp-events.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/news.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/rs-rating.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/turnover.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/impact.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/snowflake.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/strategy-facts.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/signals.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/tech-report.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/symbol-report.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/heatmap.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/breadth-adv.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/market-timing.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/market-health.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/ma-breadth.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/sector-flow.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/rrg.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/bottoms.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/bulletin.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/bulletin-week.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/us-market.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/bulletin-morning.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/market-report.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/reader.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/data.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/more.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/mine.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/scan.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/draw.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/cw.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/web.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/stock.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/market.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
@@ -69,7 +100,7 @@ async function read(path: string, init?: RequestInit): Promise<Response> {
 M.host = {
   rest: async (path: string) => { if (!TABLES.test(path)) throw new Error('bảng lạ'); return (await read('/rest/v1/' + path)).json(); },
   list: async (bucket: string, prefix: string) => { if (bucket !== 'powerrank') throw new Error('bucket lạ'); return ((await (await read('/storage/v1/object/list/' + bucket, { method: 'POST', body: JSON.stringify({ prefix, limit: 100 }), headers: { 'Content-Type': 'application/json' } })).json()) as { name: string }[]).map((x) => x.name); },
-  file: async (bucket: string, name: string) => { if (bucket !== 'powerrank' || !/^shared\/[\w.-]+$/.test(name)) throw new Error('file lạ'); return (await read('/storage/v1/object/' + bucket + '/' + name)).arrayBuffer(); },
+  file: async (bucket: string, name: string) => { if (bucket !== 'powerrank' || !/^(shared\/[\w.-]+|snowflake\.json)$/.test(name)) throw new Error('file lạ'); return (await read('/storage/v1/object/' + bucket + '/' + name)).arrayBuffer(); },
   rpc: async (name: string, body: unknown) => { if (!/^jarvis_(read|draw|drop|notes?)$/.test(name)) throw new Error('hàm lạ'); return (await read('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })).json(); },
   // Chữ ký cho mã xác nhận xóa nét: chỉ máy chủ tạo và kiểm được.
   sign: async (text: string) => {

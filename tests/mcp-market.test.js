@@ -1,0 +1,41 @@
+// Kiểm thử công cụ MCP thi_truong, ban_tin, doc_bao (supabase/functions/vst-mcp/market.js) với nguồn giả: node tests/mcp-market.test.js
+// In một kết quả mẫu: node tests/mcp-market.test.js thi_truong '{"muc":"rrg"}'
+const F = require('./mcp-fake.js'), { test, call, eq, ok, near, rejects, shape, net, K } = F;
+const get = async (muc, a) => { const r = shape(await call('thi_truong', Object.assign({ muc }, a))); return r[muc] || (() => { throw new Error('thiếu ' + muc + ': ' + r.thieu.join(' | ')); })(); };
+
+test('mặc định và mọi mục đều có số', async () => {
+  const r = shape(await call('thi_truong')); ['do_rong', 'nhiet_ke', 'nhip', 'noi_bat', 'khoi_ngoai'].forEach((k) => ok(r[k], k));
+  for (const k of r.cac_muc_khac) await get(k); eq(r.cac_muc_khac.length + 5, K.MARKET_MUC.length);
+  await rejects(call('thi_truong', { muc: K.MARKET_MUC.join(',') }), /tối đa 8/); await rejects(call('thi_truong', { muc: 'abc' }), /Các mục/);
+});
+test('độ rộng trùng phép đếm của trang Tổng quan', async () => {
+  const d = await K.lastDay(F.NOW), by = VST.overview.breadthBy(VST.overview.boardRows(d.rows, {}, true, VST.priceboard.priceLimits, d.date)), r = await get('do_rong');
+  eq([r.HOSE.tang, r.HOSE.giam, r.UPCoM.tang], [by.hose.up, by.hose.down, by.upcom.up]); eq(r.toan_thi_truong.tang, by.hose.up + by.hnx.up + by.upcom.up); eq(r.phien, F.LAST); ok(!r.HNX, 'HNX không còn cổ phiếu từ 28/12');
+});
+test('nhiệt kế, nhịp, độ rộng nâng cao trùng hàm của web', async () => {
+  const h = await K.health(F.NOW), r = await get('nhiet_ke'), n = await get('nhip'), b = await get('do_rong_nang_cao'); eq(r.diem, h.res.last.score); eq(r.tung_phan.length, 5);
+  const l = h.timing.days[h.timing.days.length - 1]; eq(n.trang_thai, VST.marketTiming.STATE[l.state]); eq(n.so_ngay_phan_phoi_trong_25_phien, l.dist); near(b.tren_ma50_pct, h.series.ma[50][h.series.dates.length - 1], 0.06);
+});
+test('RRG: ngành và mã trong ngành, lọc thanh khoản', async () => {
+  const r = await get('rrg'), s = await get('rrg', { nganh: 'ngân hàng', khung_rrg: 'tuan' }); ok(r.danh_sach.length > 10); ok(r.danh_sach.every((x) => Object.values(VST.rrg.QUADRANTS).includes(x.vung) && x.duoi.length <= 9)); eq(s.nganh, 'Ngân hàng'); ok(s.danh_sach.some((x) => x.ten === 'VCB'));
+  const one = r.danh_sach[0]; eq(one.vung, VST.rrg.QUADRANTS[VST.rrg.quadrant(one.rs_ratio, one.rs_momentum)]);
+  const miss = await call('thi_truong', { muc: 'rrg', nganh: 'không có' }); ok(/Không có ngành/.test(miss.thieu.join()));
+});
+test('dòng tiền ngành, bản đồ nhiệt, bảng giá, RS theo tham số', async () => {
+  const f = await get('dong_tien_nganh', { so_phien: 5 }), h = await get('ban_do_nhiet', { ky: '1_thang' }), t = await get('bang_gia', { ma: 'HPG, VCB' }), s = await get('suc_manh_gia', { xem: 'yeu_nhat', so_dong: 5 });
+  eq(f.so_phien, 5); ok(f.nganh[0].rong_ty >= f.nganh[f.nganh.length - 1].rong_ty); ok(h.nganh.length > 10 && h.tang_manh_nhat[0].thay_doi_pct >= h.giam_manh_nhat[0].thay_doi_pct); eq(t.bang.map((x) => x.ma), ['HPG', 'VCB']);
+  const c = F.at('HPG', F.LAST); near(t.bang[0].gia_dong, c.c * 1000, 1); near(t.bang[0].thay_doi_pct, (c.c / c.prev - 1) * 100, 0.006); ok(s.ma[0].rs <= s.ma[4].rs);
+});
+test('đáy lớn: hai mức, đúng hàm find', async () => { const a = await get('day_lon'), b = await get('day_lon', { muc_giam: '15' }), m = await K.market(F.NOW); eq(a.cac_day.length, VST.bottoms.find(m.index.map((x) => x.close), 0.2, 0.2).length); ok(b.cac_day.length >= a.cac_day.length); });
+test('bản tin phiên, tuần, báo cáo: văn bản đủ mục, không ký hiệu lạ', async () => {
+  for (const k of ['phien', 'tuan_nay', 'tuan_truoc', 'bao_cao']) { const r = shape(await call('ban_tin', { loai: k })); ok(r.van_ban.length > 600, k); ok(!/\*\*|undefined|NaN|null/.test(r.van_ban), k); }
+  const p = await call('ban_tin', { loai: 'phien', kieu: 'gach_dau_dong' }); ok(/\n- Khối ngoại/.test(p.van_ban)); await rejects(call('ban_tin', { loai: 'x' }), /một trong/);
+});
+test('nguồn khối ngoại hỏng: bản tin vẫn soạn, ghi rõ phần thiếu', async () => {
+  net['/foreigns'] = false; const late = F.NOW + 13 * 3600000; const r = await F.M.call('ban_tin', {}, late).catch((e) => e); delete net['/foreigns']; ok(r.van_ban, r.message);
+});
+test('đọc báo: báo nào hỏng thì nói rõ, lọc từ khóa theo tên công ty', async () => {
+  F.extra.push((u) => (/vneconomy\.vn.*rss/.test(u) ? new Response('<rss><channel><item><title>Hòa Phát mở rộng Dung Quất</title><link>https://vneconomy.vn/a.htm</link><pubDate>Mon, 28 Dec 2026 05:00:00 +0700</pubDate><description>Thép</description></item></channel></rss>') : undefined));
+  VST.companyNames && (await VST.companyNames.load()); const r = shape(await call('doc_bao', { tu_khoa: 'HPG' })); ok(r.tin.some((x) => x.bao === 'VnEconomy')); ok(r.thieu.some((x) => /CafeF/.test(x)) && !r.thieu.some((x) => /VnEconomy/.test(x)));
+});
+F.run();
