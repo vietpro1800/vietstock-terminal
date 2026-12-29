@@ -248,14 +248,14 @@ window.VST = window.VST || {};
         ] },
       { cls: 'neu', title: 'KỊCH BẢN 2 — RUNG LẮC TÍCH LŨY (CƠ SỞ)', prob: pb2,
         rows: [
-          ['Xác nhận', 'giá dao động trong vùng ' + fmt(keySup ? keySup.p : buyLo) + ' – ' + fmt(kc1 ? kc1.p : close) + ', các nhịp chỉnh được giữ tại ' + (s1 ? fmt(s1.p) : '') + (s2 ? ' hoặc ' + fmt(s2.p) : '') + ', RSI hạ về vùng 50–60.'],
+          ['Xác nhận', 'giá dao động trong vùng ' + fmt(keySup ? keySup.p : buyLo) + ' – ' + fmt(kc1 ? kc1.p : close) + ', các nhịp chỉnh được giữ tại ' + (s1 ? fmt(s1.p) : '') + (s2 ? ' hoặc ' + fmt(s2.p) : '') + (rsi >= 60 ? ', RSI hạ về vùng 50–60.' : rsi < 45 ? ', RSI hồi dần về vùng 45–50.' : ', RSI giữ quanh vùng 45–60.')],
           ['Ý nghĩa', 'nhịp nghỉ để tiêu hóa mức biến động gần đây; tái tạo dư địa động lượng mà không phá cấu trúc đáy.'],
           ['Phủ định', 'đóng cửa trên ' + fmt(kc1 ? kc1.p : close) + ' kèm khối lượng lớn (chuyển sang kịch bản 1) hoặc dưới ' + fmt(keySup ? keySup.p : buyLo) + ' (chuyển sang kịch bản 3).'],
         ] },
       { cls: 'neg', title: 'KỊCH BẢN 3 — ' + (state.id === 'up' || state.id === 'pullback' ? 'ĐIỀU CHỈNH SÂU' : 'HỒI PHỤC THẤT BẠI'), prob: pb3,
         rows: [
           ['Xác nhận', 'đóng cửa dưới ' + (keySup ? fmt(keySup.p) + (keySup.ma ? ' (' + keySup.ma + ')' : '') : fmt(buyLo)) + ' với khối lượng tăng.'],
-          ['Mục tiêu giảm', supP.slice(supP.indexOf(keySup) + 1, supP.indexOf(keySup) + 4).map((x) => fmt(x.p)).join(' — ') || fmt(win[250].lo)],
+          ['Mục tiêu giảm', supP.slice(supP.indexOf(keySup) + 1, supP.indexOf(keySup) + 4).map((x) => fmt(x.p)).join(' — ') || (keySup && win[250].lo >= keySup.p * 0.999 ? 'phía dưới chưa có mốc tham chiếu gần; tạm tính 1,5 ATR là quanh ' + fmt(keySup.p - 1.5 * atr) : fmt(win[250].lo)) + '.'],
           ['Phủ định', 'lấy lại và giữ được ' + (s1 ? fmt(s1.p) : fmt(close)) + '.'],
         ] },
     ];
@@ -376,7 +376,7 @@ window.VST = window.VST || {};
       s = S + ' đang ở phiên thứ ' + r.streak + ' của một nhịp ' + (up ? 'hồi' : 'giảm') + (Math.abs(g) >= 0.07 ? ' mạnh' : '') + ': giá ' +
         (up ? 'tăng' : 'giảm') + ' từ ' + fmt(r.streakStart.close) + ' (' + dateOf(r.streakStart.time) + ') ' + (up ? 'lên' : 'xuống') + ' ' + fmt(r.close) + ', tương đương ' + pct(g) + '';
     } else {
-      s = 'Phiên ' + dateOf(r.date, true) + ', ' + S + ' ' + (r.chg1 > 0 ? 'tăng' : r.chg1 < 0 ? 'giảm' : 'đứng giá') + ' ' + apct(r.chg1) + ' về ' + fmt(r.close);
+      s = 'Phiên ' + dateOf(r.date, true) + ', ' + S + ' ' + (r.chg1 > 0 ? 'tăng' : r.chg1 < 0 ? 'giảm' : 'đứng giá') + ' ' + apct(r.chg1) + (r.chg1 > 0 ? ' lên ' : ' về ') + fmt(r.close);
     }
     const above = [], below = [];
     [['MA20', r.ma20], ['MA50', r.ma50]].forEach(function (m) { if (m[1]) (r.close >= m[1] ? above : below).push(m[0] + ' (' + fmt(m[1], dm) + ')'); });

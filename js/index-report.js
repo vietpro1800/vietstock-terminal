@@ -91,10 +91,10 @@ window.VST = window.VST || {};
   // ---------- Biểu đồ ----------
   // Cột ngang hai chiều (điểm hoặc %): [[nhãn, giá trị]] → SVG.
   function hbars(K, rows, d, unit) {
-    const W = 360, H = 19, mx = Math.max.apply(null, rows.map((x) => Math.abs(x[1])).concat([1e-9])), L = rows.reduce((n, x) => Math.max(n, x[0].length), 0) > 6 ? 138 : 48, w = W - L - 62;
+    const W = 360, H = 19, mx = Math.max.apply(null, rows.map((x) => Math.abs(x[1])).concat([1e-9])), L = rows.reduce((n, x) => Math.max(n, x[0].length), 0) > 6 ? 176 : 48, w = W - L - 62;
     return '<svg class="rp-ihb" viewBox="0 0 ' + W + ' ' + (rows.length * H + 2) + '" role="img" aria-label="Biểu đồ cột">' + rows.map(function (x, i) {
       const y = i * H, bw = Math.max(1, Math.abs(x[1]) / mx * w);
-      return '<text class="rp-ihl" x="0" y="' + (y + 13) + '">' + K.esc(x[0]) + '</text><rect class="' + (x[1] >= 0 ? 'rp-f-up' : 'rp-f-dn') + '" x="' + L + '" y="' + (y + 3) + '" width="' + bw.toFixed(1) + '" height="' + (H - 7) + '"/>' +
+      return '<text class="rp-ihl" x="0" y="' + (y + 13) + '">' + K.esc(x[0].length > 29 ? x[0].slice(0, 28).trim() + '…' : x[0]) + '</text><rect class="' + (x[1] >= 0 ? 'rp-f-up' : 'rp-f-dn') + '" x="' + L + '" y="' + (y + 3) + '" width="' + bw.toFixed(1) + '" height="' + (H - 7) + '"/>' +
         '<text class="rp-ihv" x="' + (L + bw + 5).toFixed(1) + '" y="' + (y + 13) + '">' + K.sgn(x[1], d) + (unit || '') + '</text>';
     }).join('') + '</svg>';
   }
@@ -212,7 +212,7 @@ window.VST = window.VST || {};
     // ===== Trang 3: độ rộng, mã kéo đè, ngành, dòng tiền =====
     let h3 = '';
     if (b || a) {
-      h3 += H2('Độ rộng ' + m.scope) + (b ? splitSvg(b) + '<p class="rp-isplit"><span class="rp-up">' + b.up + ' tăng (' + b.ceil + ' trần)</span><span>' + b.flat + ' đứng giá</span><span class="rp-dn">' + b.down + ' giảm (' + b.floor + ' sàn)</span></p>' : '') +
+      h3 += H2('Độ rộng ' + m.scope) + (b ? splitSvg(b) + '<p class="rp-isplit"><span class="rp-up">' + b.up + ' tăng (' + b.ceil + ' trần)</span><span>' + b.flat + ' đứng giá, không khớp</span><span class="rp-dn">' + b.down + ' giảm (' + b.floor + ' sàn)</span></p>' : '') +
         (a ? K.bullets(breadthText(r, K).slice(b ? 1 : 0).map(K.esc).concat(a.hi != null ? [a.hi + ' mã lập đỉnh 52 tuần, ' + a.lo + ' mã lập đáy 52 tuần.'] : [], a.notes.map((x) => K.esc(x.text)))) + maSvg(K, a.days) : '');
     }
     const im = m.impact || m.movers, val = (x) => (m.impact ? x.points : x.pct * 100);
@@ -236,7 +236,7 @@ window.VST = window.VST || {};
     // ===== Tâm lý, định giá =====
     const bar = (v) => '<span class="rp-ibar"><i style="width:' + Math.max(0, Math.min(100, v || 0)).toFixed(0) + '%"></i></span>';
     const score = (v) => ({ cls: 'rp-iscore', html: v == null ? '–' : bar(v) + '<b>' + f(v, 0) + '</b>' });
-    const hp = h ? H2('Nhiệt kế thị trường ' + h.score + '/100') + K.table(['Phần', 'Điểm', 'Diễn giải'], h.parts.map((x) => [x.name, score(x.score), x.text]), 'rp-iparts') : '';
+    const hp = h ? H2('Nhiệt kế thị trường ' + h.score + '/100') + K.table(['Phần', 'Điểm', 'Diễn giải'], h.parts.map((x) => [x.name, score(x.score), x.text]), 'rp-iparts') + '<p class="rp-src">Độ rộng ở bảng này tính mọi mã đang giao dịch, gồm cả UPCoM, nên khác tỷ lệ riêng của ' + m.scope + '.</p>' : '';
     const fp = m.fg ? H2('Sợ hãi & Tham lam ' + m.fg.value + '/100') + K.table(['Thành phần', 'Điểm', 'Diễn giải'], m.fg.comps.map((x) => [x.name, score(x.score), x.text]), 'rp-iparts') +
       '<p class="rp-src">5 phiên trước ' + (m.fg.d5 == null ? '–' : m.fg.d5) + ', 20 phiên trước ' + (m.fg.d20 == null ? '–' : m.fg.d20) + '. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ.</p>' : '';
     if (h4) out.push(wrap(h4));
@@ -263,7 +263,7 @@ window.VST = window.VST || {};
     if (r.kc1) watch.push([mark(r.kc1.p, r.kc1.ma), 'Kháng cự gần nhất. Đóng cửa trên mốc này với khối lượng không thấp hơn trung bình 20 phiên thì theo kịch bản bứt phá.']);
     r.supP.slice(0, 3).forEach((x, k) => watch.push([mark(x.p, x.ma), k === 0 ? 'Hỗ trợ gần nhất. Giữ được thì nhịp hiện tại còn nguyên, đóng cửa dưới là cảnh báo đầu tiên.' : x.ma === 'MA20' ? 'Ranh giới nhịp ngắn hạn. Mất mốc này kèm khối lượng tăng thì theo kịch bản xấu.' : w(x.basis)]));
     if (r.ma200 && r.close < r.ma200) watch.push([mark(r.ma200, 'MA200'), 'Mốc xác nhận đảo chiều xu hướng lớn.']);
-    if (r.win[250].full) watch.push([mark(r.win[250].lo), 'Đáy 250 phiên. Thủng là phá cấu trúc dài hạn.']);
+    if (r.win[250].full && !r.supP.slice(0, 3).some((x) => lvl(x.p) === lvl(r.win[250].lo))) watch.push([mark(r.win[250].lo), 'Đáy 250 phiên. Thủng là phá cấu trúc dài hạn.']);
     if (a && a.n50 != null) watch.push([num('<b>' + f(a.n50, 0) + '%</b> <small>trên MA50</small>'), 'Độ rộng. Chỉ số tăng mà tỷ lệ này giảm thì đà tăng đang hẹp lại.']);
     if (m.timing) watch.push([num('<b>' + m.timing.dist + '</b> <small>ngày phân phối</small>'), 'Từ 5 ngày trở lên trong 25 phiên là dấu hiệu dòng tiền lớn bán ra.']);
     z += H2('Kết luận') + concl.map((t) => '<p>' + K.esc(t) + '</p>').join('') + H2('Mốc theo dõi') + K.table(['Mốc', 'Ý nghĩa và hành động'], watch, 'rp-watch');
