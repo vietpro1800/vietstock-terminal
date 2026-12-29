@@ -1063,10 +1063,82 @@ window.VST = window.VST || {};
   }
 
   // ---------- Chứng quyền ----------
+  // loadTerms(bản dán?): điều khoản mọi mã, lấy mới từ VNDirect (derivatives, đã điều chỉnh cổ tức, có mã mới niêm yết), hỏng thì lùi về bảng đã có
+  //   → { terms: { mã → điều khoản }, date, by: 'vnd' | 'cache' | 'paste' | 'base', pasted: true nếu bản dán đang được dùng }. Dùng chung: trang Chứng quyền, thẻ CW, Nhật ký lệnh.
+  // getFutures(): khối lượng mở và khối ngoại từng phiên của hợp đồng VN30 → { oi: { ngày: { mã: số } }, nn: { ngày: { mã: ròng } } }.
   // getList(): danh sách chứng quyền đang niêm yết của VNDirect (mã, tên, ngày niêm yết, ngày hủy; không có giá thực hiện).
-  // getSsi() / getSsiFutures(): bảng giá SSI đủ điều khoản, khối lượng mở. SSI không bật CORS nên chỉ gọi được trong app Android (HTTP gốc);
-  // trên trình duyệt người dùng dán tay (xem js/warrants-page.js).
+  // getSsi() / getSsiFutures(): bảng giá SSI. SSI không bật CORS nên chỉ gọi được trong app Android (HTTP gốc), chỉ dùng khi VNDirect lỗi.
+  const CW_TERMS = 'vst.warrants.vnd.v1', CW_PASTE = 'vst.warrants.terms.v1', CW_FRESH = 2 * 3600000;
+  const CW_ISSUER = { KISVN: 'KIS', VPBS: 'VPBANKS' }; // tên VNDirect ghi khác js/warrants.js
+  const vnDay = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10);
+  const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   class WarrantSource {
+    async _finfo(table, q, fields, size) {
+      let err = null;
+      for (const host of ['https://api-finfo.vndirect.com.vn/v4/', 'https://finfo-api.vndirect.com.vn/v4/']) {
+        try {
+          const j = await fetchJson(host + table + '?q=' + encodeURIComponent(q) + '&size=' + size + '&fields=' + fields);
+          if (j && Array.isArray(j.data)) return j.data;
+        } catch (e) { err = err || e; }
+      }
+      throw toDataError(err || {});
+    }
+    // Dòng bảng derivatives của VNDirect → { mã → điều khoản } cùng dạng với js/warrants.js.
+    static parseTerms(rows) {
+      return VST.warrants.parseSsi({ data: (rows || []).map((r) => ({ stockSymbol: r.code, underlyingSymbol: r.underlyingAsset, issuerName: CW_ISSUER[r.issuer] || r.issuer, coveredWarrantType: r.cwType,
+        exercisePrice: r.exercisePrice, exerciseRatio: r.exerciseRatio, maturityDate: r.expiryDate, lastTradingDate: r.lastTradingDate, firstTradingDate: r.firstTradingDate })) }).terms;
+    }
+    // Chọn bản điều khoản. live = vừa lấy được; cached = lần lấy được trước; paste = bản người dùng dán trên máy.
+    // Có live: bản dán chỉ thay số khi cùng ngày hoặc mới hơn, còn lại chỉ bù mã nguồn chưa có. Không có live: chồng các bản cũ theo ngày, bản mới nhất nằm trên.
+    static pickTerms(base, live, cached, paste) {
+      const W = VST.warrants, p = paste && paste.terms && paste.date ? paste : null;
+      if (live) {
+        const wins = !!p && p.date >= live.date;
+        return { terms: !p ? live.terms : wins ? W.mergeTerms(live.terms, p.terms) : W.mergeTerms(p.terms, live.terms), date: live.date, by: 'vnd', pasted: wins };
+      }
+      const all = [{ by: 'base', date: base.date, terms: W.parseTerms(base.text) }];
+      if (cached) all.push({ by: 'cache', date: cached.date, terms: cached.terms });
+      if (p) all.push({ by: 'paste', date: p.date, terms: p.terms });
+      all.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+      const top = all[all.length - 1];
+      return { terms: all.reduce((t, x) => W.mergeTerms(t, x.terms), {}), date: top.date, by: top.by, pasted: top.by === 'paste' };
+    }
+    static savedTerms() { const c = readJson(CW_TERMS); return c && c.terms && c.date && c.at ? c : null; }
+    // Bản có ngay trên máy, không gọi mạng.
+    savedPick(paste) {
+      const c = WarrantSource.savedTerms(), now = Date.now(), fresh = c && c.date === vnDay(now) && now - c.at < CW_FRESH && now >= c.at;
+      return Object.assign(WarrantSource.pickTerms(VST.warrantTerms, fresh ? c : null, c, paste === undefined ? readJson(CW_PASTE) : paste), { fresh: !!fresh });
+    }
+    async loadTerms(paste) {
+      const p = paste === undefined ? readJson(CW_PASTE) : paste, has = this.savedPick(p);
+      if (has.fresh) return has;
+      try {
+        const now = Date.now(), day = vnDay(now);
+        const terms = WarrantSource.parseTerms(await this._finfo('derivatives', 'derType:CW~lastTradingDate:gte:' + day, 'code,cwType,issuer,exercisePrice,exerciseRatio,expiryDate,lastTradingDate,firstTradingDate,underlyingAsset', 5000));
+        if (Object.keys(terms).length < 100) throw new DataError('Nguồn điều khoản chứng quyền trả thiếu số liệu.');
+        const live = { at: now, date: day, terms: terms };
+        try { localStorage.setItem(CW_TERMS, JSON.stringify(live)); } catch (e) { /* hết chỗ lưu: lần sau lấy lại */ }
+        return WarrantSource.pickTerms(VST.warrantTerms, live, null, p);
+      } catch (e) { return has; }
+    }
+    // Khối lượng mở là 0 trong phiên = sở chưa công bố nên bỏ, không coi là bằng 0.
+    static parseFutures(prices, foreign) {
+      const oi = {}, nn = {}, put = (o, d, c, v) => { (o[d] = o[d] || {})[c] = v; }, ok = (r) => r && /^41I1/.test(r.code || '');
+      (prices || []).forEach((r) => { const d = String(r.date || '').slice(0, 10); if (ok(r) && d && +r.openInterest > 0) put(oi, d, r.code, +r.openInterest); });
+      (foreign || []).forEach((r) => { const d = String(r.tradingDate || '').slice(0, 10); if (ok(r) && d && r.netVol != null && isFinite(+r.netVol)) put(nn, d, r.code, +r.netVol); });
+      return { oi: oi, nn: nn };
+    }
+    async getFutures() {
+      const cache = sharedMap('__vstWarrants'), hit = cache.get('fu');
+      if (hit && Date.now() - hit.at < 10 * 60000) return JSON.parse(hit.body);
+      const day = (n) => vnDay(Date.now() - n * 86400000);
+      const r = await Promise.all([this._finfo('derivative_prices', 'type:FU~date:gte:' + day(45), 'code,date,openInterest', 2000),
+        this._finfo('foreigns', 'type:FU~tradingDate:gte:' + day(45), 'code,tradingDate,netVol', 2000).catch(() => [])]);
+      const out = WarrantSource.parseFutures(r[0], r[1]);
+      if (!Object.keys(out.oi).length) throw new DataError('Nguồn chưa có khối lượng mở.');
+      cache.set('fu', { at: Date.now(), body: JSON.stringify(out) });
+      return out;
+    }
     getList() {
       const cache = sharedMap('__vstWarrants'), hit = cache.get('list');
       if (hit && Date.now() - hit.at < 6 * 3600000) return Promise.resolve(hit.json);

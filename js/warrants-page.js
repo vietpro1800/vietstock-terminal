@@ -1,5 +1,5 @@
 // Trang Chứng quyền & Phái sinh (warrants.html): tab Chứng quyền (file này) và tab Phái sinh VN30 (js/futures-page.js).
-// Điều khoản: js/warrants-data.js (bảng nền) + bản người dùng dán (localStorage `vst.warrants.terms.v1`), trong app Android đọc thẳng SSI.
+// Điều khoản: VST.WarrantSource.loadTerms (js/data.js): lấy mới từ VNDirect mỗi lần mở trang; lỗi thì lần lấy trước, bản người dùng dán hoặc bảng nền js/warrants-data.js, bản nào mới nhất thì dùng và trang ghi rõ ngày.
 // Giá: nến ngày VNDirect (mã CW và mã cơ sở), trong phiên thêm giá realtime SSI. Tính toán ở js/warrants.js.
 VST.auth.guard().then(function (ctx) {
   const W = VST.warrants, cfg = VST.config.warrants;
@@ -20,11 +20,10 @@ VST.auth.guard().then(function (ctx) {
     cols: prefs.cols, sort: prefs.sort || { key: 'value', dir: 'desc' }, hv: prefs.hv === 20 ? 20 : 60,
     filter: { q: '', under: '', issuer: '', state: '', f: {} }, preset: 'all', limit: PAGE_ROWS, watch: Array.isArray(prefs.watch) ? prefs.watch.filter((s) => /^C[A-Z0-9]{7}$/.test(s)) : [],
     alerts: VST.priceAlerts.normalize(load(ALERTS)), lastPx: {},
-    base: W.parseTerms(VST.warrantTerms.text), terms: {}, termsDate: VST.warrantTerms.date, custom: null,
+    terms: {}, termsDate: VST.warrantTerms.date, termsBy: 'wait', pasted: false, custom: saved && saved.terms && saved.date ? saved : null,
     bars: {}, under: {}, live: {}, rows: [], shown: [], session: null, extra: [], loading: false, at: 0, detail: null, dirty: false, errors: 0,
   };
-  if (saved && saved.terms && saved.date >= VST.warrantTerms.date) state.custom = saved;
-  buildTerms();
+  { const s = list.savedPick(state.custom); useTerms(s); if (!s.fresh) state.termsBy = 'wait'; }
 
   // ---------- Định dạng ----------
   const nf = (d) => ({ minimumFractionDigits: d, maximumFractionDigits: d });
@@ -193,9 +192,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Dữ liệu ----------
-  function buildTerms() {
-    state.terms = state.custom ? W.mergeTerms(state.base, state.custom.terms) : state.base;
-    state.termsDate = state.custom && state.custom.date ? state.custom.date : VST.warrantTerms.date;
+  function useTerms(r) { state.terms = r.terms; state.termsDate = r.date; state.termsBy = r.by; state.pasted = r.pasted; }
+  async function takeTerms() {
+    let r = await list.loadTerms(state.custom);
+    // Trong app Android gọi thẳng được bảng giá SSI (không vướng CORS): dùng khi VNDirect lỗi.
+    if (r.by !== 'vnd' && list.canReadSsi()) {
+      try { const x = W.parseSsi(await list.getSsi()); if (x.count > 100 && x.date >= r.date) r = { terms: W.mergeTerms(r.terms, x.terms), date: x.date, by: 'ssi', pasted: false }; } catch (e) { /* dùng bảng đã có */ }
+    }
+    useTerms(r);
   }
   function activeTerms() { const now = Date.now(); return Object.keys(state.terms).map((s) => state.terms[s]).filter((t) => W.daysTo(t.last, now) >= 0); }
 
@@ -204,7 +208,7 @@ VST.auth.guard().then(function (ctx) {
     state.loading = true; state.errors = 0;
     setStatus('loading', 'Đang tải giá…');
     try {
-      if (!state.at) await nativeTerms();
+      await takeTerms();
       const terms = activeTerms();
       const unders = Array.from(new Set(terms.map((t) => t.under)));
       const u = await source.getHistoryBatch(unders, TF);
@@ -237,14 +241,6 @@ VST.auth.guard().then(function (ctx) {
       state.loading = false; updateLine();
       if (state.detail && !$('cwp-detail').open) openDetail(state.detail);
     }
-  }
-  // Trong app Android gọi thẳng được bảng giá SSI (không vướng CORS): điều khoản luôn mới.
-  async function nativeTerms() {
-    if (!list.canReadSsi()) return;
-    try {
-      const r = W.parseSsi(await list.getSsi());
-      if (r.count > 100) { state.custom = { terms: r.terms, date: r.date, by: 'ssi' }; buildTerms(); }
-    } catch (e) { /* dùng bảng đã có */ }
   }
   // Mã mới niêm yết mà bảng điều khoản chưa có (danh sách VNDirect).
   async function loadNew() {
@@ -369,7 +365,7 @@ VST.auth.guard().then(function (ctx) {
       const now = Date.now(), recent = state.rows.filter((r) => r.first && W.daysTo(r.first, now) >= -30).sort((a, b) => (a.first < b.first ? 1 : a.first > b.first ? -1 : (b.value || 0) - (a.value || 0)));
       const g = {}; recent.forEach((r) => { (g[r.first] = g[r.first] || []).push(r); });
       el.innerHTML = (state.extra.length ? '<div class="cwp-exp"><div class="cwp-exp-h"><b>Chưa có giá thực hiện</b><span class="dim">' + state.extra.length + ' mã</span></div><div class="cwp-exp-l">' +
-        state.extra.map((x) => '<span class="cwp-chip cwp-st-na" title="' + esc(x.issuer) + (x.months ? ', kỳ hạn ' + x.months + ' tháng' : '') + (x.listed ? ', lên sàn ' + W.fmtDate(x.listed) : '') + '">' + x.sym + '</span>').join('') + '</div><p class="cwp-hint">Bấm Cập nhật số liệu và dán bảng SSI để các mã này vào bảng.</p></div>' : '') +
+        state.extra.map((x) => '<span class="cwp-chip cwp-st-na" title="' + esc(x.issuer) + (x.months ? ', kỳ hạn ' + x.months + ' tháng' : '') + (x.listed ? ', lên sàn ' + W.fmtDate(x.listed) : '') + '">' + x.sym + '</span>').join('') + '</div><p class="cwp-hint">Nguồn chưa công bố đủ điều khoản. Cần gấp thì bấm Cập nhật số liệu và dán bảng SSI.</p></div>' : '') +
         Object.keys(g).map((d) => '<div class="cwp-exp"><div class="cwp-exp-h"><b>Lên sàn ' + W.fmtDate(d) + '</b><span class="dim">' + g[d].length + ' mã</span></div><div class="cwp-exp-l">' + g[d].map((r) => '<button type="button" data-cw="' + r.sym + '" class="cwp-chip cwp-st-' + (r.state || 'na') + '">' + r.sym + '</button>').join('') + '</div></div>').join('') ||
         '<p class="state-msg is-empty">Không có mã nào lên sàn trong 30 ngày qua.</p>';
       return;
@@ -389,7 +385,9 @@ VST.auth.guard().then(function (ctx) {
     if (state.tab === 'pick') { setLine('Nhập nhận định về cổ phiếu, trang tính mã chứng quyền nào lời nhiều nhất và mất bao nhiêu nếu sai.'); return; }
     if (state.tab === 'study') { setLine('Đo trên giá quá khứ: mua theo từng kiểu rồi giữ vài phiên thì lãi hay lỗ, sau phí và thuế.'); return; }
     const x = state.extra.length;
-    setLine('Điều khoản ' + (state.custom ? 'cập nhật ' : 'ngày ') + W.fmtDate(state.termsDate) + (x ? '. Có ' + x + ' mã mới chưa có giá thực hiện (' + state.extra.slice(0, 3).map((e) => e.sym).join(', ') + (x > 3 ? '…' : '') + '): bấm Cập nhật số liệu.' : '. Bấm một dòng để xem chi tiết và tính kịch bản.'));
+    const old = state.termsBy !== 'vnd' && state.termsBy !== 'ssi' && state.termsBy !== 'wait';
+    if (state.termsBy === 'wait') { setLine('Đang lấy điều khoản mới từ VNDirect…'); return; }
+    setLine((old ? 'Chưa lấy được điều khoản mới từ VNDirect, đang dùng bảng ngày ' + W.fmtDate(state.termsDate) + ': mã niêm yết hoặc điều chỉnh sau ngày đó có thể thiếu hoặc sai' : 'Điều khoản ngày ' + W.fmtDate(state.termsDate) + (state.pasted ? ', có số bạn dán hôm nay' : '')) + (x ? '. Có ' + x + ' mã mới chưa có giá thực hiện (' + state.extra.slice(0, 3).map((e) => e.sym).join(', ') + (x > 3 ? '…' : '') + '): bấm Cập nhật số liệu.' : '. Bấm một dòng để xem chi tiết và tính kịch bản.'));
   }
   function setLine(t) { $('cwp-line').textContent = t; }
   function setStatus(kind, text) { $('status-dot').className = 'dot ' + (kind === 'ok' ? 'ok' : kind === 'error' ? 'error' : 'loading'); $('status-text').textContent = text; }
@@ -572,7 +570,7 @@ VST.auth.guard().then(function (ctx) {
     $('cwp-terms-btn').addEventListener('click', function () { $('cwt-text').value = ''; parsed = null; $('cwt-apply').disabled = true; $('cwt-msg').textContent = ''; termsNow(); $('cwp-terms').showModal(); });
     $('cwt-text').addEventListener('input', function () {
       const fu = VST.futures.parseSsi(this.value); // dán bảng phái sinh SSI: cập nhật khối lượng mở
-      if (fu) { parsed = { futures: fu, count: 1 }; $('cwt-apply').disabled = false; $('cwt-msg').textContent = 'Đọc được khối lượng mở của ' + fu.contracts.length + ' hợp đồng VN30' + (fu.date ? ', phiên ' + W.fmtDate(fu.date) : '') + '.'; return; }
+      if (fu) { parsed = { futures: fu, count: 1 }; $('cwt-apply').disabled = false; $('cwt-msg').textContent = 'Đọc được khối lượng mở của ' + fu.contracts.length + ' hợp đồng VN30' + (fu.date ? ', bảng ngày ' + W.fmtDate(fu.date) : '') + '.' + (futures.hasOi(fu) ? ' Trang đã có số bằng hoặc mới hơn từ VNDirect nên giữ số đó.' : ''); return; }
       parsed = W.parsePaste(this.value);
       $('cwt-apply').disabled = !parsed.count;
       if (!parsed.count) { $('cwt-msg').textContent = this.value.trim() ? parsed.error : ''; return; }
@@ -583,14 +581,15 @@ VST.auth.guard().then(function (ctx) {
     $('cwt-apply').addEventListener('click', function () {
       if (!parsed || !parsed.count) return;
       if (parsed.futures) { futures.setSnapshot(parsed.futures); $('cwp-terms').close(); setTab('futures'); return; }
-      const old = state.custom && state.custom.terms ? state.custom.terms : {};
-      state.custom = { terms: Object.assign({}, old, parsed.terms), date: parsed.date || isoToday() };
+      // Lần dán trước chỉ gộp khi cùng ngày, để số dán cũ không mang ngày mới rồi đè số vừa lấy từ VNDirect.
+      const date = parsed.date || isoToday(), old = state.custom && state.custom.date === date ? state.custom.terms : {};
+      state.custom = { terms: Object.assign({}, old, parsed.terms), date: date };
       try { localStorage.setItem(TERMS, JSON.stringify(state.custom)); } catch (e) { notice('Trình duyệt hết chỗ lưu: bản cập nhật chỉ dùng được tới khi đóng trang.'); }
-      $('cwp-terms').close(); buildTerms(); state.extra = []; refresh();
+      $('cwp-terms').close(); useTerms(list.savedPick(state.custom)); state.extra = []; refresh();
     });
-    $('cwt-reset').addEventListener('click', function () { state.custom = null; try { localStorage.removeItem(TERMS); } catch (e) { /* bỏ qua */ } buildTerms(); $('cwp-terms').close(); refresh(); });
+    $('cwt-reset').addEventListener('click', function () { state.custom = null; try { localStorage.removeItem(TERMS); } catch (e) { /* bỏ qua */ } useTerms(list.savedPick(null)); $('cwp-terms').close(); refresh(); });
   }
-  function termsNow() { $('cwt-now').textContent = 'Đang dùng bảng điều khoản ngày ' + W.fmtDate(state.termsDate) + ' (' + Object.keys(state.terms).length + ' mã). Cần cập nhật khi có mã mới niêm yết hoặc cổ phiếu cơ sở vừa chia cổ tức.'; }
+  function termsNow() { $('cwt-now').textContent = 'Trang tự lấy điều khoản chứng quyền và khối lượng mở phái sinh từ VNDirect. Đang dùng điều khoản ngày ' + W.fmtDate(state.termsDate) + ' (' + activeTerms().length + ' mã). Chỉ cần dán tay khi nguồn lỗi hoặc thiếu mã mới; số dán cũ hơn không đè lên số VNDirect.'; }
   function isoToday() { const d = new Date(Date.now() + VN * 1000); return d.toISOString().slice(0, 10); }
 
   function exportCsv() {
