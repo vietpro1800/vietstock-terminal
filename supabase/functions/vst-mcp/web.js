@@ -39,6 +39,12 @@
     };
 
     const none = function () { const e = new Error('http'); e.kind = 'http'; e.status = 503; e.skip = true; return e; };
+    // Yahoo spark chỉ nhận 20 mã mỗi lượt; UsSource.quotes hỏi 40 mã (vst-us tự chia đôi) nên ở đây cũng phải chia.
+    const half = VST.UsSource.prototype._quotes;
+    VST.UsSource.prototype._quotes = async function (ys) {
+      const g = []; for (let i = 0; i < ys.length; i += 20) g.push(ys.slice(i, i + 20)); if (g.length < 2) return half.call(this, ys);
+      const self = this, r = await Promise.allSettled(g.map(function (x) { return half.call(self, x); })), ok = r.filter(function (x) { return x.status === 'fulfilled'; }); if (!ok.length) throw r[0].reason; return ok.reduce(function (l, x) { return l.concat(x.value); }, []);
+    };
     VST.UsSource.prototype._edge = async function (qs) {
       const m = /^src=sec&k=(shares|fin|ins)(?:&s=([^&]+))?/.exec(qs);
       if (!m || !M.host || !M.host.sec) throw none();
