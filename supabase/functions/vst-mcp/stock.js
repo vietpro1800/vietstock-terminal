@@ -163,4 +163,6 @@
     description: 'Mọi thẻ của trang Tổng quan một cổ phiếu Việt Nam. Chọn bằng muc (nhiều mục cách nhau dấu phẩy): ' + Object.keys(MUC).map(function (k) { return k + ' = ' + MUC[k][0]; }).join('; ') + '. Lãnh đạo, người liên quan, cổ đông lớn đăng ký hoặc đã mua bán bao nhiêu: lanh_dao; ai đang nắm: co_dong.',
     inputSchema: K.obj({ ma: str('Mã cổ phiếu, ví dụ HPG'), muc: str('Các mục cần lấy. Bỏ trống: ' + DEF.join(', ') + '. "tat_ca" để lấy hết (chậm hơn)'), so_dong: { type: 'integer', minimum: 1, maximum: 60, description: 'Số dòng tối đa của danh sách' }, so_ngay: { type: 'integer', minimum: 1, maximum: 28, description: 'Số ngày tin tức, mặc định 7' }, so_phien: { type: 'integer', minimum: 1, maximum: 250, description: 'Số phiên của khối ngoại (20) hoặc tín hiệu (60)' },
       khung: { type: 'string', enum: Object.keys(RANGE), description: 'Khung của vong_quay' }, chien_luoc: str('Mục tin_hieu: "tat_ca" để quét mọi chiến lược') }, ['ma']) }]);
+  // Danh sách mục, cho bảng đối chiếu (coverage.json, tests/mcp-coverage.test.js).
+  M.sections = Object.assign(M.sections || {}, { ho_so_ma: Object.keys(MUC) });
 })(typeof window !== 'undefined' ? window : globalThis);

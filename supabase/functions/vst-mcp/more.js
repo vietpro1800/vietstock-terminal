@@ -292,6 +292,18 @@
       return VST.macroVn.toStore(rows);
     });
   }
+  // Nhiệt kế kinh tế, ước tính 6 tháng, CPI tháng tới, kịch bản dầu / tỷ giá: đúng công thức khối Việt Nam của trang Vĩ mô (js/macro-vn.js). Đây là ước tính, không phải số công bố.
+  function vnEstimate(a, V, st, miss) {
+    const STATE = { up: 'đang tốt lên', flat: 'đi ngang', down: 'đang yếu đi' }, c = V.cycle(st), n = V.cpiNext(st), oil = a.dau_doi_pct == null ? 0 : +a.dau_doi_pct, fx = a.ty_gia_doi_pct == null ? 0 : +a.ty_gia_doi_pct;
+    if (!isFinite(oil) || !isFinite(fx) || Math.abs(oil) > 100 || Math.abs(fx) > 50) throw bad('dau_doi_pct từ -100 đến 100, ty_gia_doi_pct từ -50 đến 50.');
+    const s = V.scenario(oil, fx), list = [['iip.total.yoy', 'Sản xuất công nghiệp'], ['xk.total.yoy', 'Xuất khẩu'], ['nk.total.yoy', 'Nhập khẩu'], ['retail.total.yoy', 'Bán lẻ'], ['cpi.total.yoy', 'CPI']];
+    const fc = list.map(function (x) { const f = V.forecastSeries(st, x[0], 6); if (!f) { miss.push('Ước tính ' + x[1] + ': chưa đủ số'); return null; } return { chi_tieu: x[1] + ' (% so cùng kỳ)', so_cuoi: { ky: f.end, pct: rnd(f.histValues[f.histValues.length - 1], 1) }, uoc_tinh: f.keys.map(function (k, i) { return { ky: k, pct: rnd(f.fc[i], 1), khoang: [rnd(f.lo[i], 1), rnd(f.hi[i], 1)] }; }) }; }).filter(Boolean);
+    if (!n || n.missing) miss.push('CPI tháng tới: thiếu số so tháng trước của kỳ nền');
+    return { la_uoc_tinh: true, nhiet_ke_kinh_te: c ? { ky: c.end, tang_truong: STATE[c.growth] || null, diem: c.score, lam_phat: { cpi_pct: rnd(c.cpi, 2), muc_tieu_gia_dinh_pct: c.target, danh_gia: c.inflation === 'up' ? 'thấp hơn mục tiêu' : c.inflation === 'flat' ? 'sát mục tiêu' : c.inflation === 'down' ? 'vượt mục tiêu' : null }, tung_chi_tieu: c.items.map(function (x) { return { chi_tieu: x.label, trang_thai: STATE[x.state] || null, tb_3_thang_pct: rnd(x.now, 1), tb_3_thang_truoc_pct: rnd(x.prev, 1) }; }) } : null,
+      cpi_thang_toi: n && !n.missing ? { ky: n.key, uoc_tinh_pct: rnd(n.yoy, 2), khoang_pct: [rnd(n.lo, 2), rnd(n.hi, 2)], ky_truoc_pct: rnd(n.last, 2), so_thang_truoc_gia_dinh_pct: rnd(n.momAssumed, 2), nen_cung_ky_nam_truoc_pct: rnd(n.base, 2) } : null,
+      kich_ban: { dau_doi_pct: oil, ty_gia_doi_pct: fx, cpi_them_diem_pct: rnd(s.total, 2), do_dau: rnd(s.oil, 2), do_ty_gia: rnd(s.fx, 2), tham_so_gia_dinh: { ty_trong_xang_dau_pct: V.SCENARIO_DEFAULTS.fuelWeight, truyen_gia_dau: V.SCENARIO_DEFAULTS.oilPass, tac_dong_gian_tiep: V.SCENARIO_DEFAULTS.indirect, ty_gia_sang_cpi: V.SCENARIO_DEFAULTS.fxPass } }, uoc_tinh_6_thang: fc,
+      thieu: miss, luu_y: ['Toàn bộ mục này là ước tính bằng công thức của web (khoảng tin cậy khoảng 80%), không phải số công bố hay dự báo của cơ quan nào. Khi viết phải nói rõ là ước tính.'], nguon: 'Tính từ số tháng Tổng cục Thống kê, công thức trang Vĩ mô, web ThảoChi Stock' };
+  }
   async function vnMacro(a) {
     const V = VST.macroVn, st = await vnStore(), last = V.lastPeriod(st), miss = [];
     if (!last) throw bad('Kho số liệu vĩ mô Việt Nam đang trống.');
@@ -302,6 +314,7 @@
       const ks = V.monthsBack(want, n).filter(function (k) { return k >= '2023-11'; }), v = V.seq(st, s, ks); ks.forEach(function (k, i) { if (v[i] == null) miss.push(k); });
       return { chuoi: s, cach_doc: 'm = trong tháng, ytd = lũy kế từ đầu năm, yoy = % so cùng kỳ, ytd_yoy = % lũy kế so cùng kỳ, mom = % so tháng trước, avg = % bình quân từ đầu năm so cùng kỳ', gia_tri: ks.map(function (k, i) { return { ky: k, so: rnd(v[i], 3) }; }), thieu: miss, nguon: 'Tổng cục Thống kê, kho của web ThảoChi Stock' };
     }
+    if (a.uoc_tinh) return vnEstimate(a, V, st, miss);
     const sum = V.summary(st, want).map(function (r) { const o = { chi_tieu: r.label, don_vi: r.unit, thang: rnd(r.m), so_cung_ky_pct: rnd(r.mYoy), luy_ke: rnd(r.ytd), luy_ke_so_cung_ky_pct: rnd(r.ytdYoy) }; if (r.mom != null) o.so_thang_truoc_pct = rnd(r.mom); if (r.plan != null) o.ke_hoach_nam_pct = rnd(r.plan); if (r.kind === 'cpi') o.cach_doc = 'thang = so tháng trước, luy_ke = so tháng 12 năm trước, luy_ke_so_cung_ky_pct = bình quân từ đầu năm so cùng kỳ'; if (r.m == null && r.mYoy == null && r.ytd == null && r.ytdYoy == null) { miss.push(r.label + ' kỳ ' + want); return null; } return o; }).filter(Boolean);
     if (!sum.length) throw bad('Kho chưa có số liệu kỳ ' + want + '. Kỳ mới nhất: ' + last + '.');
     const list = function (items, meas, extra, name, u) { return V.ranked(st, items, meas, want, extra).map(function (x) { const o = { ten: x.label, ma_chuoi: x.s }; o[name] = rnd(x.v); if (extra) o[u] = rnd(x.extra); return o; }); };
@@ -377,8 +390,8 @@
       description: 'P/E, P/B, P/CF, P/S hiện tại của một cổ phiếu Việt Nam so với trung bình và độ lệch chuẩn trong quá khứ của chính nó (kiểu P/E bands), kèm mức giá ứng với từng mốc. VNINDEX có P/E và P/B.',
       inputSchema: obj({ ma: str('Mã cổ phiếu hoặc VNINDEX'), khung: { type: 'string', enum: Object.keys(SPANS), description: 'Khoảng thời gian so sánh: 3m, 6m (tháng), 1n, 3n, 5n, 10n (năm), tat_ca. Mặc định 5n' } }, ['ma']) },
     { name: 'vi_mo_viet_nam', title: 'Vĩ mô Việt Nam', run: vnMacro,
-      description: 'Số liệu kinh tế tháng của Việt Nam (Tổng cục Thống kê): sản xuất công nghiệp, bán lẻ, CPI, xuất nhập khẩu, FDI, đầu tư công, khách quốc tế, cùng tỷ giá Vietcombank. Có thể lấy chuỗi lịch sử một chỉ tiêu từ cuối 2023.',
-      inputSchema: obj({ ky: str('Tháng cần xem, dạng 2026-11. Bỏ trống: tháng mới nhất'), chuoi: str('Mã một chuỗi để lấy lịch sử, ví dụ cpi.total.yoy, xk.total.m, iip.total.yoy, retail.total.yoy, fdi.real.ytd, vdt.total.ytd'), so_thang: { type: 'integer', minimum: 1, maximum: 48, description: 'Số tháng của chuỗi, mặc định 24' } }) },
+      description: 'Số liệu kinh tế tháng của Việt Nam (Tổng cục Thống kê): sản xuất công nghiệp, bán lẻ, CPI, xuất nhập khẩu, FDI, đầu tư công, khách quốc tế, cùng tỷ giá Vietcombank. Có thể lấy chuỗi lịch sử một chỉ tiêu từ cuối 2023. uoc_tinh = true: nhiệt kế kinh tế, CPI tháng tới, kịch bản giá dầu và tỷ giá, ước tính 6 tháng.',
+      inputSchema: obj({ ky: str('Tháng cần xem, dạng 2026-11. Bỏ trống: tháng mới nhất'), chuoi: str('Mã một chuỗi để lấy lịch sử, ví dụ cpi.total.yoy, xk.total.m, iip.total.yoy, retail.total.yoy, fdi.real.ytd, vdt.total.ytd'), so_thang: { type: 'integer', minimum: 1, maximum: 48, description: 'Số tháng của chuỗi, mặc định 24' }, uoc_tinh: { type: 'boolean', description: 'Lấy phần ước tính thay cho số công bố' }, dau_doi_pct: { type: 'number', description: 'Kịch bản: giá dầu đổi bao nhiêu %' }, ty_gia_doi_pct: { type: 'number', description: 'Kịch bản: USD/VND đổi bao nhiêu %' } }) },
     { name: 'vi_mo_the_gioi', title: 'Vĩ mô thế giới', run: worldMacro,
       description: 'Lãi suất điều hành, tăng trưởng GDP, lạm phát, thất nghiệp, nợ công của Mỹ, Trung Quốc, khu vực Euro, Nhật, Hàn, Anh, Ấn Độ, Việt Nam; số tháng của Mỹ, lợi suất trái phiếu Mỹ 10 năm, DXY, tỷ giá, cuộc họp Fed và ECB sắp tới.', inputSchema: obj({}) },
     { name: 'lich_kinh_te', title: 'Lịch kinh tế trong tuần', run: calendar,

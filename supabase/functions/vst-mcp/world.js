@@ -223,4 +223,6 @@
       description: 'Tổng quan một cổ phiếu, quỹ, chỉ số Mỹ, một coin hoặc một cặp tiền, vàng như trên web: ' + list(MINE) + '. Mỗi lượt vài mục.',
       inputSchema: K.obj({ ma: str('Mã, ví dụ AAPL, BTC, EURUSD, XAUUSD'), muc: str('Các mục cần lấy. Bỏ trống: so_lieu, bao_cao'), so_dong: int('Số dòng tối đa của danh sách', 60), so_ngay: int('tin_tuc: số ngày', 28) }, ['ma']) },
   ]);
+  // Danh sách mục, cho bảng đối chiếu (coverage.json, tests/mcp-coverage.test.js).
+  M.sections = Object.assign(M.sections || {}, { thi_truong_the_gioi: Object.keys(MARKET).reduce(function (l, k) { return l.concat(Object.keys(MARKET[k][1]).map(function (x) { return k + '/' + x; })); }, []), ho_so_the_gioi: Object.keys(MINE) });
 })(typeof window !== 'undefined' ? window : globalThis);

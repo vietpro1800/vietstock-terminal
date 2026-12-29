@@ -89,6 +89,7 @@
     setTimeout(restoreSplit, 2500);
     watchVersion();
     if (VST.seen) VST.seen.start(VST.auth.client, current);
+    if (VST.mySync) VST.mySync.start(VST.auth.client, ctx.profile); // chỉ tài khoản quản trị: chép danh mục, ghi chú, cảnh báo… cho Jarvis đọc
   });
 
   // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Crypto) ----------
