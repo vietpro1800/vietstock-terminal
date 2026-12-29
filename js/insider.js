@@ -162,7 +162,7 @@
 
   // ---- Số của HOSE từ Vietcap IQ ----
   // Một dòng insider-transaction → { d, k: 'reg' | 'done', side, who, org, role, rel, via, reg, did, a, b, bp, f, z }. Nguồn ghi 0 khi không có số → null.
-  const bare = function (n) { return nameKey(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/^(?:ctcp|tnhh|ong|ba|quy) /, ''); };
+  const bare = function (n) { return nameKey(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/mot thanh vien/g, 'mtv').replace(/thuong mai co phan/g, 'tmcp').replace(/^tong (?:ctcp|cong ty) /, 'tct ').replace(/^(?:ctcp|tnhh|ong|ba|quy) /, ''); };
   function iqRow(x) {
     const num = function (v) { return v != null && isFinite(+v) ? Math.round(+v) : 0; }, d10 = function (v) { return /^\d{4}-\d\d-\d\d/.test(String(v || '')) ? String(v).slice(0, 10) : null; };
     const d = d10(x && x.publicDate), side = x && x.actionTypeCode === 'B' ? 'buy' : x && x.actionTypeCode === 'S' ? 'sell' : null; if (!d || !side) return null;
