@@ -106,6 +106,7 @@ test('HOSE: hai công bố gần ngày của một người không dùng chung m
 test('HOSE: tổ chức viết khác dạng vẫn khớp, vợ chồng ghi rõ của ai', () => {
   const o = H('NVL: Báo cáo kết quả giao dịch cổ phiếu của Công ty Cổ phần Diamond Properties - Người có liên quan');
   eq(I.fill([o], { NVL: [IQ({ traderNameVi: '', traderOrganNameVi: 'CTCP Diamond Properties' })] })[0].did, 108468);
+  const m = Object.assign({}, o, { who: 'Công ty TNHH MTV Quản lý Quỹ Ngân hàng TMCP Á Châu' }); eq(I.fill([m], { NVL: [IQ({ traderNameVi: '', traderOrganNameVi: 'Công ty TNHH Một thành viên Quản lý Quỹ Ngân hàng Thương mại Cổ phần Á Châu' })] })[0].did, 108468);
   const r = I.iqRow(IQ({ roleNameVi: 'Vợ Ngô Hà Bắc', relativeNameVi: 'Ngô Hà Bắc' })); eq([r.rel, r.via], ['Vợ', 'Ngô Hà Bắc']);
 });
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');

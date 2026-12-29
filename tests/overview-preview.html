@@ -32,6 +32,8 @@
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
         .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')()<\/script>'; });
+      // iq=1: số mẫu của HOSE cho thẻ lãnh đạo mua bán (nguồn thật cần đăng nhập), đặt ngay sau data.js, trước khi trang tạo thẻ.
+      if (qs.get('iq')) html = html.replace(/(<script src="js\/data\.js[^>]*><\/script>)/, function (m) { return m + '<script>VST.InsiderNumberSource = class { async get(l, from, step) { step(window.parent.INSIDER_SAMPLE); } };<\/script>'; });
       // hold=HPG:18.5,VNM:60 giả lập mã đang nắm (chỉ trong bộ nhớ của khung xem thử, không đụng Nhật ký lệnh lưu trên máy).
       if (qs.get('hold')) html = html.replace(/(<script src="js\/journal-holds\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + fakeHold + ')(' + JSON.stringify(qs.get('hold').replace(/[^A-Z0-9:.,@-]/g, '')) + ')<\/script>'; });
       const d = f.contentDocument;
@@ -55,7 +57,6 @@
       function stub() {
         VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};
-        if (/[?&]iq=1/.test(window.parent.location.search)) document.addEventListener('DOMContentLoaded', function () { VST.InsiderNumberSource = class { async get(l, from, step) { step(window.parent.INSIDER_SAMPLE); } }; }); // số mẫu cho thẻ lãnh đạo mua bán
         if (window.parent.__jarvis) { VST.auth.client = window.parent.__jarvis; VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'admin', email: 'x', pages: [] } }); }; }
       }
     })();
