@@ -110,6 +110,7 @@
   }
 
   M.build.newest = newest;
+  Object.assign(K, { owner: owner, fiin: pack, scored: scored, lastPrices: lastPrices });
   M.add([
     { name: 'xep_hang_co_ban', title: 'Xếp hạng cơ bản (FiinPro)', run: rank,
       description: 'Bảng Xếp hạng cơ bản của chủ web, chấm từ file FiinPro đã nạp: điểm 0 đến 100, hạng, điểm từng nhóm, giá trị nội tại. Có mã thì trả chi tiết một mã: từng tiêu chí so với ngành, định giá nhiều phương pháp, nhận xét. Không có mã thì trả bảng, lọc được theo ngành và điểm.',
