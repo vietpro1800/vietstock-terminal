@@ -21,7 +21,7 @@ const fuRow = (x, d) => { const i = DATES.indexOf(d), s = walk.VN30, c = +(s[i].
 const res = (rows) => ({ ok: true, json: async () => ({ data: rows, totalPages: 1 }) });
 globalThis.fetch = async (u, o) => {
   u = decodeURIComponent(String(u)); calls.push(u); const today = iso(clock + 7 * 3600000), g = (re) => (re.exec(u) || [])[1];
-  if (u.includes('dchart')) { const s = g(/symbol=(\w+)/), k = s === 'VN30F1M' ? -3 : 0, l = (walk[s === 'VN30F1M' ? 'VN30' : s] || []).filter((b) => b.d <= today && Date.parse(b.d) / 1000 >= +g(/from=(\d+)/)).map((b) => b.c + k), t = DATES.filter((d) => d <= today).slice(-l.length); return { ok: true, json: async () => ({ s: 'ok', t: t.map((d) => Date.parse(d) / 1000), o: l, h: l, l: l, c: l, v: l.map(() => 1e5) }) }; }
+  if (u.includes('dchart')) { const s = g(/symbol=(\w+)/), k = s === 'VN30F1M' ? -3 + (net.live || 0) : 0, l = (walk[s === 'VN30F1M' ? 'VN30' : s] || []).filter((b) => b.d <= today && Date.parse(b.d) / 1000 >= +g(/from=(\d+)/)).map((b) => b.c + k), t = DATES.filter((d) => d <= today).slice(-l.length); return { ok: true, json: async () => ({ s: 'ok', t: t.map((d) => Date.parse(d) / 1000), o: l, h: l, l: l, c: l, v: l.map(() => 1e5) }) }; }
   const lo = g(/ate:gte:([\d-]{10})/) || g(/ate:([\d-]{10})/), hi = g(/ate:lte:([\d-]{10})/) || g(/ate:([\d-]{10})/) || today, days = DATES.filter((d) => d >= lo && d <= hi && d <= today), type = g(/[=~]type:(\w+)/);
   if (u.includes('/derivatives')) { if (!net.terms) throw new Error('mạng'); return res(TERMS.filter((t) => t.lastTradingDate >= lo)); }
   if (u.includes('/derivative_prices')) return res(type === 'FU' ? days.flatMap((d) => FU.map((x) => fuRow(x, d)).concat({ code: '41BAH3000', deriCode: 'GB10F1Q', date: d, close: 104, nmVolume: 5 })) : days.flatMap((d) => TERMS.slice(0, -1).map((t) => cwRow(t.code, t.underlyingAsset, d)).concat(d >= '2026-12-28' ? cwRow(NOTERM, 'VIC', d) : [])));
@@ -63,6 +63,12 @@ test('phái sinh: chênh lệch, kỳ hạn, khối lượng mở có ngày, kh�
 test('trong phiên: khối lượng mở 0 là chưa có, dùng số phiên trước và nói rõ; số tạm tính', async () => {
   const r = await call('phai_sinh', {}, IN); eq([r.phien, r.trang_thai_phien, r.hop_dong[0].khoi_luong_mo_ngay, r.thang_gan_tung_phien[0].khoi_luong_mo], ['2026-12-29', 'đang trong phiên, số tạm tính', '2026-12-28', null]); ok(r.hop_dong[0].khoi_luong_mo > 0 && r.thieu.some((x) => /công bố sau giờ đóng cửa/.test(x)));
   const b = await call('ban_tin_cw', { ngay: '2026-12-28' }, IN); eq([b.phien, b.trang_thai_phien, b.phai_sinh.thang_gan.khoi_luong_mo_ngay], ['2026-12-28', 'đã chốt phiên', '2026-12-28']); await rejects(call('ban_tin_cw', { ngay: '2026-12-27' }, IN), /không có phiên/); await rejects(call('phai_sinh', { ngay: '2027-01-05' }, IN), /chưa tới/); await rejects(call('phai_sinh', { ngay: 'hôm qua' }, IN), /dạng 2026-12-28/);
+});
+test('trong phiên: giá hợp đồng lấy nến mới nhất cho cùng thời điểm với VN30; thiếu thì nói rõ', async () => {
+  const S = walk.VN30.find((b) => b.d === '2026-12-29').c, fu = fuRow(FU[0], '2026-12-29'), keep = fu.close, real = Date.now; net.live = 4.4; Date.now = () => real() + 2 * 3600000; // bỏ qua bản giữ trong bộ nhớ
+  const r = await call('phai_sinh', {}, IN + 5 * 60000), h = r.hop_dong; near(h[0].gia, S + 1.4, 0.06); near(h[0].chenh_voi_vn30, 1.4, 0.06); near(r.chenh_lech_thang_gan.hien_tai, 1.4, 0.06); near(h[0].thay_doi_diem, h[0].gia - (keep - fu.change), 0.11); eq(r.thang_gan_tung_phien[0].chenh, h[0].chenh_voi_vn30);
+  near(h[1].gia, fuRow(FU[1], '2026-12-29').close, 0.06); ok(r.thieu.some((x) => /VN30F2M, VN30F1Q, VN30F2Q: dùng bảng giá chậm/.test(x))); ok(/số mới nhất/.test(r.luu_y[0]) && /chậm bảng điện/.test((await call('chung_quyen', {}, IN + 5 * 60000)).luu_y[0])); net.live = 0;
+  ok(!(await call('phai_sinh', {})).luu_y.some((x) => /Trong phiên/.test(x))); clean(r);
 });
 test('số phiên còn lại: sau giờ đóng cửa không tính hôm nay nữa', async () => {
   const a = (await call('phai_sinh', { ngay: '2026-12-28' }, EVE)).hop_dong[0], b = (await call('phai_sinh', {}, IN)).hop_dong[0]; eq(a.so_phien_con, F.sessionsLeft(a.ngay_gd_cuoi, EVE) - 1); eq(b.so_phien_con, F.sessionsLeft(b.ngay_gd_cuoi, IN));
