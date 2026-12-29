@@ -34,7 +34,7 @@
    "Sức mạnh giá RS": "thi_truong:suc_manh_gia + ho_so_ma:suc_manh_gia",
    "Tiền vào / ra theo ngành": "thi_truong:dong_tien_nganh",
    "Dòng tiền theo ngành": "thi_truong:ban_do_nhiet",
-   "Radar": "- quét từng lệnh khớp liên tục trong phiên, chỉ chạy khi trang mở; hỏi từng mã thì dùng ho_so_ma mục dong_tien, so_lenh",
+   "Radar": "trong_phien:radar",
    "Tin thị trường": "thi_truong:tin_tuc",
    "Nổi bật phiên": "thi_truong:noi_bat",
    "+ Báo cáo mã 1 trang": "ho_so_ma:bao_cao",
@@ -67,8 +67,8 @@
   },
   "heatmap": {
    "Ô ngành": "thi_truong:ban_do_nhiet",
-   "Khối ngoại theo ngành": "thi_truong:khoi_ngoai",
-   "Tiền đang vào": "- tiền từng phút trong phiên của 250 mã, quá nhiều lệnh tải cho một lượt hỏi; hỏi theo phiên thì dùng thi_truong mục dong_tien_nganh",
+   "Khối ngoại theo ngành": "thi_truong:khoi_ngoai + trong_phien:tien_dang_vao",
+   "Tiền đang vào": "trong_phien:tien_dang_vao",
    "Bản đồ nhiệt — từng mã": "thi_truong:ban_do_nhiet"
   },
   "powerrank": {
@@ -498,7 +498,6 @@
    "coin-watch",
    "live-study",
    "live-watch",
-   "radar",
    "shell-alerts",
    "shell-picks",
    "chart-sync"

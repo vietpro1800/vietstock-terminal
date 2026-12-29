@@ -47,8 +47,9 @@
   }
 
   // Khớp lệnh trong ngày: Vietcap trả mỗi trang ~100 lệnh mới nhất, lật lùi bằng truncTime tới đầu phiên (như vst-ticks).
-  async function ticks(symbol, now) {
-    const vn = Math.floor(now / 1000) + 7 * 3600, day0 = vn - vn % 86400 - 7 * 3600, open = day0 + 9 * 3600, seen = {}, out = [], t0 = Date.now();
+  // since (giây): chỉ lật tới mốc này, không cần cả phiên.
+  async function ticks(symbol, now, since) {
+    const vn = Math.floor(now / 1000) + 7 * 3600, day0 = vn - vn % 86400 - 7 * 3600, open = Math.max(day0 + 9 * 3600, since || 0), seen = {}, out = [], t0 = Date.now();
     let cur = null;
     for (let i = 0; i < 120 && Date.now() - t0 < 12000; i++) {
       const r = await fetch('https://trading.vietcap.com.vn/api/market-watch/LEData/getAll', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*', Origin: 'https://trading.vietcap.com.vn', Referer: 'https://trading.vietcap.com.vn/' }, UA), body: JSON.stringify({ symbol: symbol, limit: 1000, truncTime: cur }), signal: AbortSignal.timeout(10000) });
@@ -66,6 +67,21 @@
     return out.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return a[0].time - b[0].time || b[1] - a[1]; }).map(function (x) { return x[0]; });
   }
   if (server) VST.TradeHistorySource.prototype.getDay = async function (s, now) { const r = await ticks(s, now ? now * 1000 : Date.now()); this.source = 'vietcap'; return r; };
+  // Bảng giá lúc này của nhiều mã (Vietcap), cùng dạng tin giá SSI của web (SSI không nhận kết nối từ máy chủ, đo 29/12/2026). est = giá dự kiến khớp của ATO, ATC, chưa tính vào khối lượng.
+  function quoteOf(x) {
+    const L = x.listingInfo || {}, m = x.matchPrice || {}, b = x.bidAsk || {}, n = function (v) { return +v || 0; }, ref = n(L.refPrice || m.referencePrice) / 1000, est = /^AT[OC]$/.test(m.session || b.session || ''), price = n(m.matchPrice) / 1000, lv = function (l) { return (Array.isArray(l) ? l : []).slice(0, 3).map(function (y) { return { price: n(y.price) / 1000, vol: n(y.volume) }; }); };
+    if (!L.symbol || !(ref > 0)) return null;
+    return { symbol: String(L.symbol).toUpperCase(), ref: ref, ceil: n(L.ceiling) / 1000, floorPx: n(L.floor) / 1000, price: price, vol: n(m.matchVol), high: n(m.highest) / 1000, low: n(m.lowest) / 1000, change: price > 0 ? price - ref : 0, pct: price > 0 ? (price / ref - 1) * 100 : 0, totalVol: n(m.accumulatedVolume), bids: lv(b.bidPrices), asks: lv(b.askPrices), est: est, side: '',
+      foreign: { buyVol: n(m.foreignBuyVolume), buyVal: n(m.foreignBuyValue), sellVol: n(m.foreignSellVolume), sellVal: n(m.foreignSellValue) }, time: Date.parse(m.time || b.time) / 1000 || Date.now() / 1000 };
+  }
+  async function quotes(symbols) {
+    const l = Array.from(new Set(symbols)).sort(); if (!l.length) return {};
+    return K.memo('board|' + l.join(), 15000, async function () {
+      const r = await fetch('https://trading.vietcap.com.vn/api/price/symbols/getList', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*', Origin: 'https://trading.vietcap.com.vn', Referer: 'https://trading.vietcap.com.vn/' }, UA), body: JSON.stringify({ symbols: l }), signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error('vietcap ' + r.status); const j = await r.json(), o = {}; (Array.isArray(j) ? j : []).forEach(function (x) { const q = quoteOf(x); if (q) o[q.symbol] = q; }); if (!Object.keys(o).length) throw new Error('trống'); return o;
+    });
+  }
+  if (server) VST.SsiBoardFeed.snapshot = quotes;
 
   // ---------- Nguồn dùng chung, tạo khi cần ----------
   const VOID = { get: async function () { return null; }, set: async function () { return true; }, getMany: async function () { return {}; }, setMany: async function () { return true; } }; // máy chủ không có kho trên máy; giữ tạm bằng K.memo
@@ -127,5 +143,5 @@
   }
   const shares = function () { return K.memo('shares', 6 * HOUR, async function () { const r = await src.fund.getAllRatios(), o = {}; Object.keys(r).forEach(function (s) { if (r[s].shares > 0) o[s] = r[s].shares; }); if (Object.keys(o).length < 300) throw new Error('thiếu số cổ phiếu'); return o; }); };
 
-  Object.assign(K, { src: src, slim: slim, parts: parts, choose: choose, oneOf: oneOf, numOf: numOf, fold: fold, market: market, lastDay: lastDay, shares: shares, ticks: ticks, UA: UA });
+  Object.assign(K, { src: src, slim: slim, parts: parts, choose: choose, oneOf: oneOf, numOf: numOf, fold: fold, market: market, lastDay: lastDay, shares: shares, ticks: ticks, quoteOf: quoteOf, UA: UA });
 })(typeof window !== 'undefined' ? window : globalThis);

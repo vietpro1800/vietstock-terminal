@@ -38,7 +38,7 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Sức mạnh giá RS | `thi_truong` mục `suc_manh_gia`, `ho_so_ma` mục `suc_manh_gia` |
 | Tiền vào / ra theo ngành | `thi_truong` mục `dong_tien_nganh` |
 | Dòng tiền theo ngành | `thi_truong` mục `ban_do_nhiet` |
-| Radar | Không có: quét từng lệnh khớp liên tục trong phiên, chỉ chạy khi trang mở; hỏi từng mã thì dùng ho_so_ma mục dong_tien, so_lenh |
+| Radar | `trong_phien` mục `radar` |
 | Tin thị trường | `thi_truong` mục `tin_tuc` |
 | Nổi bật phiên | `thi_truong` mục `noi_bat` |
 | Báo cáo mã 1 trang | `ho_so_ma` mục `bao_cao` |
@@ -80,8 +80,8 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Chức năng web | Công cụ |
 |---|---|
 | Ô ngành | `thi_truong` mục `ban_do_nhiet` |
-| Khối ngoại theo ngành | `thi_truong` mục `khoi_ngoai` |
-| Tiền đang vào | Không có: tiền từng phút trong phiên của 250 mã, quá nhiều lệnh tải cho một lượt hỏi; hỏi theo phiên thì dùng thi_truong mục dong_tien_nganh |
+| Khối ngoại theo ngành | `thi_truong` mục `khoi_ngoai`, `trong_phien` mục `tien_dang_vao` |
+| Tiền đang vào | `trong_phien` mục `tien_dang_vao` |
 | Bản đồ nhiệt — từng mã | `thi_truong` mục `ban_do_nhiet` |
 
 ## Xếp hạng cơ bản (`powerrank.html`)
