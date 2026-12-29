@@ -29,6 +29,20 @@
     });
     return rows;
   }
+  // File công ty chứng khoán (mẫu xuất theo quý): tên chỉ tiêu như FiinPro, dòng lỗ FVTPL ghi số âm. skip = các chỉ tiêu bỏ khỏi file.
+  // Như file thật: lẫn doanh nghiệp ngành khác (ô riêng của ngành chứng khoán để trống) và mã OTC.
+  const SEC = [['rev', 'I. DOANH THU HOẠT ĐỘNG', 3000, 1], ['fvG', '1.1. Lãi từ các tài sản tài chính ghi nhận thông qua lãi/lỗ ( FVTPL)', 1300, 1], ['lend', '1.3. Lãi từ các khoản cho vay và phải thu', 1000, 1],
+    ['brok', '1.6. Doanh thu nghiệp vụ môi giới chứng khoán', 400, 1], ['fvL', '2.1. Lỗ các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL)', -500, 1], ['x', '2.7. Chi phí nghiệp vụ môi giới chứng khoán', -280, 1],
+    ['ni', 'XI. LỢI NHUẬN SAU THUẾ', 1100, 1], ['fv', '1.2. Các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL)', 40000], ['loans', '1.4. Các khoản cho vay', 34000], ['tl', 'C. NỢ PHẢI TRẢ', 60000], ['eq', 'D. VỐN CHỦ SỞ HỮU', 32000]];
+  const SEC_PER = [[2025, 1], [2025, 2], [2025, 3], [2025, 4], [2026, 1], [2026, 2], [2026, 3]];
+  const SEC_CO = [['SSI', 'CTCP Chứng khoán SSI', 1, 2.4e9], ['VND', 'CTCP Chứng khoán VNDIRECT', 0.5, 1.5e9], ['HCM', 'CTCP Chứng khoán Thành phố Hồ Chí Minh', 0.35, 1e9],
+    ['ACBS', 'CTCP Chứng khoán ACB', 0.4, 1.3e9, 'OTC'], ['HPG', 'CTCP Tập đoàn Hòa Phát', 9, 7e9, 'HOSE', 1]];
+  function secTable(skip) {
+    const cols = [];
+    SEC.filter((f) => (skip || []).indexOf(f[0]) < 0).forEach((f) => SEC_PER.forEach((p) => cols.push([f, p])));
+    return [['Số giả lập'], ['STT', 'Mã', 'Tên công ty', 'Sàn', 'Phân ngành - ICB L2'].concat(cols.map(([f, p]) => f[1] + '\nHợp nhất\nQuý: Q' + p[1] + '\nNăm: ' + p[0] + '\nĐơn vị: VND'), ['Số cổ phiếu lưu hành'])]
+      .concat(SEC_CO.map((c, i) => [i + 1, c[0], c[1], c[4] || 'HOSE', 'Dịch vụ tài chính'].concat(cols.map(([f, p]) => c[5] && /^(fvG|lend|brok|fvL|loans|x|fv)$/.test(f[0]) ? null : f[2] * 1e9 * c[2] * (1 + 0.1 * (p[0] - 2025) + 0.02 * p[1])), [c[3]])));
+  }
   function csv(rows) { return '\ufeff' + rows.map((r) => r.map((c) => (typeof c === 'number' ? c : '"' + String(c).replace(/"/g, '""') + '"')).join(',')).join('\n'); }
 
   function makeDb() {
@@ -46,10 +60,10 @@
   }
 
   // Bộ file admin đã nạp từ trước (chưa có bản xem trong shared/).
-  function seedFiles(db, savedAt) {
-    const files = [['Doanh nghiệp.csv', 'corp'], ['Ngân hàng.csv', 'bank']].map(function (f, i) {
+  function seedFiles(db, savedAt, sec) {
+    const files = [['Doanh nghiệp.csv', 'corp'], ['Ngân hàng.csv', 'bank']].concat(sec ? [['Chứng khoán.csv', 'sec']] : []).map(function (f, i) {
       const path = 'files/' + savedAt + '-' + i + '.csv';
-      db.objects[path] = new Blob([csv(table(f[1]))]);
+      db.objects[path] = new Blob([csv(f[1] === 'sec' ? secTable() : table(f[1]))]);
       return { name: f[0], path: path, size: db.objects[path].size };
     });
     db.objects['manifest.json'] = new Blob([JSON.stringify({ v: 1, savedAt: savedAt, files: files })]);
@@ -101,6 +115,6 @@
     return { from: from, rpc: rpc, storage: { from: () => storage }, auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: {} }) } };
   }
 
-  const out = { makeDb: makeDb, seedFiles: seedFiles, client: client, table: table };
+  const out = { makeDb: makeDb, seedFiles: seedFiles, client: client, table: table, secTable: secTable };
   if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.PR_SAMPLE = out;
 })(typeof window !== 'undefined' ? window : globalThis);

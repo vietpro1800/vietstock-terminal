@@ -133,6 +133,32 @@ window.VST = window.VST || {};
     { key: 'shares', label: 'Số cổ phiếu lưu hành', re: /^so (luong )?co phieu (dang )?luu hanh/, noPeriod: true },
   ].concat(SHARED_EXTRA);
 
+  // Công ty chứng khoán: không chấm điểm, chỉ dùng cho mục Nền cơ bản của báo cáo kỹ thuật (js/broker-fund.js).
+  // Mẫu so trên tên đã bỏ dấu câu (secName): "Lãi từ … thông qua lãi/lỗ ( FVTPL)" và "… lãi lỗ (FVTPL)" là một; dòng lãi và dòng lỗ FVTPL không lẫn nhau.
+  const SEC_FIELDS = [
+    { key: 'rev', is: true, label: 'Doanh thu hoạt động', re: /^((tong )?cong |tong )?doanh thu (thuan )?(ve |tu )?hoat dong( kinh doanh)?$/ },
+    { key: 'brok', is: true, label: 'Doanh thu nghiệp vụ môi giới chứng khoán', re: /^doanh thu (tu )?(nghiep vu |hoat dong )?moi gioi( chung khoan)?/ },
+    { key: 'lend', is: true, label: 'Lãi từ các khoản cho vay và phải thu', re: /^lai tu (cac )?khoan cho vay/ },
+    { key: 'fvG', is: true, label: 'Lãi từ các tài sản tài chính ghi nhận thông qua lãi/lỗ (FVTPL)', re: /^lai tu (cac )?tai san tai chinh (ghi nhan )?thong qua lai lo/ },
+    { key: 'fvL', is: true, label: 'Lỗ các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL)', re: /^lo (tu )?(cac )?tai san tai chinh (ghi nhan )?thong qua lai lo/ },
+    { key: 'ni', is: true, label: 'Lợi nhuận sau thuế', re: /^(tong )?loi nhuan (ke toan )?sau thue( thu nhap doanh nghiep| tndn)?$/ },
+    { key: 'loans', label: 'Các khoản cho vay', re: /^cac khoan cho vay( ngan han| rong)?$/ },
+    { key: 'tl', label: 'Nợ phải trả', re: /^(tong )?(cong )?no phai tra$/ },
+    { key: 'eq', label: 'Vốn chủ sở hữu', re: /^(tong )?(cong )?von chu so huu$/ },
+    { key: 'shares', label: 'Số cổ phiếu lưu hành', re: /^so (luong )?co phieu (dang )?luu hanh/, noPeriod: true },
+  ].concat(SHARED_EXTRA);
+  function secName(n) { return n.replace(/[^a-z0-9]+/g, ' ').trim(); }
+  const SEC_ONLY = SEC_FIELDS.filter((f) => ['brok', 'lend', 'fvG', 'fvL'].indexOf(f.key) >= 0);
+
+  // Bảng này là của công ty chứng khoán: có chỉ tiêu riêng của ngành, hoặc phần lớn dòng là công ty tên "Chứng khoán" (file bổ sung chỉ có nợ, vốn, LNST).
+  function isBrokerTable(names, rows, hi) {
+    if (names.some((n) => /^doanh thu (thuan )?(ve )?ban hang/.test(n))) return false;
+    if (names.some((n) => { const s = secName(n); return SEC_ONLY.some((f) => f.re.test(s)); })) return true;
+    const j = (rows[hi] || []).findIndex((h) => /^ten( cong ty)?$/.test(fold(h)));
+    const l = j < 0 ? [] : rows.slice(hi + 1).map((r) => fold(r && r[j])).filter(Boolean);
+    return l.length > 0 && l.filter((x) => /chung khoan/.test(x)).length >= l.length * 0.6;
+  }
+
   function fieldMap(list) { const m = {}; list.forEach(function (f) { m[f.key] = f; }); return m; }
 
   function fold(s) {
@@ -183,7 +209,7 @@ window.VST = window.VST || {};
   function isHeaderSymbol(v) { return /^ma( ck| chung khoan)?$/.test(fold(v)); }
 
   // rows: mảng 2 chiều (mỗi phần tử là một dòng, như XLSX.utils.sheet_to_json(ws, { header: 1 })).
-  // Trả về { kind: 'corp'|'bank', companies, columns, missing: [nhãn chỉ tiêu thiếu] } hoặc ném lỗi tiếng Việt.
+  // Trả về { kind: 'corp'|'bank'|'sec' (công ty chứng khoán, chỉ dùng cho báo cáo kỹ thuật), companies, columns, missing: [nhãn chỉ tiêu thiếu], others (sec: số mã khác ngành đã bỏ qua) } hoặc ném lỗi tiếng Việt.
   // opts.kind: ép loại file (dùng khi file bổ sung không có chỉ tiêu đặc trưng ngân hàng).
   function parseTable(rows, opts) {
     opts = opts || {};
@@ -199,9 +225,7 @@ window.VST = window.VST || {};
     const hasName = (re) => names.some((n) => re.test(n));
     let kind = opts.kind || 'corp';
     if (!opts.kind && hasName(/^(thu nhap lai thuan|tong thu nhap hoat dong|thu nhap lai va cac khoan thu nhap tuong tu|tien gui cua khach hang)$/)) kind = 'bank';
-    else if (hasName(/moi gioi/) && !hasName(/^doanh thu (thuan )?(ve )?ban hang/)) {
-      throw new Error('Đây là file công ty chứng khoán. Trang chưa chấm điểm công ty chứng khoán.');
-    }
+    else if (!opts.kind && isBrokerTable(names, rows, hi)) kind = 'sec';
     const FIELDS = MODELS[kind].FIELDS;
 
     const info = { symbol: -1, name: -1, exchange: -1, sector: -1 };
@@ -214,7 +238,7 @@ window.VST = window.VST || {};
       if (info.name < 0 && /^ten( cong ty)?$/.test(f)) { info.name = j; return; }
       if (info.exchange < 0 && /^san( giao dich)?$/.test(f)) { info.exchange = j; return; }
       if (info.sector < 0 && /icb/.test(f) && /(l|cap:?\s*)2\b/.test(f)) { info.sector = j; return; }
-      const fd = FIELDS.find((x) => x.re.test(names[j]));
+      const nm = kind === 'sec' ? secName(names[j]) : names[j], fd = FIELDS.find((x) => x.re.test(nm));
       if (!fd) return;
       if (fd.noPeriod) {
         if (!found.shares) { cols.push({ j: j, key: 'shares', pk: '' }); found.shares = true; }
@@ -229,11 +253,16 @@ window.VST = window.VST || {};
       found[fd.key] = true;
     });
     // File bổ sung: chỉ có chỉ tiêu tùy chọn (dòng tiền, nợ vay…) — được ghép vào dữ liệu đã nạp, không cần cột ngành.
-    const supplement = !FIELDS.some((f) => !f.optional && found[f.key]) && cols.length > 0;
+    // Công ty chứng khoán không có file bổ sung: thiếu doanh thu hoặc LNST (partial) thì trang ghép vào file chứng khoán đã nạp thay vì thay hẳn.
+    const partial = kind === 'sec' && !(found.rev && found.ni);
+    const supplement = kind !== 'sec' && !FIELDS.some((f) => !f.optional && found[f.key]) && cols.length > 0;
     if (kind === 'corp' && info.sector < 0 && !supplement) throw new Error('Thiếu cột "Phân ngành - ICB L2" (ngành cấp 2) trong file.');
     if (!cols.length) throw new Error('Không nhận ra chỉ tiêu nào trong file. Hãy dùng mẫu xuất FiinPro "DE - Doanh nghiệp".');
 
     const companies = [];
+    // File chứng khoán hay lẫn doanh nghiệp, bảo hiểm (xuất cả nhóm Dịch vụ tài chính): chỉ giữ dòng có số của chỉ tiêu riêng ngành chứng khoán.
+    const own = kind === 'sec' ? SEC_ONLY.map((f) => f.key).filter((k) => found[k]) : [];
+    let others = 0;
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i] || [];
       const sym = String(r[info.symbol] == null ? '' : r[info.symbol]).trim().toUpperCase();
@@ -243,7 +272,7 @@ window.VST = window.VST || {};
         symbol: sym,
         name: info.name >= 0 && r[info.name] != null ? String(r[info.name]).trim() : '',
         exchange: info.exchange >= 0 && r[info.exchange] != null ? currentExchange(r[info.symbol], normExchange(r[info.exchange])) : '',
-        sector: info.sector >= 0 && r[info.sector] != null ? String(r[info.sector]).trim() : (kind === 'bank' ? 'Ngân hàng' : ''),
+        sector: info.sector >= 0 && r[info.sector] != null ? String(r[info.sector]).trim() : (kind === 'bank' ? 'Ngân hàng' : kind === 'sec' ? 'Dịch vụ tài chính' : ''),
         shares: null,
         v: {}, // v[key][periodKey] = số
       };
@@ -253,11 +282,22 @@ window.VST = window.VST || {};
         if (col.key === 'shares') { c.shares = n; return; }
         (c.v[col.key] || (c.v[col.key] = {}))[col.pk] = n;
       });
+      if (kind === 'sec' && !Object.keys(c.v).length) continue; // có tên trong file nhưng không có số nào
+      if (own.length && !own.some((k) => c.v[k])) { others++; continue; }
       companies.push(c);
     }
+    if (kind === 'sec') lossPositive(companies);
     if (!companies.length) throw new Error('File không có dòng dữ liệu mã nào.');
     const missing = FIELDS.filter((f) => !found[f.key] && !f.optional).map((f) => f.label);
-    return { kind: kind, companies: companies, columns: cols.length, missing: missing, supplement: supplement };
+    return { kind: kind, companies: companies, columns: cols.length, missing: missing, supplement: supplement, partial: partial, others: others };
+  }
+
+  // Dòng lỗ FVTPL: FiinPro ghi số âm, nguồn khác ghi số dương. Lấy dấu của phần lớn các ô trong cả file làm quy ước rồi đưa về "lỗ là số dương";
+  // ô trái dấu là hoàn nhập, thành số âm, nên lãi − lỗ luôn đúng (đã đối chiếu tổng 4 quý với số cả năm trên file thật).
+  function lossPositive(list) {
+    let a = 0;
+    list.forEach((c) => Object.keys(c.v.fvL || {}).forEach((pk) => { a += Math.sign(c.v.fvL[pk]); }));
+    if (a < 0) list.forEach((c) => Object.keys(c.v.fvL || {}).forEach((pk) => { c.v.fvL[pk] = -c.v.fvL[pk] || 0; }));
   }
 
   function normExchange(v) {
@@ -948,6 +988,8 @@ window.VST = window.VST || {};
   // ---------- Mô hình ----------
 
   const MODELS = {
+    // Chỉ đọc số cho báo cáo kỹ thuật, không có tiêu chí và không chấm điểm.
+    sec: { id: 'sec', label: 'Công ty chứng khoán', FIELDS: SEC_FIELDS, FIELD: fieldMap(SEC_FIELDS), GROUPS: [], CRITERIA: [], periodKeys: ['rev', 'eq'], reportOnly: true },
     corp: {
       id: 'corp', label: 'Doanh nghiệp', FIELDS: CORP_FIELDS, FIELD: fieldMap(CORP_FIELDS),
       GROUPS: CORP_GROUPS, CRITERIA: CORP_CRITERIA, periodKeys: ['rev', 'ta'], flowKey: 'rev', stockKey: 'ta',

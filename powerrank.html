@@ -67,7 +67,7 @@
         <summary>Mẫu xuất FiinPro cần có</summary>
         <p class="form-hint">Số Hợp nhất. Cột thông tin: Mã, Tên công ty, Sàn (doanh nghiệp thêm Phân ngành - ICB L2).
           Lấy <b>theo năm, 5 năm gần nhất</b> và <b>các quý</b> từ Q1 năm trước tới nay. Thừa kỳ hoặc thừa chỉ tiêu không sao;
-          quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua. Web tự nhận file doanh nghiệp hay ngân hàng.</p>
+          quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua. Web tự nhận file doanh nghiệp, ngân hàng hay chứng khoán.</p>
         <ul class="pr-fields">
           <li><b>Doanh nghiệp</b> (mẫu "DE - Doanh nghiệp"):
             Doanh thu bán hàng và CCDV · Lợi nhuận gộp · Chi phí bán hàng · Chi phí quản lý DN · Chi phí lãi vay ·
@@ -80,6 +80,11 @@
             Chứng khoán đầu tư · Cho vay khách hàng · Dự phòng rủi ro cho vay KH · Các khoản lãi và phí phải thu ·
             Các khoản phải thu · Tổng nợ phải trả · Tiền gửi và vay các TCTD khác · Tiền gửi của khách hàng · Vốn chủ sở hữu ·
             Nợ cần chú ý · Nợ xấu (giá trị) · Tiền gửi không kỳ hạn · CAR · Số cổ phiếu lưu hành</li>
+          <li><b>Công ty chứng khoán</b> (không xếp hạng, chỉ để báo cáo kỹ thuật có mục Nền cơ bản; lấy các quý, từ Q1 năm trước):
+            Doanh thu hoạt động · Doanh thu nghiệp vụ môi giới chứng khoán · Lãi từ các khoản cho vay và phải thu ·
+            Lãi từ các tài sản tài chính ghi nhận thông qua lãi/lỗ (FVTPL) · Lỗ các tài sản tài chính ghi nhận thông qua lãi lỗ (FVTPL),
+            nằm trong Chi phí hoạt động · Lợi nhuận sau thuế · Các khoản cho vay (thuộc Tài sản tài chính ngắn hạn) · Nợ phải trả ·
+            Vốn chủ sở hữu · Số cổ phiếu lưu hành</li>
         </ul>
         <p class="form-hint">Giá hiện tại web tự lấy. Có thể chọn nhiều file một lúc (ví dụ số năm và số quý xuất riêng) — web ghép theo mã.</p>
       </details>
@@ -240,6 +245,7 @@
   <script src="js/asset-quality.js?v=20271400"></script>
   <script src="js/valuation.js?v=20271400"></script>
   <script src="js/snowflake.js?v=20271400"></script>
+  <script src="js/broker-fund.js?v=20271400"></script>
   <script src="js/tech-report.js?v=20271400"></script>
   <script src="js/index-report-data.js?v=20271400"></script>
   <script src="js/report-docx.js?v=20271400"></script>

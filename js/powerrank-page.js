@@ -16,6 +16,7 @@ VST.auth.guard().then(function (ctx) {
   const PAGE_SIZE = 200;
   const ANY_MAX = 80; // số mã tối đa trong danh sách "chỉ có báo cáo kỹ thuật"
   const KINDS = ['corp', 'bank'];
+  const FILE_KINDS = KINDS.concat('sec'); // 'sec' = công ty chứng khoán: không chấm điểm, chỉ dùng cho mục Nền cơ bản của báo cáo kỹ thuật
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const foreignSource = new VST.ForeignSource(cfg.report.foreign);
@@ -281,9 +282,10 @@ VST.auth.guard().then(function (ctx) {
     try {
       if (Array.from(files).some((f) => !f.sheets)) await loadXlsx();
       const read = {}; // tên file → trang tính, giữ lại cho lần mở sau
-      let fresh = false;
-      const lists = { corp: [], bank: [] };
-      const names = { corp: [], bank: [] };
+      let fresh = false, others = 0;
+      const lists = { corp: [], bank: [], sec: [] };
+      const names = { corp: [], bank: [], sec: [] };
+      const parts = []; // file chứng khoán chỉ có vài chỉ tiêu: ghép thêm, không thay file đã nạp
       const supps = []; // file bổ sung (chỉ có chỉ tiêu định giá): ghép vào dữ liệu chính, xếp loại sau
       const errors = [];
       for (let i = 0; i < files.length; i++) {
@@ -304,8 +306,9 @@ VST.auth.guard().then(function (ctx) {
             const p = pr.parseTable(rows);
             if (p.supplement) supps.push({ rows: rows, p: p, file: files[i].name });
             else {
-              lists[p.kind].push(p.companies);
+              (p.partial ? parts : lists[p.kind]).push(p.companies);
               if (names[p.kind].indexOf(files[i].name) < 0) names[p.kind].push(files[i].name);
+              others += p.others;
             }
             ok = true;
           } catch (err) {
@@ -320,8 +323,8 @@ VST.auth.guard().then(function (ctx) {
         (lists[k].length ? lists[k] : state.data[k] ? [state.data[k].companies] : []).forEach((l) => l.forEach((c) => { set[c.symbol] = 1; }));
         return set;
       };
-      const base = { corp: lists.corp.length > 0, bank: lists.bank.length > 0 };
-      const extra = { corp: [], bank: [] };
+      const base = { corp: lists.corp.length > 0, bank: lists.bank.length > 0, sec: lists.sec.length > 0 || !state.data.sec };
+      const extra = { corp: [], bank: [], sec: parts };
       if (supps.length) {
         const sets = { corp: symsOf('corp'), bank: symsOf('bank') };
         supps.forEach(function (x) {
@@ -333,8 +336,16 @@ VST.auth.guard().then(function (ctx) {
           if (names[k].indexOf(x.file) < 0) names[k].push(x.file);
         });
       }
-      const loaded = KINDS.filter((k) => lists[k].length || extra[k].length);
+      const loaded = FILE_KINDS.filter((k) => lists[k].length || extra[k].length);
       if (!loaded.length) throw new Error(errors[0] || 'Không đọc được file.');
+      // FiinPro đặt tên file theo ngày xuất nên file nhóm này có thể trùng tên file đã lưu của nhóm khác: thêm tên nhóm để không ghi đè bản lưu.
+      const alias = {};
+      if (!opts.restored) loaded.forEach(function (k) {
+        names[k] = names[k].map(function (n) {
+          if (!FILE_KINDS.some((o) => loaded.indexOf(o) < 0 && state.data[o] && state.data[o].files.indexOf(n) >= 0)) return n;
+          return (alias[n] = alias[n] || n.replace(/(\.\w+)?$/, ' (' + pr.MODELS[k].label.toLowerCase() + ')$1'));
+        });
+      });
       const warn = [];
       loaded.forEach(function (k) {
         // Nạp file chính loại nào thì thay dữ liệu loại đó; chỉ nạp file bổ sung thì ghép vào dữ liệu đang có.
@@ -343,16 +354,22 @@ VST.auth.guard().then(function (ctx) {
         const files = keep ? state.data[k].files.concat(names[k].filter((n) => state.data[k].files.indexOf(n) < 0)) : names[k];
         state.data[k] = { companies: companies, files: files, result: null };
         const miss = missingFields(k, companies);
+        if (k === 'sec') {
+          if (miss.length) warn.push('File công ty chứng khoán thiếu chỉ tiêu: ' + miss.join(', ') + ' — báo cáo kỹ thuật bỏ các câu liên quan.');
+          return;
+        }
         if (miss.length) warn.push((k === 'bank' ? 'File ngân hàng' : 'File doanh nghiệp') + ' thiếu chỉ tiêu: ' + miss.join(', ') +
           ' — các tiêu chí liên quan sẽ được 0 điểm.');
         rescore(k);
       });
+      if (others && !opts.restored) warn.push('File công ty chứng khoán có ' + others + ' mã ngành khác, không dùng tới.');
       if (errors.length) warn.push('Bỏ qua: ' + errors.join(' · '));
       if (warn.length) showNotice(warn.join(' '));
-      if (store && !opts.restored) files.forEach(function (f) { state.unsaved[f.name] = f; });
+      if (store && !opts.restored) files.forEach(function (f) { state.unsaved[alias[f.name] || f.name] = f; });
       ok = true;
       if (store && opts.restored && fresh) store.keepSheets(opts.restored, read);
-      switchKind(loaded.indexOf(state.kind) >= 0 ? state.kind : loaded[0]);
+      const ranked = loaded.filter((k) => KINDS.indexOf(k) >= 0);
+      switchKind(!ranked.length || ranked.indexOf(state.kind) >= 0 ? state.kind : ranked[0]);
       loadPrices(false);
     } catch (err) {
       showNotice(err && err.message ? err.message : 'Không đọc được file. Hãy dùng file .xlsx xuất từ FiinPro.');
@@ -367,7 +384,7 @@ VST.auth.guard().then(function (ctx) {
 
   function currentNames() {
     const out = [];
-    KINDS.forEach(function (k) {
+    FILE_KINDS.forEach(function (k) {
       (state.data[k] ? state.data[k].files : []).forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
     });
     return out;
@@ -428,7 +445,7 @@ VST.auth.guard().then(function (ctx) {
     try {
       await store.saveShared(m.savedAt, function () {
         const kinds = {};
-        KINDS.forEach(function (k) { if (state.data[k]) kinds[k] = pr.packCompanies(state.data[k].companies); });
+        FILE_KINDS.forEach(function (k) { if (state.data[k]) kinds[k] = pr.packCompanies(state.data[k].companies); });
         return kinds;
       });
       if (state.saved === m) setStoreMsg(state.storeMsg + ' Các tài khoản được bật "Xem số liệu có sẵn" đang xem đúng bộ này.');
@@ -449,15 +466,16 @@ VST.auth.guard().then(function (ctx) {
       showNotice((err && err.name === 'DataError' ? err.message : 'Không tải được số liệu có sẵn.') + ' Tải lại trang để thử lại.');
       return;
     }
-    const kinds = got ? KINDS.filter((k) => got.kinds[k] && got.kinds[k].rows.length) : [];
+    const kinds = got ? FILE_KINDS.filter((k) => got.kinds[k] && got.kinds[k].rows.length) : [];
     if (!kinds.length) { busy(false); return; }
     kinds.forEach(function (k) {
       state.data[k] = { companies: pr.unpackCompanies(got.kinds[k], k), files: [], shared: got.savedAt, result: null };
-      rescore(k);
+      if (k !== 'sec') rescore(k);
     });
     $('pr-file-label').parentElement.classList.remove('btn-primary'); // có số liệu rồi: nút nạp file chỉ còn là lựa chọn thêm
     busy(false);
-    switchKind(kinds.indexOf(state.kind) >= 0 ? state.kind : kinds[0]);
+    const ranked = kinds.filter((k) => k !== 'sec');
+    switchKind(!ranked.length || ranked.indexOf(state.kind) >= 0 ? state.kind : ranked[0]);
     loadPrices(false);
   }
 
@@ -646,7 +664,7 @@ VST.auth.guard().then(function (ctx) {
         ? 'Chưa có dữ liệu ngân hàng. Nạp file FiinPro mẫu ngân hàng (có thể chọn 2 file cùng lúc).'
         : 'Chưa có dữ liệu doanh nghiệp. Nạp file FiinPro mẫu "DE - Doanh nghiệp".';
       if (other) $('pr-info').innerHTML += ' Tab ' + esc(pr.MODELS[other].label) + ' đã có dữ liệu.';
-      $('pr-info').innerHTML += '<br>' + esc(storeNote());
+      $('pr-info').innerHTML += '<br>' + secNote() + esc(storeNote());
       return;
     }
     const r = d.result;
@@ -669,7 +687,14 @@ VST.auth.guard().then(function (ctx) {
     else if (flags.noPrice) price = flags.noPrice + ' mã chưa có giá (định giá 0 điểm)';
     else price = 'giá cập nhật lúc ' + fmtClock(state.pricedAt || Date.now());
     $('pr-info').innerHTML = esc(d.shared ? 'Số liệu có sẵn, cập nhật lúc ' + fmtStamp(d.shared) : d.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
-      (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.<br>' + esc(storeNote());
+      (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.<br>' + secNote() + esc(storeNote());
+  }
+  // Số công ty chứng khoán đang có (không chấm điểm): nói rõ dùng vào việc gì.
+  function secNote() {
+    const d = state.data.sec;
+    if (!d) return '';
+    const q = d.companies.reduce(function (m, c) { Object.keys(c.v.ni || c.v.rev || {}).forEach((k) => { if (/Q/.test(k) && k > m) m = k; }); return m; }, '');
+    return '<b>' + d.companies.length + '</b> công ty chứng khoán' + (q ? ', số tới Q' + q.slice(5) + '/' + q.slice(0, 4) : '') + ': chỉ dùng cho mục Nền cơ bản trong báo cáo kỹ thuật, gõ mã ở ô Tìm mã.<br>';
   }
 
   // Dòng cuối khung thông tin: admin = trạng thái bản lưu; tài khoản khác = chỉ đọc trên trình duyệt.
@@ -685,7 +710,7 @@ VST.auth.guard().then(function (ctx) {
 
   function indexOf(sym) { return INDICES.find((x) => x.symbol === sym) || null; }
   function companyOf(sym) {
-    for (const k of KINDS) {
+    for (const k of ['sec'].concat(KINDS)) {
       const c = state.data[k] && state.data[k].companies.find((x) => x.symbol === sym);
       if (c) return c;
     }
@@ -706,15 +731,18 @@ VST.auth.guard().then(function (ctx) {
       d.companies.forEach((c) => { files[c.symbol] = c; });
       if (d.result) d.result.rows.forEach((r) => { scored[r.symbol] = k; });
     });
+    const sec = {};
+    if (state.data.sec) state.data.sec.companies.forEach((c) => { sec[c.symbol] = true; files[c.symbol] = files[c.symbol] || c; });
     const res = VST.prAny.find(state.search, { info: VST.universe && VST.universe.info, names: VST.companyNames ? VST.companyNames.all() : {},
       indices: INDICES, shown: shown, scored: scored, files: files }, ANY_MAX);
     if (!res.items.length) { box.innerHTML = Object.keys(shown).length ? '' : '<p class="pr-any-t">Không có mã hay chỉ số nào khớp "' + esc(state.search) + '".</p>'; return; }
-    box.innerHTML = '<p class="pr-any-t"><b>Ngoài bảng xếp hạng đang hiện</b>, vẫn lấy được báo cáo kỹ thuật:</p><ul class="pr-any-list">' + res.items.map(function (x) {
-      const note = x.kind ? (x.kind !== state.kind ? 'Đã chấm điểm ở tab ' + pr.MODELS[x.kind].label : 'Đã chấm điểm, đang bị Phạm vi hoặc Bộ lọc nhanh ẩn đi') : x.index ? '' : 'Chưa có xếp hạng';
-      return '<li' + (x.index ? '' : ' data-sym="' + esc(x.symbol) + '"') + '><div><b>' + esc(x.index ? x.name : x.symbol) + '</b> <span>' + esc((x.index ? ['Chỉ số'] : [x.name, x.exchange, x.sector]).filter(Boolean).join(' · ')) + '</span>' +
-        (note ? '<small>' + esc(note) + '</small>' : '') + '</div>' +
+    box.innerHTML = '<p class="pr-any-t"><b>Ngoài bảng xếp hạng đang hiện</b>' + (res.items.some((x) => x.index || x.listed) ? ', vẫn lấy được báo cáo kỹ thuật' : '') + ':</p><ul class="pr-any-list">' + res.items.map(function (x) {
+      const note = x.kind ? (x.kind !== state.kind ? 'Đã chấm điểm ở tab ' + pr.MODELS[x.kind].label : 'Đã chấm điểm, đang bị Phạm vi hoặc Bộ lọc nhanh ẩn đi') : x.index ? '' : sec[x.symbol] ? 'Có nền cơ bản từ file FiinPro, không xếp hạng' : 'Chưa có xếp hạng';
+      const flat = !x.index && !x.listed; // OTC, chưa niêm yết
+      return '<li' + (x.index || flat ? '' : ' data-sym="' + esc(x.symbol) + '"') + '><div><b>' + esc(x.index ? x.name : x.symbol) + '</b> <span>' + esc((x.index ? ['Chỉ số'] : [x.name, x.exchange, x.sector]).filter(Boolean).join(' · ')) + '</span>' +
+        (flat ? '<small>Chưa niêm yết nên không có giá, không có đồ thị để làm báo cáo kỹ thuật</small>' : note ? '<small>' + esc(note) + '</small>' : '') + '</div>' +
         (x.kind ? '<button type="button" class="btn btn-sm" data-any-rank="' + esc(x.symbol) + '" data-kind="' + x.kind + '">Xem xếp hạng</button>' : '') +
-        '<button type="button" class="btn btn-sm btn-primary" data-any-tech="' + esc(x.symbol) + '">Báo cáo kỹ thuật</button></li>';
+        (flat ? '' : '<button type="button" class="btn btn-sm btn-primary" data-any-tech="' + esc(x.symbol) + '">Báo cáo kỹ thuật</button>') + '</li>';
     }).join('') + '</ul>' + (res.more ? '<p class="pr-any-t">Còn ' + res.more + ' mã nữa, gõ thêm để thu hẹp.</p>' : '');
   }
   // Mã đã chấm nhưng nằm ở tab kia hoặc đang bị lọc ẩn: đưa về đúng tab, bỏ phạm vi và bộ lọc nhanh, chọn mã.
@@ -1960,13 +1988,13 @@ VST.auth.guard().then(function (ctx) {
   function busy(on, text, frac) {
     $('pr-loading').hidden = !on;
     $('pr-file').disabled = !!on;
-    $('pr-file-label').textContent = on ? 'Đang đọc…' : (hasShared() ? 'Dùng file của riêng bạn' : state.data.corp || state.data.bank ? 'Nạp file khác' : 'Nạp file FiinPro');
+    $('pr-file-label').textContent = on ? 'Đang đọc…' : (hasShared() ? 'Dùng file của riêng bạn' : state.data.corp || state.data.bank || state.data.sec ? 'Nạp file khác' : 'Nạp file FiinPro');
     if (on) {
       $('pr-progress-text').textContent = text;
       $('pr-progress-bar').style.width = Math.round((frac || 0) * 100) + '%';
     }
   }
-  function hasShared() { return KINDS.some((k) => state.data[k] && state.data[k].shared); }
+  function hasShared() { return FILE_KINDS.some((k) => state.data[k] && state.data[k].shared); }
   function nextFrame() { return new Promise((res) => setTimeout(res, 30)); }
 
   function markClass(v) { return v == null ? 'dim' : v >= 7 ? 'up' : v >= 4 ? 'ref' : 'down'; }

@@ -442,7 +442,7 @@
     eq(a.y, 2024); eq(a.q, 0);
   });
 
-  test('Ngân hàng: 2 file ghép theo mã, file công ty chứng khoán bị từ chối', function () {
+  test('Ngân hàng: 2 file ghép theo mã, file công ty chứng khoán nhận riêng, không lẫn vào doanh nghiệp', function () {
     const rows = bankTable([{ symbol: 'AAB', base: bankBase() }]);
     const h = rows[2];
     const cut = (keep) => rows.map((r) => r.filter((_, j) => j < 4 || keep(String(h[j]))));
@@ -452,9 +452,8 @@
     const m = pr.mergeCompanies([a.companies, b.companies]);
     eq(m.length, 1);
     ok(m[0].v.toi && m[0].v.dep && m[0].shares, 'đủ dữ liệu sau khi ghép');
-    let msg = '';
-    try { pr.parseTable([['Mã', 'Sàn', '1. Doanh thu môi giới chứng khoán\nQuý: Hàng năm\nNăm: 2025'], ['SSI', 'HOSE', 1]]); } catch (e) { msg = e.message; }
-    ok(/chứng khoán/.test(msg), msg);
+    const s = pr.parseTable([['Mã', 'Sàn', '1. Doanh thu môi giới chứng khoán\nQuý: Hàng năm\nNăm: 2025'], ['SSI', 'HOSE', 1]]);
+    eq(s.kind, 'sec'); eq(s.partial, true); eq(s.companies[0].v.brok['2025'], 1);
   });
 
   function bankScore(specs, opts, tableOpts) {
