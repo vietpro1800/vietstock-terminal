@@ -669,7 +669,7 @@ window.VST = window.VST || {};
     // Nhãn giá hiện tại.
     const last = bars[n - 1], yl = y(last.close);
     g += '<line class="rp-lastl" x1="0" x2="' + (W - padR) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '"/>';
-    t += '<span class="rp-tagt ' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" style="top:' + top(yl) + ';right:0;width:' + ((padR - 2) / W * 100).toFixed(2) + '%">' + fmt(last.close) + '</span>';
+    t += '<span class="rp-tagt ' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" style="top:' + top(yl) + ';right:0;min-width:' + ((padR - 2) / W * 100).toFixed(2) + '%">' + fmt(last.close) + '</span>';
     // Trục thời gian.
     let ax = '';
     for (let k = 0; k < 6; k++) {
@@ -1095,13 +1095,32 @@ window.VST = window.VST || {};
   }
 
   // Biểu đồ P/E hoặc P/B lịch sử: đường giá trị + trung bình, ±1σ (kiểu Bloomberg trong báo cáo CTCK).
+  // Nhãn trục thời gian không đè nhau: mốc 3 tháng, 6 tháng (MM/YY) rồi 1, 2, 5, 10 năm (YYYY), lấy mức dày nhất còn đủ chỗ.
+  // t = giây UTC từng điểm, X(i) = hoành độ, [x0, x1] = vùng vẽ (đơn vị SVG, chữ 9–10px).
+  function timeTicks(t, X, x0, x1) {
+    const mon = t.map((v) => { const d = new Date((v + 7 * 3600) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); });
+    let out = [];
+    [3, 6, 12, 24, 60, 120].some(function (step) {
+      const w = step < 12 ? 27 : 21; // bề rộng chữ "07/26", "2026"
+      out = [];
+      mon.forEach(function (m, i) {
+        if (i ? Math.floor(m / step) === Math.floor(mon[i - 1] / step) : m % step) return;
+        const y = Math.floor(m / 12), x = X(i);
+        if (x + w / 2 > x1 + 6) return; // sát mép phải, chữ sẽ tràn
+        out.push({ x: Math.max(x, x0 + w / 2 - 6), text: step < 12 ? String(m % 12 + 1).padStart(2, '0') + '/' + String(y).slice(2) : String(y) });
+      });
+      return out.every((k, i) => !i || k.x - out[i - 1].x >= w + 9);
+    });
+    return out;
+  }
   function histSvg(st, label) {
     const W = 360, Hh = 190, L = 34, R = 8, T = 10, B = 24;
     const s = st.series;
     const lo = Math.min(st.lo, st.mean - st.sd), hi = Math.max(st.hi, st.mean + st.sd);
     const pad = (hi - lo) * 0.08 || 1;
     const y0 = lo - pad, y1 = hi + pad;
-    const X = (i) => L + (W - L - R) * i / Math.max(1, s.length - 1);
+    // Hoành độ theo ngày, không theo thứ tự điểm: chuỗi đã rút gọn có chỗ dày chỗ thưa, hai đồ thị cạnh nhau sẽ lệch năm.
+    const X = (i) => L + (W - L - R) * (s[i].t - s[0].t) / Math.max(1, s[s.length - 1].t - s[0].t);
     const Y = (v) => T + (Hh - T - B) * (1 - (v - y0) / (y1 - y0));
     let g = '';
     for (let k = 0; k <= 4; k++) {
@@ -1109,15 +1128,8 @@ window.VST = window.VST || {};
       g += '<line class="rp-h-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>' +
         '<text class="rp-h-ax" x="' + (L - 4) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end">' + fmt(val, val < 10 ? 1 : 0) + '</text>';
     }
-    const months = {};
-    const step = s[s.length - 1].t - s[0].t > 3.2 * 365 * 86400 ? 6 : 3; // nhãn trục: 6 tháng khi chuỗi dài hơn ~3 năm
-    s.forEach(function (p, i) {
-      const d = new Date((p.t + 7 * 3600) * 1000), key = d.getUTCFullYear() * 12 + d.getUTCMonth();
-      if (months[key] == null && d.getUTCMonth() % step === 0) months[key] = i;
-    });
-    Object.keys(months).forEach(function (k) {
-      const i = months[k], d = new Date((s[i].t + 7 * 3600) * 1000);
-      g += '<text class="rp-h-ax" x="' + X(i).toFixed(1) + '" y="' + (Hh - 8) + '" text-anchor="middle">' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCFullYear()).slice(2) + '</text>';
+    timeTicks(s.map((p) => p.t), X, L, W - R).forEach(function (k) {
+      g += '<text class="rp-h-ax rp-h-tx" x="' + k.x.toFixed(1) + '" y="' + (Hh - 8) + '" text-anchor="middle">' + k.text + '</text>';
     });
     const hl = (v, cls) => '<line class="' + cls + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/>';
     g += hl(st.mean + st.sd, 'rp-h-sd') + hl(st.mean - st.sd, 'rp-h-sd') + hl(st.mean, 'rp-h-mean');
@@ -1139,7 +1151,7 @@ window.VST = window.VST || {};
     let h = H2('Định giá lịch sử') + '<p>P/E, P/B của ' + esc(S) + ' theo ngày, từ ' + dateOf(Math.min((h0.pe || h0.pb).from, (h0.pb || h0.pe).from), true) +
       ': giá đóng cửa chia EPS 4 quý gần nhất (LNST cổ đông công ty mẹ) và BVPS cuối kỳ. Số liệu mỗi kỳ chỉ được dùng sau ngày kết thúc kỳ ' + h0.lag +
       ' ngày (giả định thời điểm công bố), số cổ phiếu lấy theo hiện tại.</p>';
-    h += '<div class="rp-cols"><div>' + H2('P/E lịch sử của ' + S) + (h0.pe ? histSvg(h0.pe, 'P/E') : '<p class="rp-muted">Chưa đủ dữ liệu (lợi nhuận âm hoặc thiếu số liệu quý).</p>') +
+    h += '<div class="rp-cols rp-cols-eq"><div>' + H2('P/E lịch sử của ' + S) + (h0.pe ? histSvg(h0.pe, 'P/E') : '<p class="rp-muted">Chưa đủ dữ liệu (lợi nhuận âm hoặc thiếu số liệu quý).</p>') +
       '</div><div class="rp-side">' + H2('P/B lịch sử của ' + S) + (h0.pb ? histSvg(h0.pb, 'P/B') : '<p class="rp-muted">Chưa đủ dữ liệu.</p>') + '</div></div>';
     const rows = [];
     if (h0.pe) rows.push(row('P/E', h0.pe, 1, priceVnd));
