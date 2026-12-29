@@ -1347,6 +1347,11 @@ window.VST = window.VST || {};
     return Math.round(Math.max(PANE_H_MIN, Math.min(Math.max(max, PANE_H_MIN), h0 + dy)));
   }
 
+  // Đồ thị có tối đa 2 chỉ báo khi tính cả của Jarvis. Của người dùng: đếm chỉ báo đang hiện ở khung riêng dưới nến; loại nằm trên nến (đường trung bình, dải băng, hồ sơ khối lượng) và cột khối lượng không đếm.
+  // Trả số chỗ còn lại cho chỉ báo Jarvis (loại nào của Jarvis cũng chiếm một chỗ). Hàm thuần; js/jarvis-layer.js và supabase/functions/vst-mcp/draw.js dùng cùng luật.
+  const STUDY_ROOM = 2, ownPanes = (list) => (list || []).filter((x) => !/^jv_/.test(x.uid) && !x.hidden && !studyOnPrice(x));
+  const jarvisRoom = (list) => Math.max(0, STUDY_ROOM - ownPanes(list).length);
+
   // Chiều cao khung của từng chỉ báo Jarvis (uid 'jv_…'): subs = khung chỉ báo riêng theo thứ tự hiện, now = uid → chiều cao, saved = cỡ người dùng đã kéo. Hàm thuần.
   function jarvisPaneH(subs, now, saved) {
     const mine = subs.filter((x) => !/^jv_/.test(x.uid)), last = mine[mine.length - 1], out = {};
@@ -3730,6 +3735,7 @@ window.VST = window.VST || {};
       this.setStudies(list);
       if (this.opts.onStudiesChange) this.opts.onStudiesChange(this.getStudies());
       this._pushHistory(null, !!edit);
+      if (this.studies.filter((x) => /^jv_/.test(x.uid)).length > jarvisRoom(this.studies)) this._syncJarvisStudies(); // vừa bật thêm chỉ báo của mình: chỉ báo Jarvis nhường chỗ
       this._renderTools();
     }
 
@@ -5339,7 +5345,7 @@ window.VST = window.VST || {};
     _syncJarvisStudies() {
       if (!this.studies || !VST.jarvis) return;
       const J = this._jarvis(), mine = this.studies.filter((x) => !/^jv_/.test(x.uid)), sig = (x) => x.id + JSON.stringify(x.params || {});
-      const add = J && !J.hide ? S.normalizeList(J.studies).filter((x) => !mine.some((m) => !m.hidden && sig(m) === sig(x))) : [];
+      const add = J && !J.hide ? S.normalizeList(J.studies).filter((x) => !mine.some((m) => !m.hidden && sig(m) === sig(x))).slice(0, jarvisRoom(mine)) : []; // người dùng bật đủ 2 thì thôi
       const next = mine.concat(add).slice(0, MAX_STUDIES);
       this._jvOn = add.map((x) => x.uid);
       if (JSON.stringify(next) === JSON.stringify(this.studies)) return;
@@ -6424,7 +6430,7 @@ window.VST = window.VST || {};
 
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, distToPolyline: distToPolyline, dayChange: dayChange, limitBand: limitBand, periodOf: periodOf,
-    volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, jarvisPaneH: jarvisPaneH, relabelPrice: relabelPrice, patchYZoom: patchYZoom,
+    volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, jarvisPaneH: jarvisPaneH, jarvisRoom: jarvisRoom, ownPanes: ownPanes, relabelPrice: relabelPrice, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
 })();
