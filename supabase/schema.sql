@@ -2203,3 +2203,72 @@ revoke execute on function public.jarvis_note(text, text, jsonb, boolean) from p
 revoke execute on function public.jarvis_notes(text, int) from public, anon, authenticated;
 grant execute on function public.jarvis_note(text, text, jsonb, boolean) to service_role;
 grant execute on function public.jarvis_notes(text, int) to service_role;
+
+
+-- 21. Danh mục theo dõi, ghi chú, cảnh báo, chiến lược và bộ lọc của tài khoản quản trị (js/my-sync.js → công cụ MCP cua_toi) --
+-- Bản chép một chiều từ localStorage của từng máy (device = mã ngẫu nhiên của trình duyệt). Chỉ tài khoản quản trị ghi (qua prefs_put) và đọc;
+-- máy chủ MCP chỉ đọc. Không chứa Nhật ký lệnh. Mỗi phần tối đa 200 KB, tối đa 12 phần mỗi máy, giữ 6 máy dùng gần nhất.
+create table if not exists public.user_prefs (
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  device      text not null check (device ~ '^[a-z0-9]{12}$'),
+  key         text not null check (key ~ '^[a-z_]{2,20}$'),
+  label       text not null default '' check (char_length(label) <= 40),
+  body        jsonb not null check (pg_column_size(body) <= 200000),
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, device, key)
+);
+
+comment on table public.user_prefs is 'Danh mục theo dõi, ghi chú, cảnh báo, chiến lược, bộ lọc của quản trị, chép từ từng máy để Jarvis đọc.';
+
+alter table public.user_prefs enable row level security;
+revoke all on public.user_prefs from anon, authenticated;
+grant select, delete on public.user_prefs to authenticated;
+grant select on public.user_prefs to service_role;
+
+drop policy if exists "Quản trị đọc phần của mình" on public.user_prefs;
+create policy "Quản trị đọc phần của mình"
+  on public.user_prefs for select to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_admin()));
+
+drop policy if exists "Quản trị xóa phần của mình" on public.user_prefs;
+create policy "Quản trị xóa phần của mình"
+  on public.user_prefs for delete to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_admin()));
+
+-- p_rows = { phần: nội dung } ; nội dung null = xóa phần đó của máy này.
+create or replace function public.prefs_put(p_device text, p_label text, p_rows jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  u uuid := (select auth.uid());
+  k text;
+  v jsonb;
+begin
+  if u is null or not public.is_admin() then
+    raise exception 'Chỉ dành cho tài khoản quản trị.' using errcode = '42501';
+  end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'object' then
+    raise exception 'Dữ liệu không hợp lệ.';
+  end if;
+  for k, v in select * from jsonb_each(p_rows) loop
+    if v = 'null'::jsonb then
+      delete from public.user_prefs where user_id = u and device = p_device and key = k;
+    else
+      insert into public.user_prefs (user_id, device, key, label, body, updated_at)
+      values (u, p_device, k, coalesce(p_label, ''), v, clock_timestamp())
+      on conflict (user_id, device, key) do update set label = excluded.label, body = excluded.body, updated_at = excluded.updated_at;
+    end if;
+  end loop;
+  if (select count(*) from public.user_prefs where user_id = u and device = p_device) > 12 then
+    raise exception 'Quá nhiều phần.';
+  end if;
+  delete from public.user_prefs where user_id = u and device not in (
+    select x.device from public.user_prefs x where x.user_id = u group by x.device order by max(x.updated_at) desc limit 6);
+end;
+$$;
+
+revoke execute on function public.prefs_put(text, text, jsonb) from public, anon;
+grant execute on function public.prefs_put(text, text, jsonb) to authenticated;

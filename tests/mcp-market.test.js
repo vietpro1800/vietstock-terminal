@@ -4,7 +4,7 @@ const F = require('./mcp-fake.js'), { test, call, eq, ok, near, rejects, shape, 
 const get = async (muc, a) => { const r = shape(await call('thi_truong', Object.assign({ muc }, a))); return r[muc] || (() => { throw new Error('thiếu ' + muc + ': ' + r.thieu.join(' | ')); })(); };
 
 test('mặc định và mọi mục đều có số', async () => {
-  const r = shape(await call('thi_truong')); ['do_rong', 'nhiet_ke', 'nhip', 'noi_bat', 'khoi_ngoai'].forEach((k) => ok(r[k], k));
+  const r = shape(await call('thi_truong')); ['do_rong', 'nhiet_ke', 'nhip', 'noi_bat', 'khoi_ngoai'].forEach((k) => ok(r[k], k)); { const g = r.khoi_ngoai.theo_nganh; ok(g.length && g.every((x) => Math.abs(x.mua_ty - x.ban_ty - x.rong_ty) < 0.21) && g.some((x) => x.mua_ty > 0), JSON.stringify(g)); }
   for (const k of r.cac_muc_khac) await get(k); eq(r.cac_muc_khac.length + 5, K.MARKET_MUC.length);
   await rejects(call('thi_truong', { muc: K.MARKET_MUC.join(',') }), /tối đa 8/); await rejects(call('thi_truong', { muc: 'abc' }), /Các mục/);
 });

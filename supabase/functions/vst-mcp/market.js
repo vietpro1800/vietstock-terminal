@@ -16,7 +16,7 @@
   }); }); };
   const feeling = function (now) { return K.market(now).then(function (m) { return K.memo('fg|' + m.last, 6 * HOUR, async function () { const F = VST.fearGreed, r = F.compute({ index: m.index, store: m.store }), a = F.at(r); return a && { date: a.date, value: a.value, label: a.label, full: r.n[a.index] >= r.components.length }; }); }); };
   const foreignDays = function (now) { return K.lastDay(now).then(function (d) { return K.memo('mfor|' + d.date, 3 * HOUR, async function () { const r = await K.src.foreign.getMarket(20, d.index.map(function (b) { return dk(b.time); }), now); return VST.overview.foreignDays(r.rows, d.index, null, 20); }); }); };
-  const foreignTop = function (date) { return K.memo('mftop|' + date, 3 * HOUR, async function () { const r = await K.src.foreign.getDaySymbols(date), l = Object.keys(r).map(function (s) { return { symbol: s, net: r[s].net }; }).filter(function (x) { return Math.abs(x.net) >= 1e9; }).sort(function (x, y) { return y.net - x.net; }); return { buy: l.filter(function (x) { return x.net > 0; }), sell: l.filter(function (x) { return x.net < 0; }).reverse() }; }); };
+  const foreignTop = function (date) { return K.memo('mftop|' + date, 3 * HOUR, async function () { const r = await K.src.foreign.getDaySymbols(date), l = Object.keys(r).map(function (s) { return { symbol: s, net: r[s].net }; }).filter(function (x) { return Math.abs(x.net) >= 1e9; }).sort(function (x, y) { return y.net - x.net; }); const sec = VST.flow.sectorAgg(Object.keys(r).map(function (s) { const u = VST.universe.info[s]; return { sector: u && u.sector, fBuy: r[s].buyVal, fSell: r[s].sellVal }; })).sort(function (x, y) { return y.net - x.net; }); return { sec: sec, buy: l.filter(function (x) { return x.net > 0; }), sell: l.filter(function (x) { return x.net < 0; }).reverse() }; }); };
   const bars = function (s, n, now) { return K.bars(s, K.addDays(K.vnNow(now).date, -n), now).then(function (l) { return K.closed(l, now); }); };
   const INDEX = ['VNINDEX', 'VN30', 'HNX', 'UPCOM'], ixName = function (s) { const x = (VST.config.priceboard.allIndices || VST.config.priceboard.indices).find(function (i) { return i.symbol === s; }); return x ? x.name.replace(/^UPCoM$/, 'UPCoM-Index') : s; };
 
@@ -73,7 +73,7 @@
   }
   async function mForeign(a, now) {
     const l = await foreignDays(now), z = VST.overview.foreign(l), day = dk(z.last.time), t = await foreignTop(day).catch(function () { return null; }), n = K.count(a.so_dong, 10, 30), f = function (x) { return { ma: x.symbol, rong_ty: ty(x.net) }; };
-    return { phien: day, rong_ty: ty(z.last.net), rong_5_phien_ty: ty(z.sum5), rong_20_phien_ty: ty(z.sum20), so_phien_lien_tiep: z.streak, mua_rong_nhieu_nhat: t ? t.buy.slice(0, n).map(f) : null, ban_rong_nhieu_nhat: t ? t.sell.slice(0, n).map(f) : null, tung_phien: l.map(function (x) { return { ngay: dk(x.time), mua_ty: ty(x.buyVal, 0), ban_ty: ty(x.sellVal, 0), rong_ty: ty(x.net, 0), thieu: x.missing || undefined }; }) };
+    return { phien: day, rong_ty: ty(z.last.net), rong_5_phien_ty: ty(z.sum5), rong_20_phien_ty: ty(z.sum20), so_phien_lien_tiep: z.streak, mua_rong_nhieu_nhat: t ? t.buy.slice(0, n).map(f) : null, ban_rong_nhieu_nhat: t ? t.sell.slice(0, n).map(f) : null, theo_nganh: t ? t.sec.map(function (x) { return { nganh: x.sector, mua_ty: ty(x.fBuy), ban_ty: ty(x.fSell), rong_ty: ty(x.net) }; }) : null, tung_phien: l.map(function (x) { return { ngay: dk(x.time), mua_ty: ty(x.buyVal, 0), ban_ty: ty(x.sellVal, 0), rong_ty: ty(x.net, 0), thieu: x.missing || undefined }; }) };
   }
   const VIEW = { dan_dau: 'top', tang_hang: 'rise', dan_truoc_gia: 'lead', yeu_nhat: 'low' };
   async function mRs(a, now) {
@@ -212,4 +212,6 @@
   { name: 'doc_bao', title: 'Đọc báo', run: read,
     description: 'Tin mới của trang Đọc báo: VnEconomy, CafeF, Vietstock, Investing, Bloomberg, Reuters và tin tổng hợp. Lọc theo chuyên mục, báo, từ khóa (gõ mã thì tin ghi tên công ty cũng ra).',
     inputSchema: K.obj({ chuyen_muc: { type: 'string', enum: Object.keys(CAT), description: 'Chuyên mục' }, bao: str('Mã báo cách nhau dấu phẩy: vneconomy, cafef, vietstock, investing, reuters, bloomberg, crawler'), tu_khoa: str('Từ khóa hoặc mã cổ phiếu'), so_tin: int('Số tin, mặc định 30', 100) }) }]);
+  // Danh sách mục, cho bảng đối chiếu (coverage.json, tests/mcp-coverage.test.js).
+  M.sections = Object.assign(M.sections || {}, { thi_truong: Object.keys(MUC) });
 })(typeof window !== 'undefined' ? window : globalThis);

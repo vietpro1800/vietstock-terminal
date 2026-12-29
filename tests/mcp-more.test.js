@@ -126,6 +126,7 @@ test('dải định giá: bội số, mức giá theo đồng; VN-Index; Vietcap
 });
 test('vĩ mô Việt Nam: tổng quan, chuỗi, kỳ sai; ghi rõ mục chưa có nguồn', async () => {
   const r = await M.call('vi_mo_viet_nam', {}, NOW), x = r.tong_quan.find((y) => /xuất khẩu/i.test(y.chi_tieu)); eq([r.ky, r.ky_moi_nhat], ['2026-11', '2026-11']); ok(x && x.thang != null, JSON.stringify(r.tong_quan)); ok(has(r.thieu, /PMI/)); eq([r.ty_gia_vietcombank.bang[0].ma, r.ty_gia_vietcombank.bang[0].ban, r.cpi_theo_nhom[0].ma_chuoi, r.lai_suat_binh_quan_nam.cho_vay.pct], ['USD', 26300, 'cpi.food', 7]);
+  const u = await M.call('vi_mo_viet_nam', { uoc_tinh: true, dau_doi_pct: 10, ty_gia_doi_pct: 2 }, NOW); eq([u.la_uoc_tinh, u.kich_ban.cpi_them_diem_pct], [true, +VST.macroVn.scenario(10, 2).total.toFixed(2)]); ok(u.nhiet_ke_kinh_te.tung_chi_tieu.length === 5 && /ước tính/.test(u.luu_y[0]));
   const c = await M.call('vi_mo_viet_nam', { chuoi: 'cpi.total.yoy', so_thang: 3 }, NOW); eq(c.gia_tri.map((y) => y.so), [4.9, 5, 5.1]); await rejects(M.call('vi_mo_viet_nam', { chuoi: 'cpi.la' }, NOW), /gần giống.*cpi\.total\.yoy/); await rejects(M.call('vi_mo_viet_nam', { ky: '11/2026' }, NOW), /2026-11/);
 });
 test('vĩ mô thế giới, lịch, hàng hóa: đọc đúng khóa kho của web', async () => {

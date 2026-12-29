@@ -36,16 +36,21 @@
     rows.forEach(function (r) { if (+r.close > 0) p[r.code] = +r.close; });
     return { day: day, p: p };
   }
+  // Điểm vĩ mô, hệ số, giả định định giá: số chủ web chỉnh trên trang (bản chép user_prefs, own.js), chưa có thì mặc định của web.
+  async function tuning() {
+    const t = K.rankTuned ? await K.rankTuned() : null, v = (t && t.v) || {}, s = VST.snowflakeBuild.settings({ getItem: function (k) { return JSON.stringify(/dcf/.test(k) ? v.dcf || {} : v); } });
+    return { luc: t && t.luc, s: s, key: t ? t.luc : '-' };
+  }
   async function scored(id, now) {
-    const d = await pack(), pr = await lastPrices(now), cfg = VST.config.powerrank, c = d[id]; if (!c || !c.length) throw bad('Bộ file đang lưu không có phần ' + (id === 'bank' ? 'ngân hàng' : 'doanh nghiệp') + '.');
-    const own = id === 'bank' ? { ivFactor: cfg.bank.ivFactor, weights: cfg.bank.weights, listedExchanges: cfg.bank.listedExchanges } : { ivFactor: cfg.ivFactor, weights: cfg.weights, excludeSectors: cfg.excludeSectors };
-    const res = await K.memo('pr|score|' + id + '|' + d.at + '|' + pr.day, K.state(pr.day, now) === 'đã chốt phiên' ? 6 * HOUR : 5 * MIN, function () { return VST.powerrank.score(c, Object.assign({ kind: id, prices: pr.p, macro: cfg.macro }, own)); });
-    return { companies: c, res: res, day: pr.day, prices: pr.p, at: d.at };
+    const d = await pack(), pr = await lastPrices(now), cfg = VST.config.powerrank, c = d[id], tn = await tuning(); if (!c || !c.length) throw bad('Bộ file đang lưu không có phần ' + (id === 'bank' ? 'ngân hàng' : 'doanh nghiệp') + '.');
+    const own = id === 'bank' ? { ivFactor: tn.s.ivFactor.bank, weights: cfg.bank.weights, listedExchanges: cfg.bank.listedExchanges } : { ivFactor: tn.s.ivFactor.corp, weights: cfg.weights, excludeSectors: cfg.excludeSectors };
+    const res = await K.memo('pr|score|' + id + '|' + d.at + '|' + pr.day + '|' + tn.key, K.state(pr.day, now) === 'đã chốt phiên' ? 6 * HOUR : 5 * MIN, function () { return VST.powerrank.score(c, Object.assign({ kind: id, prices: pr.p, macro: tn.s.macro }, own)); });
+    return { companies: c, res: res, day: pr.day, prices: pr.p, at: d.at, tn: tn };
   }
   const FMT = { pct: function (v) { return rnd(v * 100, 1); }, bn: function (v) { return K.ty(v); }, x: function (v) { return rnd(v); }, vnd: function (v) { return rnd(v, 0); }, num: function (v) { return rnd(v, 1); } }, UNIT = { pct: '%', bn: 'tỷ đồng', x: 'lần', vnd: 'đồng', num: '' };
   const vnday = function (ms) { return K.iso(ms + 7 * HOUR); };
   const FLAGS = { annualOnly: 'chỉ có số liệu năm', stale: 'báo cáo cũ hơn quý chung của file', noPrice: 'không có giá', noShares: 'thiếu số cổ phiếu', niParentEst: 'lợi nhuận công ty mẹ là ước tính', niEstimated: 'lợi nhuận sau thuế là ước tính' };
-  const NOTE = ['Chấm theo trọng số và điểm vĩ mô mặc định của web. Trọng số, điểm vĩ mô, giả định định giá chỉnh tay trên trang chỉ lưu trong trình duyệt nên không có ở đây, thứ hạng có thể lệch nhẹ so với màn hình.'];
+  const noteOf = function (tn) { return [tn.luc ? 'Điểm vĩ mô, hệ số và giả định định giá theo thiết lập trên trang của chủ web, chép lúc ' + tn.luc + '.' : 'Chấm theo điểm vĩ mô và giả định định giá mặc định của web: chưa có bản chép thiết lập chỉnh tay của chủ web, thứ hạng có thể lệch nhẹ so với màn hình.']; };
   // Các phần sâu của hồ sơ một mã (js/powerrank-profile.js, trang định giá của báo cáo). Bảng số giữ nguyên dòng của web, đổi đơn vị theo ký hiệu f.
   const UN = { pct: ['%', 100, 1], bn: ['tỷ đồng', 1e-9, 1], vnd: ['đồng', 1, 0], x: ['lần', 1, 2], d1: ['', 1, 1], day: ['ngày', 1, 0], pp: ['điểm %', 100, 2], pct2: ['%', 100, 2] };
   const grid = function (cols, rows) { return { ky: cols.map(function (c) { return c.label; }), dong: rows.map(function (r) { const u = UN[r.f] || ['', 1, 2]; return { chi_tieu: r.label, don_vi: u[0] || undefined, so: r.v.map(function (v) { return v == null || !isFinite(v) ? null : rnd(v * u[1], u[2]); }) }; }) }; };
@@ -72,7 +77,7 @@
     if (a.loai && !KINDS[a.loai]) throw bad('loai là doanh_nghiep hoặc ngan_hang.');
     let id = KINDS[a.loai || 'doanh_nghiep'];
     if (s) { const d = await pack(); id = ['bank', 'corp'].find(function (k) { return (d[k] || []).some(function (c) { return c.symbol === s; }); }); if (!id) throw bad('Bộ file FiinPro đang lưu không có mã ' + s + '.'); }
-    const x = await scored(id, now), G = VST.powerrank.MODELS[id].GROUPS, per = x.res.period, base = { loai: id === 'bank' ? 'ngân hàng' : 'doanh nghiệp', phien_gia: x.day, trang_thai_gia: K.state(x.day, now), ky_so_lieu: per.quarter ? 'Q' + per.quarter.q + '/' + per.quarter.y : 'năm ' + per.year, ngay_nap_file: vnday(x.at) };
+    const x = await scored(id, now), NOTE = noteOf(x.tn), G = VST.powerrank.MODELS[id].GROUPS, per = x.res.period, base = { loai: id === 'bank' ? 'ngân hàng' : 'doanh nghiệp', phien_gia: x.day, trang_thai_gia: K.state(x.day, now), ky_so_lieu: per.quarter ? 'Q' + per.quarter.q + '/' + per.quarter.y : 'năm ' + per.year, ngay_nap_file: vnday(x.at) };
     const row = function (r) { return { hang: r.rank, ma: r.symbol, ten: r.name, san: r.exchange, nganh: r.sector, diem: rnd(r.total, 1), hang_trong_nganh: r.sectorRank + '/' + r.sectorCount, diem_nhom: G.reduce(function (o, g) { o[g.label] = rnd(r.groups[g.id], 1); return o; }, {}), gia_dong: r.price ? rnd(r.price * 1000, 0) : null, gia_tri_noi_tai_dong: rnd(r.iv, 0), pe: rnd(r.pe), pb: rnd(r.pb) }; };
     const src = 'File FiinPro chủ web đã nạp, giá VNDirect; cách chấm của trang Xếp hạng cơ bản, web ThảoChi Stock';
     if (!s) {
@@ -92,7 +97,7 @@
     if (!r) { const e = x.res.excluded.find(function (y) { return y.symbol === s; }); throw bad('Mã ' + s + ' có trong file nhưng không được chấm' + (e && e.reason ? ': ' + e.reason : '') + '.'); }
     const co = x.companies.find(function (c) { return c.symbol === s; }), C = VST.config.powerrank, from = K.addDays(K.vnNow(now).date, -C.valuation.priceDays);
     const two = await Promise.all([K.bars(s, from, now), K.bars('VNINDEX', from, now)]).catch(function () { return null; }), bi = two ? VST.valuation.beta(two[0], two[1], C.valuation.beta) : null; if (!bi) miss.push('Beta: không đủ giá, định giá dùng beta = 1');
-    const v = VST.valuation.analyze({ row: r, company: co, companies: x.companies, result: x.res, kind: id, beta: bi && bi.adj, betaInfo: bi, aqCfg: C.assetQuality }, C.valuation), rv = VST.powerrank.review(co, r, x.res, Object.assign({}, C.review, { weights: id === 'bank' ? C.bank.weights : C.weights }));
+    const v = VST.valuation.analyze({ row: r, company: co, companies: x.companies, result: x.res, kind: id, beta: bi && bi.adj, betaInfo: bi, aqCfg: C.assetQuality, overrides: x.tn.s.overrides[s] }, Object.assign({}, C.valuation, x.tn.s.valuation)), rv = VST.powerrank.review(co, r, x.res, Object.assign({}, C.review, { weights: id === 'bank' ? C.bank.weights : C.weights }));
     if (phan !== 'tong_quan') return Object.assign(base, { ma: s, ten: r.name, nganh: r.sector, hang: r.rank + '/' + x.res.rows.length, diem: rnd(r.total, 1), gia_dong: r.price ? rnd(r.price * 1000, 0) : null }, await PHAN[phan][1]({ s: s, v: v, r: r, co: co, x: x, id: id, miss: miss, now: now }), { thieu: miss, luu_y: NOTE, nguon: src });
     const crit = VST.powerrank.MODELS[id].CRITERIA.map(function (c) { const m = r.marks[c.id]; if (!m || m.x == null) { miss.push(c.label); return null; } const f = FMT[c.fmt] || rnd; return { tieu_chi: c.label, nhom: (G.find(function (g) { return g.id === c.group; }) || {}).label, gia_tri: f(m.x), moc_so_sanh: m.base == null ? null : f(m.base), don_vi: UNIT[c.fmt] || undefined, diem: rnd(m.mark, 1) }; }).filter(Boolean);
     return Object.assign(base, { tong_so_ma: x.res.rows.length }, row(r), { ghi_chu_so_lieu: Object.keys(r.flags).filter(function (k) { return r.flags[k] && FLAGS[k]; }).map(function (k) { return FLAGS[k]; }), tieu_chi: crit,
