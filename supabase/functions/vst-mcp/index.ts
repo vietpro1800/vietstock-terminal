@@ -10,7 +10,7 @@
 // Giới hạn lượt gọi đếm trong cơ sở dữ liệu (hàm mcp_check): mỗi phút và mỗi ngày.
 //
 // Giao thức: MCP qua Streamable HTTP, không giữ phiên, trả JSON. Hiểu cả bản cũ (initialize, 2025-03-26 → 2025-11-25) lẫn bản 2026-07-28 (server/discover).
-// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, draw.js, cw.js, web.js, stock.js, market.js, lab.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
+// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, draw.js, cw.js, web.js, stock.js, market.js, lab.js, quant.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/config.js';
@@ -90,6 +90,12 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/us-fund.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/chart-auto-tools.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/chart-auto.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/quant.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/formula.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/quant-parts.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/quant-opt.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/world-facts.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/js/futures-lab.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/data.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/more.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/mine.js';
@@ -100,6 +106,7 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/stock.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/market.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/lab.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/f52e205710c9841a6a001bfa5908a0549e061ed4/supabase/functions/vst-mcp/quant.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';

@@ -75,7 +75,7 @@
   }
   const usDay = function (now) { return new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };
   // Nến cuối của mã ngoài Việt Nam còn đang chạy: coin, vàng theo ngày UTC; Mỹ tới 16 giờ 15 New York; tỷ giá tham chiếu thì luôn đã chốt.
-  const unitOf = function (w) { return w.type === 'fx' ? 'giá: ' + w.symbol.slice(3) + ' cho 1 ' + w.symbol.slice(0, 3) : w.src === 'us' && /index/i.test(w.kind || '') ? 'giá: điểm' : 'giá: USD'; };
+  const unitOf = function (w) { return w.src === 'sjc' ? 'giá: triệu đồng một lượng (tiệm mua vào)' : w.type === 'fx' ? 'giá: ' + w.symbol.slice(3) + ' cho 1 ' + w.symbol.slice(0, 3) : w.src === 'us' && /index/i.test(w.kind || '') ? 'giá: điểm' : 'giá: USD'; };
   function worldLive(w, day, now) {
     if (w.src === 'binance') return day === K.iso(now);
     if (w.src !== 'us') return false;
