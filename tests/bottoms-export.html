@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tính sẵn ngành sau đáy cho MCP · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Tính bằng giá thật (VNDirect, từng mã từ 2013) phần "Đáy thị trường" của Phòng phân tích rồi in ra nội dung supabase/functions/vst-mcp/bottoms-data.js: máy chủ không tải nổi ngần ấy giá trong một lượt gọi.
+       Chạy lại khi VN-Index có đáy mới được xác nhận. Cùng cách tính với js/lab-bottom.js. -->
+  <p id="st">Đang tải…</p>
+  <pre id="out" style="white-space:pre-wrap;font-size:12px"></pre>
+  <script>window.VST = window.VST || {};</script>
+  <script src="../js/config.js?v=20271397"></script>
+  <script src="../js/exchanges.js?v=20271397"></script>
+  <script src="../js/universe.js?v=20271397"></script>
+  <script src="../js/market-clock.js?v=20271397"></script>
+  <script src="../js/data.js?v=20271397"></script>
+  <script src="../js/bottoms.js?v=20271397"></script>
+  <script>
+    (async function () {
+      const B = VST.bottoms, $ = (i) => document.getElementById(i), day = (d) => Math.round(Date.parse(d + 'T00:00:00Z') / 864e5), iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10), pc = (v) => Math.round(v * 1000) / 10;
+      try {
+        const today = VST.ForeignSource.vnToday(), by = {}, end = day(today.date) - (today.closed ? 0 : 1), src = new VST.VndirectSource();
+        (await src.getHistoryRange('VNINDEX', Date.UTC(2000, 0, 1) / 1000, Math.floor(Date.now() / 1000))).forEach((b) => { if (b.close > 0) by[Math.floor((b.time + 7 * 3600) / 86400)] = b.close; });
+        let days = Object.keys(by).map(Number).filter((d) => d <= end).sort((a, b) => a - b), px = days.map((d) => by[d]); const real = days[0];
+        const list = B.symbolsOf(VST.universe), got = await new VST.LongCloseSource().load(list, { last: iso(days[days.length - 1]), onProgress: (d, n) => { $('st').textContent = 'Đang tải giá các mã: ' + d + ' / ' + n; } });
+        const all = await new VST.FundamentalSource().getAllRatios(), caps = [];
+        Object.keys(got.syms).forEach((s) => { const n = all[s] && all[s].shares; if (n > 0 && VST.universe.info[s].exchange === 'hose' && !VST.exchanges.has(s)) caps.push({ rec: got.syms[s], shares: n }); });
+        const back = B.backfill(days, px, caps); let corr = null;
+        if (back && back.corr >= 0.9) { days = back.days.concat(days); px = back.px.concat(px); corr = back.corr; }
+        const syms = {}; Object.keys(got.syms).forEach((s) => { const a = B.align(days, got.syms[s]); syms[s] = { symbol: s, c: a.c, v: a.v, r: B.member(a) }; });
+        const gr = B.groups(VST.universe, false).map((g) => { const l = g.symbols.filter((s) => syms[s]), x = B.groupIndex(l.map((s) => syms[s].r), days.length); return { id: g.id, name: g.name, symbols: l, syms: l.map((s) => syms[s]), px: x.px, count: x.count }; });
+        const sets = {};
+        [20, 15].forEach((q) => {
+          const eps = B.find(px, q / 100, q / 100), aft = eps.map((e) => B.after(gr, px, e, days.length));
+          sets[q] = {
+            tung_day: aft.map((a) => { const o = { dinh: iso(days[a.ep.peak]), day: iso(days[a.ep.low]), da_xac_nhan: !!a.ep.confirmed, vnindex_uoc_tinh: days[a.ep.low] < real, sau: {} }; [20, 60, 120].forEach((N) => { const k = B.ranking(a, N); if (k) o.sau['T+' + N] = { vnindex_pct: pc(k.ref), nganh: k.rows.map((r) => [r.name, pc(r.v), pc(r.ex), Math.round(r.beat * 100), r.n]) }; }); return o; }),
+            gop: [20, 60, 120].reduce((o, N) => { const s = B.afterSummary(aft.filter((a) => a.ep.confirmed), N); o['T+' + N] = { so_day: s.episodes.length, vnindex_trung_vi_pct: s.ref == null ? null : pc(s.ref), do_lap_lai: s.agree == null ? null : Math.round(s.agree * 100) / 100, nganh: s.rows.map((r) => [r.name, pc(r.v), pc(r.ex), r.first, r.beat, r.n]) }; return o; }, {}),
+          };
+        });
+        $('out').textContent = JSON.stringify({ at: iso(days[days.length - 1]), uoc_tinh_truoc: corr ? iso(real) : null, tuong_quan: corr ? Math.round(corr * 1000) / 1000 : null, thieu_ma: got.missing.length, sets: sets });
+        $('st').textContent = 'Hoàn tất';
+      } catch (e) { $('st').textContent = 'Lỗi: ' + (e && e.stack || e); }
+    })();
+  </script>
+</body>
+</html>
