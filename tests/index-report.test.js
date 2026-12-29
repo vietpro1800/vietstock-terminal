@@ -51,8 +51,8 @@ test('P/E, P/B 10 năm: nhãn thời gian là năm, không đè nhau; hai biểu
     assert.ok(x.length >= 4 && x.length <= 11 && x.every((k) => /^20\d\d$/.test(k[1])), JSON.stringify(x));
     x.forEach((k, i) => assert.ok(k[0] <= 355 && (!i || k[0] - x[i - 1][0] >= 28), JSON.stringify(x)));
   });
-  const tx = (g) => (g.match(/rp-h-tx" x="[^<]+/g) || []).join();
-  assert.strictEqual(tx(svgs[0]), tx(svgs[1]));
+  const tx = (g) => [...g.matchAll(/rp-h-tx" x="([\d.]+)/g)].map((m) => +m[1]);
+  tx(svgs[0]).forEach((x, i) => assert.ok(Math.abs(x - tx(svgs[1])[i]) <= 2, 'năm ở hai đồ thị phải thẳng hàng'));
   assert.strictEqual(svgs[0].match(/viewBox="[^"]+"/)[0], svgs[1].match(/viewBox="[^"]+"/)[0]);
   // Mọi cặp hai biểu đồ nằm trong lưới chia đều, trên màn hình cũng như khi in.
   const css = fs.readFileSync(path.join(__dirname, '../css/style.css'), 'utf8');

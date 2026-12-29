@@ -5280,7 +5280,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-table small { font-size: 10.5px; }
 .rp-strategy td { padding: 10px 8px; vertical-align: middle; text-align: justify; }
 .rp-strategy tr:first-child td { border-top: 1px solid var(--rp-line); }
-.rp-strategy .rp-tag { width: 62px; text-align: center; font-weight: 800; font-size: 15px; border-right: 1px solid var(--rp-line); }
+.rp-strategy .rp-tag { width: 62px; white-space: nowrap; text-align: center; font-weight: 800; font-size: 15px; border-right: 1px solid var(--rp-line); }
 .rp-strategy .rp-tag.rp-dn { color: var(--rp-sell); }
 .rp-ind .rp-act { font-weight: 800; font-size: 12px; }
 .rp-ind .rp-act.rp-dn, .rp-trend .rp-dn { color: var(--rp-sell); }
