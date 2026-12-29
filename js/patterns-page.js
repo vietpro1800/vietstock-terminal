@@ -85,7 +85,8 @@ VST.auth.guard().then(function (ctx) {
     rows: [], bySym: {}, cols: {}, failed: [], stats: null, statsLive: false,
     run: 0, loading: false, loaded: new Set(), loadedAt: 0,
     back: 0, cut: null, // nhìn lại ngày cũ: số phiên lùi và ngày cắt (ngày thứ mấy từ 1970)
-    list: [], shown: 0, sel: null, selHit: null, selPat: null, own: {},
+    all: [], list: [], shown: 0, q: '', pq: '', // all: mọi mã khớp bộ lọc; list: phần đang hiện (có ô tìm q); pq: ô tìm mẫu
+    sel: null, selHit: null, selPat: null, own: {},
   };
   if (state.preset) applyPreset(state.preset, true);
   if (!state.ids.size) USABLE.forEach((p) => state.ids.add(p.id));
@@ -124,7 +125,45 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
   }
 
+  // Tìm mẫu trong bộ lọc: chỉ ẩn / hiện, không đụng tới các mẫu đã tích. Xóa ô tìm thì các nhóm đóng mở như trước khi tìm.
+  function findPats() {
+    const box = $('ptn-groups'), on = !!state.pq.trim(), ids = P.findPatterns(state.pq, USABLE, (p) => T(p.label)), first = on && !box.classList.contains('finding');
+    box.classList.toggle('finding', on);
+    box.querySelectorAll('.ptn-pat').forEach((el) => { el.hidden = on && !ids.has(el.querySelector('[data-pat]').dataset.pat); });
+    box.querySelectorAll('.ptn-group').forEach(function (g) {
+      if (first) g.dataset.open = g.open ? '1' : '';
+      g.hidden = on && !g.querySelector('.ptn-pat:not([hidden])');
+      if (on) g.open = !g.hidden; else if (g.dataset.open !== undefined) { g.open = !!g.dataset.open; delete g.dataset.open; }
+    });
+    $('ptn-pq-note').hidden = !on;
+    $('ptn-pq-note').textContent = !on ? '' : ids.size ? ids.size + ' mẫu khớp. Các mẫu đã tích khác vẫn giữ nguyên.' : 'Không có mẫu nào tên như vậy.';
+  }
+
+  // Nút kính lúp: bấm mở ô tìm, bấm lần nữa (hoặc Esc) thì xóa chữ và gấp lại.
+  function finder(btn, input, key, apply, enter) {
+    const b = $(btn), el = $(input);
+    const toggle = function (open) {
+      el.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
+      if (open) el.focus(); else if (state[key]) { el.value = state[key] = ''; apply(); }
+    };
+    b.addEventListener('click', () => toggle(el.hidden));
+    el.addEventListener('input', function () { if (state[key] === el.value) return; state[key] = el.value; apply(); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggle(false); b.focus(); }
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); el.blur(); if (enter) enter(); }
+    });
+    return toggle;
+  }
+  let closeFind = null;
+
   function bind() {
+    finder('ptn-pq-btn', 'ptn-pq', 'pq', findPats);
+    closeFind = finder('ptn-rq-btn', 'ptn-rq', 'q', function () {
+      if (state.q && !MK && VST.companyNames) VST.companyNames.load().then(() => { if (state.q && !state.list.length) show(); }, () => {});
+      $('ptn-pane-scan').scrollTop = 0;
+      show();
+    }, () => { if (state.q.trim() && state.list.length) openSymbol(state.list[0].row.s, null, true); });
     $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
     $('ptn-form').addEventListener('submit', (e) => e.preventDefault());
     $('ptn-toggle').addEventListener('click', function () { // điện thoại: mở / gấp phần lọc chi tiết
@@ -307,6 +346,8 @@ VST.auth.guard().then(function (ctx) {
     $('ptn-pane-sim').hidden = t !== 'sim';
     $('ptn-view').hidden = t !== 'scan';
     $('ptn-export').hidden = t !== 'scan';
+    $('ptn-rq-btn').hidden = t !== 'scan';
+    $('ptn-rq').hidden = t !== 'scan' || $('ptn-rq-btn').getAttribute('aria-expanded') !== 'true';
     if (t === 'stats') { renderStats(); if (!state.selPat) emptyDetail(); }
     if (t === 'sim') simView().show();
     summary();
@@ -549,15 +590,22 @@ VST.auth.guard().then(function (ctx) {
   };
 
   function render(keep) {
-    state.list = P.filterRows(state.rows, filter(), state.stats, mc.scale);
+    state.all = P.filterRows(state.rows, filter(), state.stats, mc.scale);
     const get = SORTS[state.sort.key] || SORTS.score, dir = state.sort.dir;
-    state.list.sort(function (a, b) {
+    state.all.sort(function (a, b) {
       const x = get(a), y = get(b);
       if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
       const c = typeof x === 'string' ? x.localeCompare(y, 'vi') : x - y;
       return dir * c || b.score - a.score || b.row.ctx.value20 - a.row.ctx.value20;
     });
     counts();
+    show(keep);
+  }
+
+  // Vẽ phần khớp ô tìm của danh sách đã lọc (gõ tới đâu vẽ tới đó, không lọc lại cả thị trường).
+  function show(keep) {
+    state.list = P.findRows(state.all, state.q, { symbol: display, patterns: USABLE, label: (p) => T(p.label),
+      name: (s) => (MK ? nameOf(s) + ' ' + (usSector[s] || '') : ((VST.companyNames && VST.companyNames.get(s)) || '') + ' ' + nameOf(s)) });
     summary();
     backNote();
     $('ptn-export').disabled = !state.list.length;
@@ -572,6 +620,7 @@ VST.auth.guard().then(function (ctx) {
       // Chưa quét được mã nào (tải nến lỗi hết): nói đúng lý do thay vì gợi ý nới bộ lọc.
       const msg = state.loading ? 'Đang quét, kết quả sẽ hiện dần…'
         : !state.rows.length && state.failed.length ? 'Chưa tải được giá nến nên chưa quét được mã nào. Bấm "Tải lại" để thử lại.'
+          : state.all.length ? noFind()
           : 'Không có mã nào khớp bộ lọc. Thử nới số ' + T('phiên') + ', hạ điểm tin cậy hoặc chọn thêm mẫu.';
       if (state.view === 'table') $('ptn-tbody').innerHTML = '<tr><td colspan="9" class="ptn-empty">' + msg + '</td></tr>';
       else $('ptn-cards').innerHTML = '<p class="ptn-empty">' + msg + '</p>';
@@ -582,6 +631,12 @@ VST.auth.guard().then(function (ctx) {
       if (state.list.length && window.matchMedia && window.matchMedia('(min-width: 1200px)').matches && state.tab === 'scan') openSymbol(state.list[0].row.s, null, false);
       else emptyDetail();
     } else if (state.sel && !state.loading) renderDetail();
+  }
+
+  // Ô tìm không ra: mã có quét nhưng bị bộ lọc loại thì nói rõ, vì người tìm dễ tưởng trang thiếu mã.
+  function noFind() {
+    const q = state.q.trim(), r = state.rows.find((x) => display(x.s).toLowerCase() === q.toLowerCase());
+    return r ? 'Mã ' + esc(display(r.s)) + ' đã được quét nhưng không có mẫu nào khớp bộ lọc đang chọn.' : 'Không thấy “' + esc(q) + '” trong ' + state.all.length + ' mã đang lọc.';
   }
 
   // Số mã theo từng mẫu với các điều kiện khác giữ nguyên (không phụ thuộc mẫu đang chọn).
@@ -606,7 +661,7 @@ VST.auth.guard().then(function (ctx) {
     const up = state.list.filter((x) => x.best.hit.dir > 0).length;
     const last = state.rows.reduce((t, r) => Math.max(t, r.ctx.time), 0);
     const live = isW() ? Date.now() / 86400000 - last / 86400 < 4.6 : !MK && VST.DailyBarCache && VST.DailyBarCache.live(Date.now());
-    el.innerHTML = T(['<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
+    el.innerHTML = T([state.q.trim() ? 'Tìm “' + esc(state.q.trim()) + '”: <b>' + state.list.length + '</b> trong ' + state.all.length + ' mã' : '<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
       'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', state.statsLive && state.stats.regime && state.stats.regime.share != null ? num(state.stats.regime.share * 100, 0) + '% mã trên MA50' : '', last && !state.back ? 'dữ liệu đến ' + date(last) : '',
       live && !state.back ? (isW() ? 'tuần này chưa đóng, tín hiệu có thể đổi tới cuối tuần' : 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa') : ''].filter(Boolean).join(' · '));
   }
@@ -677,7 +732,7 @@ VST.auth.guard().then(function (ctx) {
     if (el.hidden) return;
     if (state.cut == null) { el.innerHTML = 'Đang quét lại…'; return; }
     const mean = (l) => l.reduce((a, v) => a + v, 0) / l.length;
-    const mine = state.list.filter((x) => x.best.hit.dir > 0 && !x.best.hit.forming).map((x) => afterOf(x.row.s, x.best.hit)).filter(Boolean).map((q) => q.ret);
+    const mine = state.all.filter((x) => x.best.hit.dir > 0 && !x.best.hit.forming).map((x) => afterOf(x.row.s, x.best.hit)).filter(Boolean).map((q) => q.ret);
     const all = state.rows.filter((r) => !state.liq || r.ctx.value20 >= state.liq * UNIT).map((r) => afterOf(r.s, null)).filter(Boolean).map((q) => q.ret);
     const a = mine.length ? mean(mine) : null, b = all.length ? mean(all) : null;
     el.innerHTML = 'Xem như đang ở ' + (isW() ? 'tuần từ ' : 'ngày ') + '<b>' + dayText(state.cut) + '</b>, trang không biết gì về các phiên sau đó. ' +
@@ -701,7 +756,7 @@ VST.auth.guard().then(function (ctx) {
     const r = state.bySym[sym];
     if (!r) return [];
     const all = P.filterRows([r], { ids: null, within: cfg.keep, forming: true, signals: true }, state.stats, mc.scale)[0];
-    const mine = state.list.find((x) => x.row.s === sym);
+    const mine = state.list.find((x) => x.row.s === sym) || state.all.find((x) => x.row.s === sym);
     const list = mine ? mine.hits.slice() : [];
     (all ? all.hits : []).forEach((q) => { if (!list.some((y) => y.hit === q.hit)) list.push(q); });
     // Cùng một mẫu báo nhiều lần thì giữ lần đứng trước (khớp bộ lọc, điểm cao hơn).
@@ -895,6 +950,7 @@ VST.auth.guard().then(function (ctx) {
       state.ids = new Set([state.selPat]); state.preset = null; state.selPat = null; state.onlyForming = false; state.forming = true; state.edge = false; state.conf = 0;
       if (state.within < 5) state.within = 5;
       $('ptn-detail').classList.remove('open');
+      closeFind(false);
       setTab('scan'); changed();
     }
   }

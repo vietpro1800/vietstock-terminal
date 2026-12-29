@@ -329,5 +329,25 @@ test('bộ lọc tự lưu: dọn dữ liệu lạ, trùng tên ghi đè, xóa; 
   k = P.seen(k, 103); if (k.prev !== 100) throw new Error('giữ mốc');
 });
 
+test('ô tìm mẫu hình: có dấu, không dấu, tên tiếng Anh, số, gõ dở', function () {
+  const f = (q) => Array.from(P.findPatterns(q)).sort().join(), is = (q, want) => { if (f(q) !== want.split(',').sort().join()) throw new Error(q + ' → ' + f(q)); };
+  is('cốc tay', 'cupHandle'); is('coc tay', 'cupHandle'); is('CUP', 'cupHandle'); is('cờ', 'bullFlag,highFlag,bearFlag'); is('double bottom', 'dblBottom'); is('2 đáy', 'dblBottom'); is('hai đay', 'dblBottom');
+  is('sao mai', 'morningStar'); is('200', 'golden,above200,death,below200'); is('xyz', '');
+  if (P.findPatterns('  ').size !== P.LIST.length) throw new Error('ô trống phải ra mọi mẫu');
+  P.LIST.forEach((p) => { if (!P.findPatterns(p.label).has(p.id)) throw new Error('gõ đúng tên mà không ra: ' + p.label); });
+  if (!P.findPatterns('vượt đỉnh 20 tuần', null, (p) => p.label.replace('phiên', 'tuần')).has('brk20v')) throw new Error('tên theo khung tuần');
+});
+
+test('ô tìm trong danh sách mã: mã trước, mẫu được tìm thành mẫu chính, rồi tới tên công ty', function () {
+  const h = (id, score) => ({ hit: { id: id }, score: score, parts: {} }), row = (s, hits) => ({ row: { s: s }, hits: hits, best: hits[0], score: hits[0].score });
+  const list = [row('SSI', [h('vcp', 90), h('cupHandle', 60)]), row('HPG', [h('hammer', 80)]), row('HPX', [h('cupHandle', 70)]), row('VHC', [h('vcp', 50)])];
+  const names = { HPG: 'Tập đoàn Hòa Phát', SSI: 'Chứng khoán SSI', HPX: 'Đầu tư Hải Phát', VHC: 'Vĩnh Hoàn' }, o = { symbol: (s) => s, name: (s) => names[s] };
+  const g = (q) => P.findRows(list, q, o).map((x) => x.row.s).join();
+  const is = (q, want) => { if (g(q) !== want) throw new Error(q + ' → ' + g(q)); };
+  is('', 'SSI,HPG,HPX,VHC'); is('hpg', 'HPG'); is('hp', 'HPG,HPX'); is('hc', 'VHC'); is('cốc tay cầm', 'SSI,HPX'); is('hòa phát', 'HPG'); is('hoa phat', 'HPG'); is('vh', 'VHC'); is('zzz', '');
+  const x = P.findRows(list, 'coc tay cam', o)[0];
+  if (x.best.hit.id !== 'cupHandle' || x.score !== 60 || x.hits.length !== 2 || list[0].best.hit.id !== 'vcp') throw new Error('mẫu chính của dòng');
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

@@ -22,6 +22,8 @@ module.exports = function (html) {
       return this.tag === 'textarea' ? this.textContent : this.attrs.value || '';
     }
     set value(v) { v = String(v); this.val = this.tag === 'select' && !this.querySelectorAll('option').some((o) => o.attrs.value === v) ? '' : v; }
+    get options() { return this.querySelectorAll('option'); }
+    insertAdjacentHTML(at, h) { if (at !== 'beforeend') throw new Error('mini-dom chỉ có beforeend'); parse(String(h)).forEach((k) => { k.parentElement = this; this.kids.push(k); }); }
     get selectedOptions() { return this.querySelectorAll('option').filter((o) => (o.attrs.value || '') === this.value).slice(0, 1); }
     get elements() { const o = {}; this.querySelectorAll('input, select, textarea').forEach((e) => { if (e.name) o[e.name] = e; }); return o; }
     get dataset() { return new Proxy(this.attrs, { get: (t, k) => t['data-' + dash(String(k))], set: (t, k, v) => { t['data-' + dash(k)] = String(v); return true; }, deleteProperty: (t, k) => delete t['data-' + dash(k)] }); }
@@ -50,7 +52,7 @@ module.exports = function (html) {
       if (b && b.attrs.type === 'submit') { const f = b.closest('form'); if (f) f.dispatch('submit'); }
     }
     type(v) { this.value = v; this.dispatch('input'); this.dispatch('change'); }
-    focus() { doc.activeElement = this; } scrollIntoView() {} getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
+    focus() { doc.activeElement = this; } blur() { doc.activeElement = null; } scrollIntoView() {} getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
   }
   function simple(n, s) {
     const re = /^([a-z][a-z0-9]*)?((?:[#.][\w-]+|\[[^\]]+\]|:not\([^)]+\))*)$/i.exec(s);

@@ -33,6 +33,18 @@
 .ptn-check input, .ptn-pat input, .ptn-ghead input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
 .ptn-range { width: 100%; height: 28px; accent-color: var(--accent); }
 
+/* Nút kính lúp + ô tìm: ở danh sách mẫu và ở danh sách mã */
+.ptn-find-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--text-dim); cursor: pointer; }
+.ptn-find-btn:hover { color: var(--text); background: var(--bg-hover); }
+.ptn-find-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.ptn-find-btn[aria-expanded="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.ptn-pick { display: grid; gap: 6px; }
+.ptn-pick-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: 12px; color: var(--text-dim); }
+.ptn-q-note { margin: 0; font-size: var(--fs-sm); line-height: 1.5; }
+.ptn-rq { margin-top: var(--sp-2); }
+/* Đang tìm: nhóm có mẫu khớp mở sẵn; ô tích cả nhóm tạm ẩn vì nó đổi cả những mẫu đang không hiện. */
+.ptn-groups.finding .ptn-ghead { display: none; }
+
 /* Danh mục mẫu theo nhóm */
 .ptn-groups { display: grid; gap: 6px; }
 .ptn-group { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }
@@ -55,6 +67,7 @@
 .ptn-tabs { flex: 1 1 260px; max-width: 360px; }
 .ptn-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ptn-tools .btn { min-height: 40px; }
+@media (max-width: 399px) { .ptn-tools { gap: 4px; } .ptn-tools .btn { padding: 0 8px; } } /* đủ chỗ cho kính lúp trên một hàng */
 .ptn-summary { margin: var(--sp-2) 0; font-size: var(--fs-sm); }
 .ptn-summary b { color: var(--text); }
 .ptn-progress { display: grid; gap: 6px; margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
