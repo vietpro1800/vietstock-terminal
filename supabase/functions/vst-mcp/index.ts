@@ -10,7 +10,7 @@
 // Giới hạn lượt gọi đếm trong cơ sở dữ liệu (hàm mcp_check): mỗi phút và mỗi ngày.
 //
 // Giao thức: MCP qua Streamable HTTP, không giữ phiên, trả JSON. Hiểu cả bản cũ (initialize, 2025-03-26 → 2025-11-25) lẫn bản 2026-07-28 (server/discover).
-// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, draw.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
+// Số liệu và công cụ nằm ở data.js, more.js, mine.js, scan.js, draw.js, cw.js, ghim theo mã commit REV cùng các file js/ của web (đổi data.js: đổi REV rồi triển khai lại; kiểm thử: node tests/mcp-fn.test.js).
 // Triển khai với --no-verify-jwt (hàm tự kiểm mã).
 import './shim.ts';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/config.js';
@@ -37,16 +37,21 @@ import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dc
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/paper.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/scan.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/jarvis-view.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/warrants.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/warrants-data.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/futures.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/js/cw-bulletin.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/data.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/more.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/mine.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/scan.js';
 import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/draw.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/729c0dcd3e042d5c3d64d31a21a7af98a56e2f51/supabase/functions/vst-mcp/cw.js';
 
 const M = (globalThis as any).VST.mcp;
 const BASE = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '3.2.0' };
+const INFO = { name: 'thaochi-stock', title: 'ThảoChi Stock', version: '3.3.0' };
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], MODERN = '2026-07-28';
 const ORIGINS = ['https://claude.ai', 'https://claude.com'];
 const KEY = /^tc[0-9a-f]{48}$/;
