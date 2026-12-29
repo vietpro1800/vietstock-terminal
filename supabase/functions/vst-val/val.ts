@@ -27,3 +27,20 @@ export function parseIndexSeries(json: any): [string, number][] {
   }
   return [...by.keys()].sort().map((d) => [d, by.get(d)!]);
 }
+
+// Giao dịch nội bộ (company/<mã>/insider-transaction): giữ đúng tên trường của nguồn, bỏ trường không dùng; js/insider.js iqRow đọc tiếp.
+const DEAL = ['publicDate', 'startDate', 'endDate', 'actionTypeCode', 'tradeStatusVi', 'shareRegister', 'shareAcquire', 'shareBeforeTrade', 'shareAfterTrade', 'ownershipAfterTrade', 'traderNameVi', 'traderOrganNameVi', 'traderPositionVi', 'roleNameVi', 'relativeNameVi'];
+export function parseDeals(j: any): Record<string, unknown>[] {
+  const l = j && j.data && Array.isArray(j.data.content) ? j.data.content : null;
+  if (!l) throw new Error('vietcap: deals');
+  return l.filter((r: any) => r && /^\d{4}-\d\d-\d\d/.test(String(r.publicDate))).map((r: any) => {
+    const o: Record<string, unknown> = {};
+    for (const k of DEAL) if (r[k] != null && r[k] !== '') o[k] = r[k];
+    return o;
+  });
+}
+// "HPG,VCB" → danh sách mã hợp lệ, không trùng, tối đa max; sai định dạng → null.
+export function dealSymbols(q: string, max: number): string[] | null {
+  const l = [...new Set(q.toUpperCase().split(',').map((s) => s.trim()).filter(Boolean))];
+  return l.length && l.length <= max && l.every((s) => /^[A-Z0-9]{3}$/.test(s)) ? l : null;
+}

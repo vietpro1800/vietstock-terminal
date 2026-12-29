@@ -78,5 +78,35 @@ test('đang nắm: quy đổi theo lần chia cổ phiếu, lấy số mới tro
   eq(l.map((h) => [h.n, h.q, h.p == null ? null : +h.p.toFixed(1), h.est || 0, h.src || 0]), [['Trần Đình Long', 2178000000, 25.8, 1, 0], ['Quỹ C', 500, 6, 0, 1], ['Lê B', 40, 0.4, 0, 1]]);
 });
 test('đợt đăng ký đang ở đâu', () => { const o = { k: 'reg', f: '2026-12-29', z: '2027-01-20' }; eq([I.phase(o, '2026-12-27'), I.phase(o, '2027-01-05'), I.phase(o, '2027-01-21'), I.phase({ k: 'done', z: '2026-01-01' }, '2026-12-27')], ['wait', 'on', 'end', '']); });
+// ---- Số của HOSE từ bảng Vietcap (dòng mẫu chép từ nguồn 29/12/2026) ----
+const H = (title, x) => I.parse(rec(DONE, title, 'Tệp đính kèm', Object.assign({ newsSource: 'HOSE', tagCodes: title.slice(0, 3) }, x)));
+const IQ = (x) => Object.assign({ publicDate: '2026-12-24T00:00:00', startDate: '2026-11-25T00:00:00', endDate: '2026-12-22T00:00:00', actionTypeCode: 'S', tradeStatusVi: 'Đã thực hiện xong', shareRegister: 108468, shareAcquire: -108468, shareBeforeTrade: 4465468, shareAfterTrade: 4357000, ownershipAfterTrade: 0.0015, traderNameVi: 'Nguyễn Tuấn Cường' }, x);
+test('HOSE: điền số đúng người, đúng loại, đúng ngày; không sửa danh sách cũ', () => {
+  const o = H('SSB: Báo cáo kết quả giao dịch cổ phiếu của Người nội bộ Nguyễn Tuấn Cường'); eq([o.need, o.x], [1, 'HOSE']); eq(I.lacking([o, o]), ['SSB']);
+  const l = I.fill([o], { SSB: [IQ()] }); eq([l[0].side, l[0].reg, l[0].did, l[0].a, l[0].b, l[0].bp, l[0].need, l[0].src, l[0].odd], ['sell', 108468, 108468, 4465468, 4357000, 0.15, undefined, 'iq', undefined]); eq(o.need, 1);
+  [{ publicDate: '2026-12-10T00:00:00' }, { traderNameVi: 'Nguyễn Tuấn' }, { traderNameVi: 'Nguyễn Tuấn Cường Em' }, { tradeStatusVi: 'Đăng ký' }].forEach((x) => eq(I.fill([o], { SSB: [IQ(x)] })[0].need, 1, JSON.stringify(x)));
+  eq(I.fill([o], {})[0].need, 1); eq(I.fill([o], { SSB: [] })[0].need, 1);
+});
+test('HOSE: số 0 của nguồn là thiếu, trừ khi trước bằng sau', () => {
+  eq(I.iqRow(IQ({ shareAcquire: 0, shareAfterTrade: 0 })), null); eq(I.iqRow(IQ({ shareAcquire: 0, shareBeforeTrade: 0, shareAfterTrade: 0 })), null);
+  eq(I.iqRow(IQ({ shareAcquire: 0, shareAfterTrade: 4465468 })).did, 0); eq(I.iqRow(IQ({ actionTypeCode: '' })), null); eq(I.iqRow(null), null);
+  const r = I.iqRow(IQ({ shareAfterTrade: 0, ownershipAfterTrade: 0 })); eq([r.did, r.a, r.b], [108468, 4465468, undefined]);
+});
+test('HOSE: công bố nhiều người thì tách từng người, người chưa có số vẫn để thiếu', () => {
+  const o = H('ABC: Báo cáo kết quả giao dịch cổ phiếu của người nội bộ - Lê Văn An, Trần Thị Bình'); eq(o.who, 'Lê Văn An, Trần Thị Bình');
+  const l = I.fill([o], { ABC: [IQ({ traderNameVi: 'Lê Văn An' })] }); eq(l.map((x) => [x.who, x.did, x.need]), [['Lê Văn An', 108468, undefined], ['Trần Thị Bình', undefined, 1]]);
+});
+test('HOSE: hai công bố gần ngày của một người không dùng chung một dòng; vừa mua vừa bán thì đủ hai dòng', () => {
+  const o = H('ABC: Báo cáo kết quả giao dịch cổ phiếu của người nội bộ - Lê Văn An'), p = Object.assign({}, o, { id: '2', d: '2026-12-23' }), r = IQ({ traderNameVi: 'Lê Văn An', publicDate: '2026-12-25' });
+  eq(I.fill([o, p], { ABC: [r] }).map((x) => [x.d, x.did]), [['2026-12-25', 108468], ['2026-12-23', undefined]]);
+  const buy = Object.assign({}, r, { actionTypeCode: 'B', shareAcquire: 500, shareBeforeTrade: 100, shareAfterTrade: 600 });
+  eq(I.fill([o], { ABC: [r, r, buy] }).map((x) => [x.side, x.did]), [['sell', 108468], ['buy', 500]]);
+  eq(I.fill([o, Object.assign({}, o, { id: '3' })], { ABC: [r, buy] }).map((x) => x.need), [1, 1]);
+});
+test('HOSE: tổ chức viết khác dạng vẫn khớp, vợ chồng ghi rõ của ai', () => {
+  const o = H('NVL: Báo cáo kết quả giao dịch cổ phiếu của Công ty Cổ phần Diamond Properties - Người có liên quan');
+  eq(I.fill([o], { NVL: [IQ({ traderNameVi: '', traderOrganNameVi: 'CTCP Diamond Properties' })] })[0].did, 108468);
+  const r = I.iqRow(IQ({ roleNameVi: 'Vợ Ngô Hà Bắc', relativeNameVi: 'Ngô Hà Bắc' })); eq([r.rel, r.via], ['Vợ', 'Ngô Hà Bắc']);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

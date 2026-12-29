@@ -2,7 +2,8 @@
 // Nguồn: API finfo VNDirect (2 tên miền, CORS mở) /v4/news, newsType investor_trans_register (đăng ký) và investor_transaction (kết quả, đổi sở hữu),
 //   và /v4/shareholders (đang nắm bao nhiêu, chức vụ, quan hệ).
 //   HNX, UPCoM: nội dung công bố là chữ, đọc được đủ số. HOSE: số nằm trong tệp PDF quét ảnh, chữ chỉ có tên người và loại công bố → need = true,
-//   web không đoán số, chỉ dẫn tới công bố gốc và lấy "đang nắm" từ /v4/shareholders.
+//   web không đoán số: fill(công bố, { mã: [bản ghi Vietcap IQ] }) điền số từ bảng giao dịch nội bộ Vietcap IQ (company/<mã>/insider-transaction, máy chủ gọi hộ vì
+//   nguồn không mở CORS: VST.InsiderNumberSource ở data.js), ghép theo mã, loại, tên người, ngày; src = 'iq'. Nguồn này chậm khoảng một phiên nên công bố mới nhất vẫn có thể thiếu.
 //   parse(bản ghi) → { id, d: 'YYYY-MM-DD', t, s: mã, x: sàn, k: 'reg' | 'done' | 'own', side: 'buy' | 'sell' | 'both' | null, who, org, role, rel, via,
 //                      reg, did, a: trước, ap, b: sau, bp (%), f: từ ngày, z: đến ngày, how, why, turn: 'in' | 'out', kind: 'in' | 'rel' | 'big' | 'co' | 'fund', need, url, title }
 //   phase(o) đợt đăng ký đang ở đâu; mergeHolders(cổ đông, công bố, sự kiện chia) → danh sách đang nắm đã quy đổi.
@@ -159,6 +160,57 @@
     return z;
   }
 
+  // ---- Số của HOSE từ Vietcap IQ ----
+  // Một dòng insider-transaction → { d, k: 'reg' | 'done', side, who, org, role, rel, via, reg, did, a, b, bp, f, z }. Nguồn ghi 0 khi không có số → null.
+  const bare = function (n) { return nameKey(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/^(?:ctcp|tnhh|ong|ba|quy) /, ''); };
+  function iqRow(x) {
+    const num = function (v) { return v != null && isFinite(+v) ? Math.round(+v) : 0; }, d10 = function (v) { return /^\d{4}-\d\d-\d\d/.test(String(v || '')) ? String(v).slice(0, 10) : null; };
+    const d = d10(x && x.publicDate), side = x && x.actionTypeCode === 'B' ? 'buy' : x && x.actionTypeCode === 'S' ? 'sell' : null; if (!d || !side) return null;
+    const reg = num(x.shareRegister), q = Math.abs(num(x.shareAcquire)), a = num(x.shareBeforeTrade), b = num(x.shareAfterTrade), isReg = /^đăng k/i.test(clean(x.tradeStatusVi)), pct = +x.ownershipAfterTrade > 0 ? +(x.ownershipAfterTrade * 100).toFixed(4) : null;
+    const o = { d: d, k: isReg ? 'reg' : 'done', side: side, who: clean(x.traderOrganNameVi || x.traderNameVi), f: d10(x.startDate), z: d10(x.endDate) }; if (!o.who) return null;
+    if (x.traderOrganNameVi) o.org = 1; if (clean(x.traderPositionVi)) o.role = clean(x.traderPositionVi).replace(/\//g, ', ');
+    const via = clean(x.relativeNameVi), role = clean(x.roleNameVi); if (via && role !== via && role.slice(-via.length) === via) { o.via = via; o.rel = clean(role.slice(0, -via.length)); }
+    if (reg > 0) o.reg = reg; if (a > 0) o.a = a;
+    if (isReg) return reg > 0 ? o : null;
+    // Đã xong: lượng bằng 0 chỉ tin khi có đăng ký và số trước bằng số sau (không mua / bán được cổ phiếu nào); còn lại coi như nguồn thiếu.
+    if (!q && !(reg > 0 && a > 0 && a === b)) return null;
+    o.did = q; if (b > 0 || (side === 'sell' && a > 0 && a === q)) { o.b = b; if (pct != null) o.bp = pct; else if (!b) o.bp = 0; }
+    if (o.a == null && o.b != null && side === 'buy' && o.b === q) o.a = 0;
+    return o;
+  }
+  // Điền số cho công bố còn thiếu (need). Cùng mã, cùng loại, ngày công bố lệch tối đa 4 ngày, đúng tên người. Công bố ghi nhiều người thì tách mỗi người một dòng.
+  // Một dòng số chỉ thuộc về công bố gần ngày nhất của người đó (quỹ báo cáo vài ngày một lần). Cùng ngày có nhiều dòng khác nhau: một công bố thì tách thành từng dòng, nhiều công bố thì để thiếu.
+  // Trả danh sách mới; không sửa danh sách cũ. Người không thấy ở nguồn vẫn để thiếu, không đoán.
+  function fill(list, by) {
+    const cache = {}, gap = function (a, b) { return Math.abs(Date.parse(a) - Date.parse(b)) / 86400000; }, rows = function (s) { return cache[s] || (cache[s] = ((by && by[s]) || []).map(iqRow).filter(Boolean)); }, out = [];
+    // Người thì phải trùng hẳn tên; tổ chức cho phép tên này nằm trọn trong tên kia (nguồn viết tắt, thêm "- CTCP"…).
+    const same = function (a, b, org) { const x = ' ' + a + ' ', y = ' ' + b + ' '; return a === b || (org && Math.min(a.length, b.length) >= 10 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)); };
+    const kd = function (o) { return o.k === 'reg' ? 'reg' : 'done'; }, bySym = {}; (list || []).forEach(function (o) { if (o.need) (bySym[o.s] = bySym[o.s] || []).push(o); });
+    const about = function (o, r) { return o.k && kd(o) === r.k && o.who.split(/\s*[,;]\s*/).concat(o.who).some(function (n) { return n && same(bare(r.who), bare(n), r.org); }); };
+    const find = function (o, n) { const k = bare(n); if (!k) return [];
+      const g = function (r) { return gap(r.d, o.d); }, l = rows(o.s).filter(function (r) { return r.k === kd(o) && g(r) <= 4 && same(bare(r.who), k, r.org) && !bySym[o.s].some(function (p) { return about(p, r) && gap(r.d, p.d) < g(r); }); });
+      const min = Math.min.apply(null, l.map(g)), seen = {}, top = l.filter(function (r) { const key = [r.side, r.reg, r.did, r.a, r.b].join('|'); if (g(r) !== min || seen[key]) return false; seen[key] = 1; return true; });
+      return top.length > 1 && bySym[o.s].filter(function (p) { return p.d === o.d && about(p, top[0]); }).length > 1 ? [] : top;
+    };
+    const put = function (o, r, extra) {
+      const x = Object.assign({}, o, extra || {}); delete x.need; x.src = 'iq'; x.side = r.side;
+      ['reg', 'did', 'a', 'b', 'bp', 'f', 'z'].forEach(function (k) { if (r[k] != null) x[k] = r[k]; }); ['role', 'rel', 'via', 'org'].forEach(function (k) { if (!x[k] && r[k]) x[k] = r[k]; });
+      if (x.did != null && x.a != null && x.b != null && Math.abs(x.a + (x.side === 'buy' ? x.did : -x.did) - x.b) > 1) x.odd = 1;
+      return x;
+    };
+    (list || []).forEach(function (o) {
+      if (!o.need || !rows(o.s).length || o.kind === 'co') { out.push(o); return; }
+      const names = o.who.split(/\s*[,;]\s*/).filter(Boolean), one = function () { const l = find(o, o.who); if (!l.length) out.push(o); l.forEach(function (r, i) { out.push(put(o, r, i ? { id: o.id + '-' + (i + 1) } : null)); }); };
+      if (names.length < 2) { one(); return; }
+      const hit = names.map(function (n) { return find(o, n); }), left = names.filter(function (n, i) { return !hit[i].length; });
+      if (left.length === names.length) { one(); return; }
+      hit.forEach(function (l, i) { l.forEach(function (r, j) { out.push(put(o, r, { id: o.id + '-' + (i + 1) + (j ? '-' + (j + 1) : ''), who: names[i] })); }); }); if (left.length) out.push(Object.assign({}, o, { who: left.join(', ') }));
+    });
+    return out;
+  }
+  // Các mã có công bố HOSE thiếu số, mới nhất trước.
+  const lacking = function (list) { const seen = {}, l = []; (list || []).forEach(function (o) { if (o.need && o.x === 'HOSE' && o.kind !== 'co' && /^[A-Z0-9]{3}$/.test(o.s) && !seen[o.s]) { seen[o.s] = 1; l.push(o.s); } }); return l; };
+
   async function get(path) {
     let err;
     for (const h of HOSTS) {
@@ -187,5 +239,5 @@
 
   const splits = function (s) { return once('e' + s, function () { return get('events?q=' + encodeURIComponent('code:' + s + '~locale:VN~type:STOCKDIV,KINDDIV') + '&sort=effectiveDate:desc&size=60&fields=type,effectiveDate,ratio').then(function (j) { return j.data; }); }); };
 
-  VST.insider = { parse: parse, parseAll: parseAll, parseHolders: parseHolders, holderOf: holderOf, nameKey: nameKey, sum: sum, qty: qty, recent: recent, symbol: symbol, holders: holders, splits: splits, mergeHolders: mergeHolders, phase: phase, today: today, add: add, cap: cap };
+  VST.insider = { parse: parse, parseAll: parseAll, parseHolders: parseHolders, holderOf: holderOf, nameKey: nameKey, sum: sum, qty: qty, recent: recent, symbol: symbol, holders: holders, splits: splits, mergeHolders: mergeHolders, iqRow: iqRow, fill: fill, lacking: lacking, phase: phase, today: today, add: add, cap: cap };
 })(typeof window !== 'undefined' ? window : globalThis);
