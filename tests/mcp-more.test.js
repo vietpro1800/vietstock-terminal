@@ -78,7 +78,7 @@ test('ve_do_thi kèm ý kiến: số cạnh bài đúng bằng số công cụ X
 test('danh sách công cụ: tên hợp lệ, chỉ ba công cụ được ghi, mô tả và lược đồ đủ', () => {
   eq(M.tools.length, 24); eq(new Set(M.tools.map((t) => t.name)).size, 24); const W = ['ve_do_thi', 'luu_y_kien', 'xoa_net_cu'];
   M.tools.forEach((t) => { ok(/^[a-z_]{3,40}$/.test(t.name), t.name); ok(t.annotations.readOnlyHint === !W.includes(t.name) && t.annotations.destructiveHint === (t.name === 'xoa_net_cu') && t.description.length > 60 && t.inputSchema.type === 'object' && t.inputSchema.additionalProperties === false, t.name); (t.inputSchema.required || []).forEach((k) => ok(t.inputSchema.properties[k])); });
-  ok(files.length === 29 && files.indexOf('js/chart-super.js') < files.indexOf('js/chart-studies.js') && files.indexOf('js/config.js') < files.indexOf('js/exchanges.js'), 'thứ tự nạp');
+  ok(files.length === 34 && files.indexOf('js/chart-super.js') < files.indexOf('js/chart-studies.js') && files.indexOf('js/config.js') < files.indexOf('js/exchanges.js'), 'thứ tự nạp');
 });
 test('chỉ báo: trùng công thức của web, giá đổi sang đồng; tham số trong ngoặc', async () => {
   const r = await M.call('chi_bao_ky_thuat', { ma: 'hpg', chi_bao: 'rsi(14), EMA(50), macd(12,26,9), Bollinger' }, NOW), l = bars('HPG', '2023-12-24').map((b) => Object.assign({}, b, { open: b.open * 1000, high: b.high * 1000, low: b.low * 1000, close: b.close * 1000 })), S = VST.chartStudies, at = (id, p, k) => S.compute(id, l, p)[l.length - 1][k];
