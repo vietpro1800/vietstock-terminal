@@ -68,11 +68,13 @@
   if (server) VST.TradeHistorySource.prototype.getDay = async function (s, now) { const r = await ticks(s, now ? now * 1000 : Date.now()); this.source = 'vietcap'; return r; };
 
   // ---------- Nguồn dùng chung, tạo khi cần ----------
+  const VOID = { get: async function () { return null; }, set: async function () { return true; }, getMany: async function () { return {}; }, setMany: async function () { return true; } }; // máy chủ không có kho trên máy; giữ tạm bằng K.memo
   const made = {}, src = {}, make = {
     hist: function () { return new VST.VndirectSource({ batchSize: 8 }); }, snap: function () { return new VST.MarketSnapshotSource(); }, foreign: function () { return new VST.ForeignSource(); }, fund: function () { return new VST.FundamentalSource(); },
     turn: function () { return new VST.TurnoverSource({ snap: src.snap }); }, sflow: function () { return new VST.SectorFlowSource({ snap: src.snap, parallel: 5 }); }, news: function () { return new VST.NewsSource(); }, feed: function () { return new VST.FeedSource({ proxies: [], cacheMs: 10 * MIN }); },
     macro: function () { return new VST.MacroSource(); }, val: function () { return new VST.ValuationHistorySource(); }, ticks: function () { return new VST.TradeHistorySource(); }, world: function () { return new VST.WorldSource(); }, us: function () { return new VST.UsSource(); },
-    crypto: function () { return new VST.CryptoSource(); }, fx: function () { return new VST.FxSource(); }, sjc: function () { return new VST.SjcGoldSource(); }, flow: function () { return new VST.CoinFlowSource(); }, fxflow: function () { return new VST.FxFlowSource(); }, usfund: function () { return new VST.UsFundSource({ us: src.us }); },
+    crypto: function () { return new VST.CryptoSource(); }, fx: function () { return new VST.FxSource(); }, sjc: function () { return new VST.SjcGoldSource(); }, flow: function () { return new VST.CoinFlowSource({ kv: VOID }); }, fxflow: function () { return new VST.FxFlowSource({ kv: VOID }); }, usfund: function () { return new VST.UsFundSource({ us: src.us, kv: VOID }); },
+    coinClose: function () { return new VST.CoinCloseSource({ kv: VOID, src: { getHistoryBatch: async function (list, tf) { const o = {}, now = Date.now(); await K.pool(list, 8, function (s) { return K.bars(s, K.addDays(K.iso(now), -tf.days - 2), now).then(function (b) { o[s] = { bars: b }; }, function (e) { o[s] = { error: e }; }); }); return o; } } }); },
   };
   Object.keys(make).forEach(function (k) { Object.defineProperty(src, k, { get: function () { return made[k] || (made[k] = make[k]()); } }); });
 

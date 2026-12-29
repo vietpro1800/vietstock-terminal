@@ -46,8 +46,9 @@
   }
   const SORT = { gtgd: ['value20', 'GTGD trung bình 20 phiên'], diem: ['edge', 'điểm Mạnh mà êm'], tang: ['chg1', '% thay đổi phiên'], giam: ['chg1', '% thay đổi phiên, giảm mạnh trước', 1], tang_20_phien: ['c20', '% 20 phiên'], rsi_thap: ['rsi', 'RSI, thấp trước', 1], rsi_cao: ['rsi', 'RSI, cao trước'], khoi_luong: ['volRatio', 'khối lượng so với trung bình 20 phiên'], gan_dinh: ['fromHigh52', 'gần đỉnh 52 tuần'], pe_thap: ['pe', 'P/E, thấp trước', 1] };
   const VN = function (c) { return c.id + ' (' + c.label + (c.params.length ? ': ' + c.params.map(function (p) { return p.key + (p.options ? ' = ' + p.options.map(function (o) { return o[0]; }).join(' | ') : ''); }).join(', ') : '') + ')'; };
-  async function scan(a, now) {
-    const S = VST.scan, s = await session(a.ngay), t = await table(s), miss = [], f = {};
+  // Đọc mau_loc + tieu_chi vào f (dùng chung với world.js). → các tiêu chí tự ghép
+  function readFilters(a, f, world) {
+    const S = VST.scan;
     if (a.mau_loc) { const p = S.PRESETS.find(function (x) { return x.id === a.mau_loc; }); if (!p) throw bad('Không có mẫu lọc "' + String(a.mau_loc).slice(0, 30) + '". Các mẫu: ' + S.PRESETS.map(function (x) { return x.id; }).join(', ') + '.'); Object.assign(f, p.filters); }
     const own = a.tieu_chi && typeof a.tieu_chi === 'object' && !Array.isArray(a.tieu_chi) ? a.tieu_chi : {};
     Object.keys(own).forEach(function (id) {
@@ -55,6 +56,13 @@
       const v = own[id] && typeof own[id] === 'object' ? own[id] : {}, k = Object.keys(v).find(function (y) { return !c.params.some(function (p) { return p.key === y; }); }); if (k) throw bad('Tiêu chí ' + VN(c) + ' không có tham số "' + k.slice(0, 20) + '".');
       c.params.forEach(function (p) { if (p.options && v[p.key] != null && !p.options.some(function (o) { return o[0] === String(v[p.key]); })) throw bad('Giá trị "' + String(v[p.key]).slice(0, 20) + '" không dùng được. ' + VN(c)); }); f[id] = v;
     });
+    if (world) Object.keys(f).forEach(function (id) { const c = S.criterion(id); if (c.only === 'vn') throw bad('Tiêu chí ' + id + ' chỉ có ở chứng khoán Việt Nam.'); });
+    return own;
+  }
+  const readable = function (f) { const S = VST.scan; return Object.keys(f).map(function (id) { const c = S.criterion(id), v = S.normalize(id, f[id]); return c.label + (c.params.length ? ': ' + c.params.map(function (p) { const o = p.options && p.options.find(function (y) { return y[0] === v[p.key]; }); return p.label + ' ' + (o ? o[1] : v[p.key] == null ? 'không đặt' : v[p.key]); }).join(', ') : ''); }); };
+  async function scan(a, now) {
+    const S = VST.scan, s = await session(a.ngay), t = await table(s), miss = [], f = {};
+    const own = readFilters(a, f);
     let l = t.rows;
     if (a.san) { const x = norm(a.san); if (!SAN[x]) throw bad('Sàn là HOSE, HNX hoặc UPCoM.'); l = l.filter(function (r) { return r.exchange === x; }); }
     if (a.nganh) { const q = norm(a.nganh); l = l.filter(function (r) { return norm(r.sector).indexOf(q) >= 0; }); if (!l.length) throw bad('Không có ngành "' + String(a.nganh).slice(0, 30) + '". Các ngành: ' + Array.from(new Set(t.rows.map(function (r) { return r.sector; }).filter(Boolean))).sort().join(', ') + '.'); }
@@ -65,7 +73,7 @@
     const hit = S.run(l, f, 0), val = function (r) { const v = r.m[so[0]]; return v == null || (so[0] === 'pe' && v <= 0) ? null : v; };
     hit.sort(function (x, y) { const p = val(x), q = val(y); return (p == null ? 1 : 0) - (q == null ? 1 : 0) || (so[2] ? p - q : q - p) || (x.symbol < y.symbol ? -1 : 1); });
     const n = K.count(a.so_dong, 20, 60), kinds = (await quant(s)).kinds;
-    const dieu_kien = Object.keys(f).map(function (id) { const c = S.criterion(id), v = S.normalize(id, f[id]); return c.label + (c.params.length ? ': ' + c.params.map(function (p) { const o = p.options && p.options.find(function (y) { return y[0] === v[p.key]; }); return p.label + ' ' + (o ? o[1] : v[p.key] == null ? 'không đặt' : v[p.key]); }).join(', ') : ''); });
+    const dieu_kien = readable(f);
     if (!a.ma && t.miss.length) miss.push(t.miss.length + ' mã không đủ giá để tính (mới niêm yết hoặc ngừng giao dịch), ví dụ ' + t.miss.slice(0, 10).join(', '));
     const fact = a.mau_loc && !Object.keys(own).length ? S.fact('p:' + a.mau_loc) : null;
     return Object.assign(head(s, now), { dieu_kien: dieu_kien, xep_theo: so[1], da_xet: l.length, so_ma_dat: hit.length, do_tren_qua_khu: fact ? fact.text : undefined,
@@ -121,7 +129,7 @@
       thieu: miss.concat('Thống kê từng mẫu trên cả thị trường (tab Mẫu nào hiệu quả): không tính sẵn'), luu_y: ['Điểm tin cậy ở đây chấm từ hình dạng, khối lượng, xu hướng; trên trang web còn cộng thống kê quá khứ cả thị trường nên có thể khác vài điểm.', 'Mẫu hình không phải khuyến nghị mua bán.'], nguon: SRC + '; bộ quét: trang Quét mẫu hình' });
   }
 
-  Object.assign(K, { scanSession: session, scanTable: table, scanQuant: quant, scanParts: parts });
+  Object.assign(K, { readFilters: readFilters, readable: readable, scanSession: session, scanTable: table, scanQuant: quant, scanParts: parts });
   const crit = VST.scan.CRITERIA.map(VN).join('; ');
   M.add([
     { name: 'loc_ma', title: 'Lọc cổ phiếu cả thị trường', run: scan,
