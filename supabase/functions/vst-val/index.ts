@@ -6,11 +6,14 @@
 //              (bội số 4 quý gần nhất tại cuối mỗi quý, Vietcap IQ company/<mã>/statistics-financial, từ khoảng 2018)
 //   VNINDEX  → { symbol, source: 'vietcap', daily: { pe: [['YYYY-MM-DD', v]], pb: [...] } }
 //              (Vietcap IQ market-watch/index-valuation, P/E từ 2009, P/B từ khoảng 2016)
+// GET ?insider=HPG,VCB&from=YYYY-MM-DD  (tối đa 30 mã) → { source, by: { HPG: [dòng giao dịch nội bộ], … }, failed: [mã lỗi] }
+//              lãnh đạo, người liên quan, cổ đông lớn (Vietcap IQ company/<mã>/insider-transaction, 60 dòng mới nhất): đăng ký, đã giao dịch, trước, sau.
+//              Dùng cho công bố HOSE vì HOSE để số trong tệp quét ảnh.
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn gọi được không, số dòng có từng bội số và tên trường (không trả số liệu).
 //
 // Chỉ người dùng đăng nhập + `active` + được cấp mục Tổng quan (`overview`) hoặc Đồ thị kỹ thuật (`dashboard`); admin mọi mục.
 // Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn, không bí mật) thêm origin được phép.
-import { parseIndexSeries, parseStats } from './val.ts';
+import { dealSymbols, parseDeals, parseIndexSeries, parseStats } from './val.ts';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
@@ -112,6 +115,33 @@ async function load(symbol: string): Promise<Record<string, unknown>> {
   return { symbol, source: 'vietcap', quarterly };
 }
 
+const DEAL_MAX = 30;
+const DEAL_MS = 2 * 3600_000;
+const deals = new Map<string, { at: number; rows: Record<string, unknown>[] }>();
+async function insider(symbols: string[], from: string): Promise<Record<string, unknown>> {
+  const by: Record<string, unknown[]> = {};
+  const failed: string[] = [];
+  const todo = symbols.slice();
+  const worker = async () => {
+    for (let s = todo.shift(); s; s = todo.shift()) {
+      let hit = deals.get(s);
+      if (!hit || Date.now() - hit.at > DEAL_MS) {
+        try {
+          hit = { at: Date.now(), rows: parseDeals(await iq('company/' + s + '/insider-transaction?page=0&size=60')) };
+          deals.set(s, hit);
+          if (deals.size > 500) deals.delete(deals.keys().next().value as string);
+        } catch (e) {
+          if (!hit) failed.push(s); // còn bản cũ thì dùng bản cũ
+          console.log('insider', s, String((e as Error).message || e).slice(0, 80));
+        }
+      }
+      if (hit) by[s] = from ? hit.rows.filter((r) => String(r.publicDate).slice(0, 10) >= from) : hit.rows;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return { source: 'vietcap', by, failed };
+}
+
 async function healthCheck(): Promise<string> {
   if (health && Date.now() - health.at < 10 * 60_000) return health.body;
   const one = async (sym: string) => {
@@ -131,8 +161,13 @@ async function healthCheck(): Promise<string> {
     const r = list.find((x: any) => x && x.ratioType === 'RATIO_TTM') || list[0];
     return r ? Object.keys(r).sort() : [];
   }).catch(() => []);
+  // Giao dịch nội bộ: chỉ đếm số dòng, số dòng có lượng cổ phiếu.
+  const deal = await iq('company/HPG/insider-transaction?page=0&size=60').then((j: unknown) => {
+    const l = parseDeals(j);
+    return { ok: true, rows: l.length, qty: l.filter((r) => Number(r.shareRegister) > 0 || Number(r.shareAcquire) !== 0).length };
+  }).catch((e: Error) => ({ ok: false, error: String(e.message || e).slice(0, 120) }));
   const [stock, index] = await Promise.all([one('HPG'), one('VNINDEX')]);
-  health = { at: Date.now(), body: JSON.stringify({ stock, index, keys }) };
+  health = { at: Date.now(), body: JSON.stringify({ stock, index, deal, keys }) };
   return health.body;
 }
 
@@ -141,12 +176,20 @@ Deno.serve(async (req) => {
   if (req.method !== 'GET') return json(req, 405, { error: 'method' });
   const url = new URL(req.url);
   if (url.searchParams.get('health') === '1') return json(req, 200, await healthCheck());
+  const ask = url.searchParams.get('insider');
   const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{3,10}$/.test(symbol)) return json(req, 400, { error: 'symbol' });
+  const list = ask == null ? null : dealSymbols(ask, DEAL_MAX);
+  if (ask != null && !list) return json(req, 400, { error: 'insider' });
+  if (!list && !/^[A-Z0-9]{3,10}$/.test(symbol)) return json(req, 400, { error: 'symbol' });
   try {
     if (!(await authorized(req))) return json(req, 401, { error: 'auth' });
   } catch {
     return json(req, 401, { error: 'auth' });
+  }
+  if (list) {
+    const from = url.searchParams.get('from') || '';
+    const r = await insider(list, /^\d{4}-\d\d-\d\d$/.test(from) ? from : '');
+    return json(req, (r.failed as string[]).length === list.length ? 502 : 200, r);
   }
   const hit = cache.get(symbol);
   if (hit && Date.now() - hit.at < (hit.ok ? CACHE_MS : FAIL_MS)) return json(req, hit.ok ? 200 : 502, hit.body);

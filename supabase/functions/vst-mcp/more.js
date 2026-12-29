@@ -402,5 +402,5 @@
       inputSchema: obj({ nhom: { type: 'string', enum: VST.commodity ? VST.commodity.GROUPS.map(function (g) { return g.label; }) : undefined, description: 'Bỏ trống: mọi nhóm' } }) },
   ]);
   M.tools.find(function (t) { return t.name === 'chi_bao_ky_thuat'; }).inputSchema.required = undefined;
-  Object.assign(K, { json: json, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
+  Object.assign(K, { json: json, IQ: IQ, IQ_UA: UA, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
 })(typeof window !== 'undefined' ? window : globalThis);
