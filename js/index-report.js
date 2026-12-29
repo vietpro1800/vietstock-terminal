@@ -13,6 +13,11 @@ window.VST = window.VST || {};
   const PART_NAMES = { snap: 'giá cả sàn của phiên', store: 'giá đóng cửa các mã (độ rộng, tâm lý)', days: 'dòng tiền theo ngành', ftop: 'khối ngoại theo mã', val: 'định giá thị trường', shares: 'số cổ phiếu (tác động lên chỉ số)' };
   const sec = (day) => Date.parse(day + 'T02:00:00Z') / 1000;
   const lastOf = (a) => a[a.length - 1];
+  // Khoảng thời gian thật của P/E, P/B: đủ 10 năm thì ghi "10 năm", chưa đủ thì ghi tháng bắt đầu (nến VN-Index của VNDirect chỉ có từ 8/2017).
+  function sinceOf(v) {
+    const d = new Date((v.from + 7 * 3600) * 1000);
+    return v.to - v.from >= 9.9 * 365.25 * 86400 ? '10 năm' : 'từ ' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  }
 
   // Mã thuộc chỉ số: VN30 theo rổ khai ở Bảng giá, còn lại theo sàn của mã trong phiên đó.
   function scopeOf(code) {
@@ -80,7 +85,7 @@ window.VST = window.VST || {};
         const c = raw.val[id] && raw.val[id].length ? VST.peBands.compute(raw.index, VST.peBands.fromRatios(raw.index, raw.val[id]), { span: SPAN, metric: id }) : null;
         if (!c || !c.enough || !(c.current > 0)) return;
         const xs = c.points.filter((p) => p.mult > 0), low = xs.filter((p) => p.mult <= c.current).length / xs.length, vs = xs.map((p) => p.mult);
-        v[id] = { now: c.current, mean: c.mean, sd: c.sd, pctile: low, fund: c.fund, fair: c.fund * c.mean, lo: Math.min.apply(null, vs), hi: Math.max.apply(null, vs), from: xs[0].t,
+        v[id] = { now: c.current, mean: c.mean, sd: c.sd, pctile: low, fund: c.fund, fair: c.fund * c.mean, lo: Math.min.apply(null, vs), hi: Math.max.apply(null, vs), from: xs[0].t, to: lastOf(xs).t,
           series: VST.peBands.downsample(xs, 420).map((p) => ({ t: p.t, v: p.mult })) };
       });
       if (v.pe || v.pb) m.val = v;
@@ -154,7 +159,7 @@ window.VST = window.VST || {};
   function moodText(r, K) {
     const m = r.market, out = [], v = m.val && m.val.pe;
     if (m.fg) out.push('Sợ hãi & Tham lam ' + m.fg.value + '/100, ' + m.fg.label.toLowerCase() + (m.fg.d20 != null ? ' (20 phiên trước ' + m.fg.d20 + ')' : '') + '.');
-    if (v) out.push('P/E ' + K.fmt(v.now, 1) + ' lần, ' + (Math.abs(v.now / v.mean - 1) < 0.03 ? 'ngang' : (v.now > v.mean ? 'cao hơn ' : 'thấp hơn ') + K.apct(v.now / v.mean - 1, 0) + ' so với') + ' trung bình 10 năm ' + K.fmt(v.mean, 1) + ' lần' +
+    if (v) out.push('P/E ' + K.fmt(v.now, 1) + ' lần, ' + (Math.abs(v.now / v.mean - 1) < 0.03 ? 'ngang' : (v.now > v.mean ? 'cao hơn ' : 'thấp hơn ') + K.apct(v.now / v.mean - 1, 0) + ' so với') + ' trung bình ' + sinceOf(v) + ' (' + K.fmt(v.mean, 1) + ' lần)' +
       (v.now < v.mean - v.sd ? ', thuộc vùng rẻ' : v.now > v.mean + v.sd ? ', thuộc vùng đắt' : '') + '.');
     return out;
   }
@@ -242,9 +247,9 @@ window.VST = window.VST || {};
     if (h4) out.push(wrap(h4));
     let h5 = cols(hp, fp);
     if (m.val) {
-      const one = (id, n, d) => { const v = m.val[id]; return v ? H2(n + ' thị trường 10 năm') + K.histSvg(v, n) : ''; };
+      const one = (id, n, d) => { const v = m.val[id]; return v ? H2(n + ' thị trường ' + sinceOf(v)) + K.histSvg(v, n) : ''; };
       const row = (n, v, d) => (v ? [[n, num('<b>' + f(v.now, d) + '</b>'), num(f(v.mean, d)), num(f(v.mean - v.sd, d) + ' – ' + f(v.mean + v.sd, d)), num(f(v.pctile * 100, 0) + '%'), num(lvl(v.fair))]] : []);
-      h5 += cols(one('pe', 'P/E'), one('pb', 'P/B')) + K.table(['', 'Hiện tại', 'TB 10 năm', 'Vùng thường gặp', 'Cao hơn % thời gian', 'VN-Index nếu về TB'], row('P/E', m.val.pe, 1).concat(row('P/B', m.val.pb, 2)), 'rp-kv') +
+      h5 += cols(one('pe', 'P/E'), one('pb', 'P/B')) + K.table(['', 'Hiện tại', 'TB ' + sinceOf(m.val.pe || m.val.pb), 'Vùng thường gặp', 'Cao hơn % thời gian', 'VN-Index nếu về TB'], row('P/E', m.val.pe, 1).concat(row('P/B', m.val.pb, 2)), 'rp-kv') +
         '<p class="rp-src">Vùng thường gặp là trung bình cộng trừ một độ lệch chuẩn. Cột cuối giữ nguyên lợi nhuận, giá trị sổ sách hiện tại; dùng để so sánh, không phải dự báo.</p>';
     }
     if (h5) out.push(wrap(h5));

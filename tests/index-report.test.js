@@ -59,4 +59,11 @@ test('P/E, P/B 10 năm: nhãn thời gian là năm, không đè nhau; hai biểu
   assert.strictEqual(css.split('.rp-cols.rp-cols-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }').length, 3);
   html.split('<div class="rp-cols"').slice(1).forEach((p) => assert.ok(!/rp-ihb|rp-hchart/.test(p.split('</section>')[0].split('<div class="rp-cols rp-cols-eq"')[0]), 'biểu đồ nằm ở lưới lệch cột'));
 });
+test('P/E, P/B: chỉ ghi "10 năm" khi đủ 10 năm số, chưa đủ thì ghi tháng bắt đầu', () => {
+  const full = report('VNINDEX', 'up', long10('up', 2600)).html, short = report('VNINDEX', 'up', long10('up', 2000));
+  assert.ok(full.includes('P/E thị trường 10 năm') && full.includes('TB 10 năm') && !/thị trường từ \d/.test(full));
+  const d = new Date((short.r.market.val.pe.from + 7 * 3600) * 1000), from = 'từ ' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  ['P/E thị trường ' + from, 'P/B thị trường ' + from, 'TB ' + from, 'trung bình ' + from + ' ('].forEach((x) => assert.ok(short.html.includes(x), x));
+  assert.ok(!short.html.includes('10 năm'));
+});
 console.log(n + ' kiểm thử đạt');

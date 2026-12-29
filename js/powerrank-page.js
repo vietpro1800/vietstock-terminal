@@ -533,7 +533,6 @@ VST.auth.guard().then(function (ctx) {
     if (!symbols.length) { renderInfo(); scheduleSnowSave(); return; }
     $('pr-reprice').disabled = true;
     const prices = force ? {} : Object.assign({}, state.prices);
-    let failed = 0;
     try {
       // Nhanh: giá đóng cửa cả 3 sàn trong 3 lệnh (chỉ khi phiên mới nhất đã có số liệu cả sàn),
       // mã còn thiếu (hoặc đang trong phiên) mới tải nến từng mã như cũ.
@@ -552,7 +551,6 @@ VST.auth.guard().then(function (ctx) {
         const bars = res[s] && res[s].bars;
         const last = bars && bars.length ? bars[bars.length - 1] : null;
         if (last && last.close > 0) prices[s] = last.close;
-        else failed++;
       });
       state.prices = prices;
       state.pricedAt = Date.now();
@@ -560,7 +558,8 @@ VST.auth.guard().then(function (ctx) {
       KINDS.forEach(rescore);
       refresh();
       scheduleSnowSave();
-      if (rest.length && failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[rest[0]] || {}).error));
+      const bad = VST.prAny.priceFail(symbols, prices, res);
+      if (bad) showNotice(bad.text + ' ' + messageOf(bad.error));
     } catch (err) {
       if (token === state.priceToken) { showNotice(messageOf(err)); scheduleSnowSave(); }
     } finally {

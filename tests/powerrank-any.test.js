@@ -50,4 +50,19 @@ test('trang: có chỗ hiện kết quả, nạp đủ tệp', () => {
   const s = fs.readFileSync(path.join(__dirname, '../powerrank.html'), 'utf8');
   ['id="pr-any"', 'js/universe.js', 'js/powerrank-any.js', 'js/index-report-data.js'].forEach((x) => assert.ok(s.includes(x), x));
 });
+test('báo không tải được giá: chỉ khi thật sự không tải được', () => {
+  const none = (s) => ({ error: Object.assign(new Error('Không có dữ liệu cho mã ' + s), { name: 'DataError' }) });
+  const net = () => ({ error: Object.assign(new Error('Mất mạng'), { name: 'DataError', kind: 'network' }) });
+  const f = VST.prAny.priceFail, map = (l, g) => Object.fromEntries(l.map((s) => [s, g(s)]));
+  // Hỏi lại vài mã đã hủy niêm yết khi các mã khác đã có giá: không báo.
+  assert.strictEqual(f(['EGL', 'ABX'], { HPG: 25 }, map(['EGL', 'ABX'], none)), null);
+  assert.strictEqual(f(['HPG', 'EGL'], { HPG: 25 }, map(['EGL'], net)), null);
+  assert.strictEqual(f([], {}, {}), null);
+  // Chưa mã nào có giá: báo như cũ, ưu tiên nêu lỗi đường truyền.
+  const all = f(['EGL', 'HPG'], {}, { EGL: none('EGL'), HPG: net() });
+  assert.ok(/^Không tải được giá cổ phiếu/.test(all.text) && all.error.kind === 'network');
+  // Nạp thêm file mới lúc mất mạng: báo đúng số mã, không nói mọi mã.
+  const some = f(['VCB', 'BID'], { HPG: 25 }, map(['VCB', 'BID'], net));
+  assert.ok(some.text.includes('giá của 2 mã') && some.error.kind === 'network');
+});
 console.log(n + ' kiểm thử đạt');
