@@ -59,7 +59,13 @@
     const last = dayOf(l[l.length - 1].time), live = w ? K.worldLive(w, last, now) : K.running(l, now);
     return { s: s, w: w, k: w || K.isIndex(s) ? 1 : 1000, l: l, last: last, live: live, unit: UNIT(s, w) };
   }
-  const show = function (d, v) { const x = v * d.k, a = Math.abs(x); return d.k === 1000 ? Math.round(x) : rnd(x, a >= 100 ? 2 : a >= 1 ? 3 : 8); };
+  // Điểm neo cũ hơn đoạn vừa tải: tải dài thêm tới ngày đó (mã Việt Nam: tới ngày lên sàn).
+  async function reach(d, net, now) {
+    const days = net.reduce(function (l, x) { return l.concat(((x && Array.isArray(x.diem) && x.diem) || []).map(function (p) { return K.day10(p && p.ngay); })); }, []).filter(Boolean).sort();
+    if (!days.length || days[0] >= dayOf(d.l[0].time)) return d;
+    return Object.assign({}, d, { l: d.w ? await K.need(K.bars(d.s, K.addDays(days[0], -30), now), d.s) : (await K.full(d.s, now, days[0])).bars });
+  }
+  const show = function (d, v) { const x = v * d.k, a = Math.abs(x); return d.k === 1000 ? rnd(x, a < 1000 ? 1 : 0) : rnd(x, a >= 100 ? 2 : a >= 1 ? 3 : 8); };
   const source = function (d) { return 'Nến ' + (d.w ? K.feed[d.s] || d.w.exchange : 'VNDirect'); };
 
   function atr(l, n) { // trung bình trượt Wilder, trả giá trị nến cuối
@@ -79,24 +85,62 @@
   }
 
   // ---------- 1. Đọc nến ----------
+  const MOST = 800, PER = { ngay: 1.5, tuan: 7, thang: 30.5 }; // số nến tối đa một lượt; số ngày lịch của một nến
+  // '2008', '2008-06', '2008-06-15' → ngày đầu (hoặc cuối) của khoảng đó.
+  function edge(v, last, label) {
+    if (v == null || v === '') return null;
+    const t = text(v, 20), m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(t), y = m && +m[1], q = m && m[2] ? +m[2] : last ? 12 : 1;
+    const at = m ? (m[3] ? ms(t) : Date.UTC(y, last ? q : q - 1, last ? 0 : 1)) : NaN, d = isFinite(at) ? K.iso(at) : ''; // ngày 0 của tháng sau = cuối tháng
+    if (!d || y < 1960 || q < 1 || q > 12 || (m[3] && d !== t)) throw bad(label + ' ghi dạng 2008, 2008-06 hoặc 2008-06-15. Đã nhận: "' + t + '".');
+    return d;
+  }
   async function candles(a, now) {
-    const tf = K.tfOf(a.khung), n = K.count(a.so_nen, 130, 260), d = await load(a.ma, now, tf === 'ngay' ? 4 : tf === 'tuan' ? 11 : 22), g = K.group(d.l, tf), rows = g.slice(-n);
+    const n = a.so_nen == null || a.so_nen === '' ? null : K.count(a.so_nen, 130, MOST), all = a.tu_len_san === true, y = a.so_nam == null || a.so_nam === '' ? null : K.numOf(a.so_nam, null, 0.05, 60, 'so_nam'), today = K.vnNow(now).date, back = y && Math.round(y * 365.25);
+    let start = edge(a.tu_ngay, false, 'tu_ngay'), end = edge(a.den_ngay, true, 'den_ngay'), tf = a.khung == null || a.khung === '' ? null : K.tfOf(a.khung), f = null, d;
+    const range = all || y != null || start || end;
+    if (all && start) throw bad('Chọn tu_len_san hoặc tu_ngay, không gửi cả hai.');
+    if (!range) {
+      tf = tf || 'ngay'; d = await load(a.ma, now, tf === 'ngay' ? 4 : tf === 'tuan' ? 11 : 22);
+      if (!d.w && K.group(d.l, tf).length < (n || 130)) { f = await K.full(d.s, now, K.addDays(d.last, -Math.ceil((n || 130) * PER[tf]))); d.l = f.bars; }
+    } else {
+      const s = K.anyCode(a.ma), w = K.worldOf(s);
+      if (start && y && !end) end = K.addDays(start, back);
+      if (end && end > today) end = null;
+      if (start && start > (end || today)) throw bad('tu_ngay phải trước den_ngay và không ở tương lai.');
+      if (!all && !start && y) start = K.addDays(end || today, -back);
+      const warm = start || all ? null : K.addDays(end || today, -Math.ceil((n || 130) * PER[tf || 'ngay'])); // chỉ có den_ngay: lấy so_nen nến tới ngày đó
+      if (w) d = { l: await K.need(K.bars(s, all ? (w.src === 'us' ? '1970-01-02' : '1999-01-04') : K.addDays(start || warm, -90), now), s) }; else { f = await K.full(s, now, all ? null : start || warm); d = { l: f.bars }; }
+      const last = dayOf(d.l[d.l.length - 1].time), first = dayOf(d.l[0].time); Object.assign(d, { s: s, w: w, k: w || K.isIndex(s) ? 1 : 1000, last: last, live: w ? K.worldLive(w, last, now) : K.running(d.l, now), unit: UNIT(s, w), now: d.l[d.l.length - 1].close });
+      if (all) { start = first; if (y && !end) { end = K.addDays(first, back); if (end >= today) end = null; } }
+      if (end && end < first) throw bad(s + ' chỉ có giá từ ' + first + ((!w && K.noOld(f)) ? '. ' + K.noOld(f) : '') + '.');
+      if (!tf) { const yrs = start ? (ms(end || last) - ms(start > first ? start : first)) / DAY / 365.25 : 0; tf = yrs <= 1.1 ? 'ngay' : yrs <= 6 ? 'tuan' : 'thang'; }
+      if (end) { d.l = d.l.filter(function (b) { return dayOf(b.time) <= end; }); d.live = d.live && last === dayOf(d.l[d.l.length - 1].time); }
+    }
+    const g = K.group(d.l, tf), hit = start ? g.filter(function (b) { return dayOf(b.time) >= start; }) : g, keep = n || (start ? MOST : 130), rows = hit.slice(-keep), rest = start ? hit.length - rows.length : 0;
+    if (!rows.length) throw bad(d.s + ' không có nến nào từ ' + start + (end ? ' đến ' + end : '') + '. Giá có từ ' + dayOf(d.l[0].time) + ' đến ' + dayOf(d.l[d.l.length - 1].time) + '.');
     // Ngày thật của đỉnh và đáy trong một nến tuần / tháng: tìm lại trên nến ngày.
     const exact = function (b, up) {
       if (tf === 'ngay') return dayOf(b.time);
-      const i = g.indexOf(b), from = i ? g[i - 1].time : 0, hit = d.l.find(function (x) { return x.time > from && x.time <= b.time && (up ? x.high === b.high : x.low === b.low); }); return dayOf((hit || b).time);
+      const i = g.indexOf(b), from = i ? g[i - 1].time : 0, x = d.l.find(function (x) { return x.time > from && x.time <= b.time && (up ? x.high === b.high : x.low === b.low); }); return dayOf((x || b).time);
     };
-    const A = atr(g.slice(-200), 14), last = g[g.length - 1], pct = A / last.close;
-    const sw = swings(rows, function (i) { return Math.max(rows[i].close * pct * 2.5, 0); }).slice(-24).map(function (x) { const b = rows[x.i]; return { ngay: exact(b, x.up), loai: x.up ? 'đỉnh' : 'đáy', gia: show(d, x.up ? b.high : b.low), trang_thai: x.open ? 'chưa xác nhận' : undefined }; });
+    const A = atr(g.slice(-200), 14), last = g[g.length - 1], pct = A / last.close, turn = function (k) { return swings(rows, function (i) { return Math.max(rows[i].close * pct * k, 0); }); };
+    let k = 2.5, all2 = turn(k); if (range) while (all2.length > 30 && k < 60) { k *= 1.15; const z = turn(k); if (z.length < 10) break; all2 = z; } // đoạn dài: chỉ giữ các đỉnh đáy lớn, trải đều cả đoạn
+    const sw = all2.slice(range ? -60 : -24).map(function (x) { const b = rows[x.i]; return { ngay: exact(b, x.up), loai: x.up ? 'đỉnh' : 'đáy', gia: show(d, x.up ? b.high : b.low), trang_thai: x.open ? 'chưa xác nhận' : undefined }; });
     const vol = rows.slice(-21, -1).reduce(function (s, b) { return s + b.volume; }, 0) / Math.min(20, Math.max(1, rows.length - 1));
-    const dec = function (v) { return show(d, v); }, notes = [];
+    const dec = function (v) { return show(d, v); }, notes = [], miss = [], top = rows.reduce(function (m, b) { return b.high > m.high ? b : m; }), low = rows.reduce(function (m, b) { return b.low < m.low ? b : m; }), i0 = g.indexOf(rows[0]), from = i0 ? d.l.find(function (b) { return b.time > g[i0 - 1].time; }).time : d.l[0].time, no = K.noOld(f), old = K.oldPart(f, from);
     if (d.live) notes.push('Nến cuối đang chạy, giá còn đổi tới khi đóng cửa.');
     if (tf !== 'ngay') notes.push('Nến ' + K.TF[tf] + ' ghi theo phiên cuối của kỳ; đỉnh đáy ghi đúng ngày xảy ra. Vẽ thì dùng ngày của đỉnh đáy.');
-    if (d.k === 1000) notes.push('Giá đã điều chỉnh cổ tức và chia tách, cùng giá với đồ thị trên web.');
+    if (d.k === 1000) notes.push('Giá đã điều chỉnh cổ tức và chia tách, cùng giá với đồ thị trên web.' + (old ? ' Giá nhiều năm trước vì vậy thấp hơn nhiều giá khớp thật lúc đó.' : ''));
+    if (range && !a.khung) notes.push('Không ghi khung nên tự chọn nến ' + K.TF[tf] + ' cho gọn; cần chi tiết một đoạn thì gọi lại với khung nhỏ hơn và tu_ngay, den_ngay của đoạn đó.');
+    if (rest) notes.push('Còn ' + rest + ' nến cũ hơn trong khoảng đã hỏi chưa trả: gọi lại với tu_ngay = ' + start + ', den_ngay = ' + dayOf(hit[rest - 1].time) + ', hoặc dùng khung lớn hơn.');
+    if (no) miss.push(no);
+    if (!range && rows.length < (n || 130)) miss.push('Nguồn chỉ có ' + rows.length + ' nến ' + K.TF[tf]);
+    if (range && !all && !no && start && start < dayOf(d.l[0].time)) notes.push('Giá của ' + d.s + ' bắt đầu từ ' + dayOf(d.l[0].time) + ', trước đó không có.');
     return { ma: d.s, ten: d.w ? d.w.name : K.nameOf(d.s), khung: K.TF[tf], don_vi: d.unit, nen_cuoi: dayOf(last.time), trang_thai: d.live ? 'nến cuối đang chạy, số tạm tính' : 'đã chốt',
+      khoang: range ? { tu: dayOf(from), den: dayOf(last.time), so_nen: rows.length, gia_som_nhat_dang_co: dayOf(d.l[0].time), cao_nhat: { ngay: exact(top, true), gia: dec(top.high) }, thap_nhat: { ngay: exact(low, false), gia: dec(low.low) }, thay_doi_pct: rnd((last.close / rows[0].close - 1) * 100, 1), gia_moi_nhat: end ? { ngay: d.last, gia: dec(d.now) } : undefined } : undefined, gia_cu: old,
       dong_cua_cuoi: dec(last.close), atr14: dec(A), atr14_pct: rnd(pct * 100, 2), khoi_luong_tb20: Math.round(vol) || null,
       dinh_day: sw, cot: ['ngày', 'mở', 'cao', 'thấp', 'đóng', 'khối lượng'], nen: rows.map(function (b) { return [dayOf(b.time), dec(b.open), dec(b.high), dec(b.low), dec(b.close), Math.round(b.volume)]; }),
-      thieu: rows.length < n ? ['Nguồn chỉ có ' + rows.length + ' nến ' + K.TF[tf]] : [], luu_y: notes, nguon: source(d) };
+      thieu: miss, luu_y: notes, nguon: source(d) + (old ? '; trước ' + old.truoc_ngay + ': ' + old.nguon : '') };
   }
 
   // ---------- Chọn chỉ báo ----------
@@ -170,8 +214,9 @@
       const day = K.day10(p && p.ngay), v = p && p.gia != null && p.gia !== '' ? +p.gia / d.k : NaN;
       if (!day) throw bad(name + ': mỗi điểm cần ngay dạng 2026-12-25.');
       if (!(v > 0)) throw bad(name + ': điểm ' + day + ' thiếu gia (số dương, ' + d.unit + ').');
-      if (v / lastC > 10 || v / lastC < 0.1) throw bad(name + ': giá ' + p.gia + ' lệch quá xa giá hiện tại ' + show(d, lastC) + ' (' + d.unit + '). Kiểm lại đơn vị.');
       if (day < first) throw bad(name + ': ngày ' + day + ' trước nến đầu tiên đang đọc (' + first + ').');
+      const then = day <= d.last ? l[near(day)].close : lastC; // nến nhiều năm trước có thể thấp hơn giá nay hàng chục lần
+      if ((v / lastC > 10 || v / lastC < 0.1) && (v / then > 3 || v / then < 0.33)) throw bad(name + ': giá ' + p.gia + ' lệch quá xa giá hiện tại ' + show(d, lastC) + ' (' + d.unit + '). Kiểm lại đơn vị.');
       if (day > d.last) {
         if (past) throw bad(name + ': ngày ' + day + ' sau nến cuối (' + d.last + '). Loại nét này chỉ dùng nến đã có; phần tương lai đặt ở kich_ban.');
         if (ms(day) - ms(d.last) > 400 * DAY) throw bad(name + ': ngày ' + day + ' quá xa, tối đa khoảng 13 tháng sau nến cuối.');
@@ -320,7 +365,7 @@
   }
 
   async function draw(a, now) {
-    const tf = K.tfOf(a.khung), d = await load(a.ma, now, tf === 'ngay' ? 3 : tf === 'tuan' ? 10 : 20), D = drawer(d), net = a.net == null ? [] : a.net, sc = a.kich_ban == null ? [] : a.kich_ban, cb = a.chi_bao == null ? [] : a.chi_bao;
+    const tf = K.tfOf(a.khung), net = a.net == null ? [] : a.net, d = await reach(await load(a.ma, now, tf === 'ngay' ? 3 : tf === 'tuan' ? 10 : 20), Array.isArray(net) ? net : [], now), D = drawer(d), sc = a.kich_ban == null ? [] : a.kich_ban, cb = a.chi_bao == null ? [] : a.chi_bao;
     if (!Array.isArray(net) || !Array.isArray(sc) || !Array.isArray(cb)) throw bad('net, kich_ban, chi_bao là danh sách.');
     if (a.xoa_het === true) {
       await host().rpc('jarvis_draw', { p_symbol: d.s, p_layer: {} });
@@ -394,8 +439,10 @@
   const SCEN = 'Đường kịch bản: ' + SCEN_FROM + ' đến ' + SCEN_TO + ' điểm ở ngày giao dịch sắp tới (thường 3 đến 6 tuần), web tự nối từ giá đóng cửa cuối bằng nét liền, cuối đường có mũi tên. Mỗi điểm là một đỉnh hoặc đáy, nhịp lên và nhịp xuống xen kẽ như giá thật: kịch bản tăng có đáy sau cao hơn đáy trước, kịch bản giảm có đỉnh sau thấp hơn đỉnh trước, có thể rung lắc ngược chiều trước rồi mới đi. Độ cao mỗi nhịp lấy theo atr14 của doc_nen (nhịp chính khoảng 2 đến 4 ATR, nhịp nghỉ khoảng 1 đến 2 ATR), nhịp dài nhịp ngắn khác nhau, không lặp đều; chỗ đổi chiều đặt gần cản, hỗ trợ đã đọc được, điểm cuối là đích của kịch bản. Các kịch bản phải tách nhau ngay từ nhịp đầu.';
   const FIX = { type: 'boolean', description: 'true: thay bài mới nhất của mã nếu bài đó lưu chưa quá 2 giờ, dùng khi sửa lỗi bài vừa gửi. Mặc định thêm bài mới' };
   M.add([
-    { name: 'doc_nen', title: 'Đọc nến để vẽ', run: candles, inputSchema: obj({ ma: MA, khung: TF, so_nen: { type: 'integer', minimum: 1, maximum: 260, description: 'Số nến gần nhất, mặc định 130' } }, ['ma']),
-      description: 'Nến ngày, tuần hoặc tháng của một mã Việt Nam, Mỹ, coin, vàng, ngoại hối, kèm các đỉnh đáy đã tính sẵn (đúng ngày, đúng giá) và ATR. Gọi trước khi vẽ; điểm neo của nét vẽ lấy từ đỉnh đáy này.' },
+    { name: 'doc_nen', title: 'Đọc nến để vẽ', run: candles, inputSchema: obj({ ma: MA, khung: { type: 'string', enum: ['ngay', 'tuan', 'thang'], description: 'Khung nến. Bỏ trống: ngày; khi hỏi theo khoảng thời gian thì tự chọn: tới 1 năm là ngày, tới 6 năm là tuần, dài hơn là tháng' },
+      so_nen: { type: 'integer', minimum: 1, maximum: MOST, description: 'Số nến, mặc định 130 nến gần nhất (tính lùi từ den_ngay nếu có)' }, so_nam: { type: 'number', description: 'Đọc bao nhiêu năm: 1, 3, 0.5… tính lùi từ den_ngay hoặc hôm nay; đi với tu_ngay thì tính tới từ ngày đó' },
+      tu_ngay: str('Đầu khoảng cần đọc: 2008, 2008-06 hoặc 2008-06-15'), den_ngay: str('Cuối khoảng, cùng cách ghi; bỏ trống là tới nay'), tu_len_san: { type: 'boolean', description: 'true: từ ngày lên sàn tới nay (hoặc tới den_ngay)' } }, ['ma']),
+      description: 'Nến ngày, tuần hoặc tháng của một mã Việt Nam, Mỹ, coin, vàng, ngoại hối, kèm các đỉnh đáy đã tính sẵn (đúng ngày, đúng giá) và ATR. Gọi trước khi vẽ; điểm neo của nét vẽ lấy từ đỉnh đáy này. Mã Việt Nam có giá từ ngày lên sàn (REE, VNINDEX từ 7/2000), nhưng chỉ đọc đúng khoảng chủ web hỏi: không nói khoảng nào thì để mặc định; "1 năm", "3 năm" thì so_nam = 1, 3; "từ lúc lên sàn", "toàn bộ lịch sử" thì tu_len_san = true; một giai đoạn cũ thì tu_ngay, den_ngay (ví dụ 2007 và 2009). Đoạn dài thì bỏ trống khung để máy tự dùng nến tuần hoặc tháng cho đỡ tốn, thấy đoạn đáng chú ý mới đọc nến ngày của riêng đoạn đó. Có gia_cu nghĩa là phần trước ngày ghi ở đó lấy từ nguồn khác: nói rõ nguồn và chỗ ước tính khi dùng số ấy.' },
     { name: 'doc_net_ve', title: 'Đọc nét đang có trên đồ thị', run: existing, inputSchema: obj({ ma: MA }, ['ma']),
       description: 'Các nét chủ web đã vẽ tay trên Đồ thị kỹ thuật của một mã (đánh số), lớp hình Jarvis đang có, chỉ báo chủ web đang bật và nét mới xóa. Gọi trước khi vẽ để không vẽ trùng và để góp ý nét chưa hợp lý.' },
     { name: 've_do_thi', title: 'Vẽ lên Đồ thị kỹ thuật', run: draw, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },

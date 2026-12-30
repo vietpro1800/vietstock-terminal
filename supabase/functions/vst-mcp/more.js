@@ -1,6 +1,7 @@
 // Công cụ MCP về chỉ báo kỹ thuật, tâm lý thị trường, dải định giá và vĩ mô (nạp sau data.js; quy ước trả lời như data.js: có nguồn, có ngày, thiếu thì null + `thieu`).
 // Phép tính dùng đúng các file js/ của web (chart-studies, fear-greed, pe-bands, macro, macro-vn, commodity, consult) nên ra cùng số với trang.
 //   Nến ngày: dchart VNDirect (như web), hỏng thì API finfo. Giá cổ phiếu trong nến là nghìn đồng, trả ra đổi sang đồng.
+//   Giá mã Việt Nam trước đoạn VNDirect có (cổ phiếu trước 2013, chỉ số trước 8/2017): full() nối thêm nến VPS đúng cách Đồ thị kỹ thuật làm (js/chart-history.js); chỉ gọi khi được hỏi khoảng đó.
 //   Mã ngoài Việt Nam (chi_bao_ky_thuat, doc_nen): Yahoo (Mỹ), Binance rồi Coinbase (coin, vàng PAXG), Frankfurter (Forex, bạc); nến đặt mốc 0 giờ UTC của ngày giao dịch như trang web.
 //   Vĩ mô: kho macro_store, vn_macro của web (máy chủ tự làm mới), chỉ đọc qua VST.mcp.host.
 // Kiểm thử: node tests/mcp-more.test.js
@@ -104,6 +105,33 @@
   const running = function (l, now) { return l.length !== closed(l, now).length; };
   function empty(s) { return bad('Nguồn không có nến ngày của mã ' + s + '. Kiểm tra lại mã.'); }
   const need = function (p, s) { return p.then(function (l) { if (!l.length) throw empty(s); return l; }, function (e) { throw e && e.user ? e : empty(s); }); };
+
+  // ---------- Nến từ ngày lên sàn (mã Việt Nam) ----------
+  const DEEP_NAME = 'bảng giá VPS (nguồn không chính thức)';
+  // Cả chuỗi nến ngày: VNDirect, nối thêm nến cũ của VPS bằng đúng phép nối của Đồ thị kỹ thuật (VST.ChartHistory.splice). need: ngày sớm nhất cần có, VNDirect đủ rồi thì không gọi VPS.
+  // → { bars, n: số nến nối thêm, first: ngày đầu VNDirect có, ratio, estAt, asked: đã hỏi VPS, why: lý do không nối, err: VPS không trả lời }
+  async function full(s, now, need) {
+    const base = await bars(s, '2000-01-01', now); if (!base.length) throw empty(s);
+    const out = { bars: base, n: 0, first: dayOf(base[0].time) };
+    if (worldOf(s) || FUT.test(s) || (need && need >= out.first)) return out;
+    let old = null; out.asked = true;
+    try { old = await K.memo('deep|' + s, 12 * HOUR, async function () { const h = K.src.hist, l = (await h._deepBars(s)) || (await h._deepBars(s)); if (!l) throw new Error('VPS không trả lời'); return l; }); } catch (e) { out.err = true; return out; }
+    const g = VST.ChartHistory.splice(base, old, { stock: !INDEXES[s] });
+    return g.n ? { bars: g.bars, n: g.n, first: out.first, ratio: g.ratio, estAt: g.estAt || [] } : Object.assign(out, { why: old.length ? g.why : 'không có mã' });
+  }
+  // Ghi rõ phần giá cũ trong đoạn đang trả từ mốc t (giây): nguồn, tỷ lệ nối, chỗ ước tính. Đoạn chỉ có giá VNDirect thì undefined.
+  function oldPart(f, t) {
+    if (!f || !f.n || dayOf(t) >= f.first) return undefined;
+    const est = f.estAt.filter(function (x) { return x > t; }).map(dayOf);
+    return { truoc_ngay: f.first, nguon: DEEP_NAME, cach_noi: f.ratio === 1 ? 'giá hai nguồn trùng nhau ở các phiên chung, giữ nguyên' : 'nhân ' + rnd(f.ratio, 4) + ' để khớp giá VNDirect ở các phiên chung', uoc_tinh: est.length ? 'nguồn cũ bỏ sót đợt chia tách ngày ' + est.join(', ') + ', web tự điều chỉnh: giá trước ngày cuối trong số đó là ước tính, sai số cỡ vài phần trăm mỗi đợt' : 'không có đợt chia tách nào phải ước tính' };
+  }
+  // Không lấy được phần giá trước f.first dù được hỏi: câu ghi vào `thieu`. null: nối được, hoặc mã lên sàn sau khi VNDirect bắt đầu có số.
+  function noOld(f) {
+    if (!f || f.n || !f.asked) return null;
+    if (f.err) return 'Giá trước ' + f.first + ': lần này nguồn giá cũ (VPS) không trả lời, thử lại sau';
+    if (f.why && f.why !== 'không cũ hơn' && f.why !== 'không có mã') return 'Giá trước ' + f.first + ': nguồn cũ có số nhưng không khớp để nối (' + f.why + ') nên không dùng, đồ thị trên web cũng dừng ở đây';
+    return f.first <= '2013-01-10' || (f.first >= '2017-08-20' && f.first <= '2017-08-31') ? 'Giá trước ' + f.first + ': không nguồn nào đang dùng có số' : null;
+  }
 
   // ---------- 4. Chỉ báo kỹ thuật ----------
   const BASIC = ['sma(20)', 'sma(50)', 'sma(200)', 'rsi', 'macd', 'boll', 'dmi', 'supertrend', 'atr', 'mfi', 'stoch', 'cmf', 'techrating', 'sqz', 'wavetrend', 'weis'];
@@ -402,5 +430,5 @@
       inputSchema: obj({ nhom: { type: 'string', enum: VST.commodity ? VST.commodity.GROUPS.map(function (g) { return g.label; }) : undefined, description: 'Bỏ trống: mọi nhóm' } }) },
   ]);
   M.tools.find(function (t) { return t.name === 'chi_bao_ky_thuat'; }).inputSchema.required = undefined;
-  Object.assign(K, { json: json, IQ: IQ, IQ_UA: UA, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
+  Object.assign(K, { full: full, oldPart: oldPart, noOld: noOld, json: json, IQ: IQ, IQ_UA: UA, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
 })(typeof window !== 'undefined' ? window : globalThis);

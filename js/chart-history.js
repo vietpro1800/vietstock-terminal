@@ -65,24 +65,24 @@
 
   // Nguồn cũ bỏ sót một số đợt chia tách, thưởng cổ phiếu trước 2013 (vd. HAP 19/12/2001 −44%): giá tụt quá xa biên độ mọi sàn thời đó (tối đa 10%) mà
   // ở hẳn mức mới. Đoạn trước phiên đó nhân theo giá mở cửa / đóng cửa phiên trước (ước tính, sai số trong biên độ một phiên), khối lượng chia ngược lại.
-  // Không đụng 3 phiên đầu (phiên chào sàn biên độ rộng), sau đợt nghỉ dài, cú tụt rồi bật lại, và mọi cú tăng. Trả { bars, n: số đợt }.
+  // Không đụng 3 phiên đầu (phiên chào sàn biên độ rộng), sau đợt nghỉ dài, cú tụt rồi bật lại, và mọi cú tăng. Trả { bars, n: số đợt, at: thời điểm phiên đầu tiên sau mỗi đợt, cũ trước }.
   const DROP = 0.87, AROUND = 8;
   function fixSplits(bars) {
     let k = 1, n = 0;
-    const out = bars.slice(), mid = function (a, b) { return median(bars.slice(Math.max(0, a), b).map(function (x) { return x.close; })); };
+    const at = [], out = bars.slice(), mid = function (a, b) { return median(bars.slice(Math.max(0, a), b).map(function (x) { return x.close; })); };
     for (let i = bars.length - 1; i >= 0; i--) {
       const b = bars[i], p = bars[i - 1];
       if (k !== 1) out[i] = { time: b.time, open: b.open * k, high: b.high * k, low: b.low * k, close: b.close * k, volume: Math.round(b.volume / k) };
       if (i < 3 || i + 3 > bars.length || b.time - p.time > 15 * DAY) continue;
       const r = b.open / p.close;
-      if (Math.max(r, b.close / p.close) <= DROP && mid(i, i + AROUND) / mid(i - AROUND, i) <= 0.9) { k *= r; n++; }
+      if (Math.max(r, b.close / p.close) <= DROP && mid(i, i + AROUND) / mid(i - AROUND, i) <= 0.9) { k *= r; n++; at.unshift(b.time); }
     }
-    return { bars: out, n: n };
+    return { bars: out, n: n, at: at };
   }
 
   // Nối nến ngày của nguồn cũ (old, từ ngày lên sàn) vào trước nến nguồn chính (base). Hai nguồn điều chỉnh giá có thể khác nhau nên so các phiên trùng
   // sát chỗ nối: tỷ lệ phải đều, lấy tỷ lệ đó nhân vào đoạn cũ. Không đủ phiên trùng, tỷ lệ loạn, hoặc hở quá lâu thì không nối (không để bậc giá giả).
-  // opts.stock: cổ phiếu, sửa đợt chia tách bị sót (chỉ số thì không). Trả { bars, n: số nến thêm, ratio, vol, est: số đợt chia tách ước tính, why: lý do không nối }.
+  // opts.stock: cổ phiếu, sửa đợt chia tách bị sót (chỉ số thì không). Trả { bars, n: số nến thêm, ratio, vol, est: số đợt chia tách ước tính, estAt: ngày của các đợt đó (giá trước mỗi ngày là ước tính), why: lý do không nối }.
   const SPLICE = { look: 30, min: 8, spread: 0.02, near: 0.004, gapDays: 45 };
   function splice(base, old, opts) {
     const none = function (why, more) { return Object.assign({ bars: base, n: 0, why: why }, more || {}); };
@@ -111,8 +111,8 @@
     const add = head.map(function (b) {
       return { time: dayOf(b) * DAY + off, open: b.open * ratio, high: b.high * ratio, low: b.low * ratio, close: b.close * ratio, volume: Math.round(b.volume * vol) };
     });
-    const fx = opts && opts.stock ? fixSplits(add.concat(base.slice(0, AROUND))) : { bars: add, n: 0 }; // kèm vài nến nguồn chính để thấy cả đợt chia đúng chỗ nối
-    return { bars: fx.bars.slice(0, add.length).concat(base), n: add.length, ratio: ratio, vol: vol, est: fx.n };
+    const fx = opts && opts.stock ? fixSplits(add.concat(base.slice(0, AROUND))) : { bars: add, n: 0, at: [] }; // kèm vài nến nguồn chính để thấy cả đợt chia đúng chỗ nối
+    return { bars: fx.bars.slice(0, add.length).concat(base), n: add.length, ratio: ratio, vol: vol, est: fx.n, estAt: fx.at };
   }
 
   class ChartHistory {

@@ -32,6 +32,7 @@ import '../../../js/warrants-data.js';
 import '../../../js/futures.js';
 import '../../../js/cw-bulletin.js';
 import '../../../js/data.js';
+import '../../../js/chart-history.js';
 import '../../../js/overview.js';
 import '../../../js/priceboard.js';
 import '../../../js/insider.js';
