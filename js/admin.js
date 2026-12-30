@@ -25,7 +25,7 @@
     bind();
     load();
     if (VST.mcpKey && $('mcp-key')) VST.mcpKey.mount($('mcp-key'), auth.client, VST.config.supabase.url + '/functions/v1/vst-mcp');
-    if (VST.foreignImport && $('foreign-import')) VST.foreignImport.mount($('foreign-import'), auth.client);
+    if (VST.foreignExport && $('foreign-export')) VST.foreignExport.mount($('foreign-export'), auth.client);
   });
 
   function bind() {
