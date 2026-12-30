@@ -23,12 +23,24 @@
     const spot = function (i) { const g = G[own[i]], k = i - g.a, q = Math.sqrt((k + 0.5) / g.n) * (g.r - 12), a = k * 2.39996; return [g.x + Math.cos(a) * q, g.y + Math.sin(a) * q]; };
     const tgt = spot(mi), Z = [[0, 0.7, 0, 0], [1.3, 0.8, 0, 0], [2.5, 3.1, me.x, me.y], [3.1, 3.3, me.x, me.y], [4.5, 46, tgt[0], tgt[1]], [9, 60, tgt[0], tgt[1]]];
     const fly = function (t) { let k = 0; while (k < Z.length - 2 && t > Z[k + 1][0]) k++; const a = Z[k], b = Z[k + 1], p = k === 0 || k === 4 ? sg(t, a[0], b[0]) : E.io(sg(t, a[0], b[0])), z = Math.exp(mix(Math.log(a[1]), Math.log(b[1]), p)), q = (1 / z - 1 / b[1]) / (1 / a[1] - 1 / b[1]); return { z: z, x: mix(b[2], a[2], q), y: mix(b[3], a[3], q) }; };
-    const LOOK = M.look || 1; let WP = null;
-    const word = function (i, t, o, r) { // các chấm tụ thành tên mã
-      if (!WP) { const c = U.canvas(1000, 420), x = c.getContext('2d'); font(x, 100, 800); const k = Math.min(340, 100 * 900 / x.measureText(d.symbol).width); font(x, k, 800); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.fillText(d.symbol, 500, 210 + k * 0.36); WP = U.logoPts(x.getImageData(0, 0, 1000, 420).data, 1000, 420, N).map((p) => [p[0] - 500, p[1] - 210, (p[1] - 210) / k]); }
-      const f = fly(t), w = WP[i % WP.length], e = E.io(sg(t, 3.2 + r[0] * 0.45, 4.1 + r[0] * 0.45)); if (e <= 0) return;
-      let X = (o.x - f.x) * f.z, Y = (o.y - f.y) * f.z; const m = Math.hypot(X, Y); if (m > 1500) { X *= 1500 / m; Y *= 1500 / m; }
-      o.x = f.x + mix(X, w[0], e) / f.z; o.y = f.y + mix(Y, w[1], e) / f.z; o.z = 0; o.r = mix(5, M.wr || 2.7, e) / f.z; o.a = mix(o.a, 1, e); o.c = e < 0.5 ? o.c : r[1] - 0.5 > w[2] * 2.2 ? 'key' : 'keyLo';
+    // Tên mã xếp bằng chấm: từng hàng ngang, mỗi nét chữ có chấm đúng ở hai mép rồi chia đều ở giữa nên viền chữ không răng cưa. Trả [x, y, độ cao 0–1] quanh tâm khung.
+    let WP = null;
+    const wordPts = function () {
+      const w = 1000, h = 420, x = U.canvas(w, h).getContext('2d'); font(x, 100, 800); const k = Math.min(330, 100 * 900 / x.measureText(d.symbol).width);
+      font(x, k, 800); x.fillStyle = C.white; x.textAlign = 'center'; x.fillText(d.symbol, w / 2, h / 2 + k * 0.36);
+      const px = x.getImageData(0, 0, w, h).data, ink = (q, y) => px[(y * w + q) * 4 + 3] > 128; let y0 = h, y1 = -1;
+      for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (ink(q, y)) { y0 = Math.min(y0, y); y1 = y; break; }
+      for (let st = 4; st < 40 && y1 > y0; st += 0.2) {
+        const l = [], rows = Math.max(2, Math.round((y1 - y0 - st * 0.7) / st)), e = st * 0.35;
+        for (let j = 0; j <= rows; j++) { const v = mix(y0 + e, y1 - e, j / rows), y = Math.round(v); for (let q = 0; q < w; q++) { if (!ink(q, y)) continue; let z = q; while (z + 1 < w && ink(z + 1, y)) z++; const A = Math.min(q + e, (q + z) / 2), B = Math.max(z - e, (q + z) / 2), n = Math.round((B - A) / st); for (let i = 0; i <= n; i++) l.push([(n ? mix(A, B, i / n) : (A + B) / 2) - w / 2, v - h / 2, j / rows, st]); q = z; } }
+        if (l.length <= N) return l;
+      }
+      return [[0, 0, 0, 12]];
+    };
+    const word = function (i, t, o, r) { // mọi chấm bay về tụ thành tên mã
+      const e = E.io(sg(t, 3.2 + r[0] * 0.45, 4.1 + r[0] * 0.45)); if (e <= 0) return; if (!WP) WP = wordPts();
+      const f = fly(t), w = WP[i % WP.length]; let X = (o.x - f.x) * f.z, Y = (o.y - f.y) * f.z; const m = Math.hypot(X, Y); if (m > 1500) { X *= 1500 / m; Y *= 1500 / m; }
+      o.x = f.x + mix(X, w[0], e) / f.z; o.y = f.y + mix(Y, w[1], e) / f.z; o.z = 0; o.r = mix(5, Math.max(1.6, w[3] * 0.36), e) / f.z; o.a = i < WP.length ? mix(o.a, 1, e) : o.a * (1 - e); if (e >= 0.5) o.c = r[1] > w[2] * 1.3 - 0.15 ? 'key' : 'keyLo';
     };
     const s0 = {
       id: 'intro', len: 5.7, land: { stage: [0.95, 1390, 552, CX, 960] },
@@ -36,30 +48,19 @@
       dot: function (i, t, o, r) {
         const g = G[own[i]], p = spot(i), e = on(t, -0.6 + own[i] * 0.03, 0.9 + own[i] * 0.03);
         o.x = mix(p[0] * 0.3, p[0], e); o.y = mix(p[1] * 0.3, p[1], e); o.z = (r[0] - 0.5) * 60 * (1 - on(t, 0.9, 3)); o.r = 4.4; o.c = g === known ? 'white' : g.s.pct == null ? 'soft' : g.s.pct > 0 ? 'up' : g.s.pct < 0 ? 'down' : 'ref';
-        const f = on(t, 1.4, 2.2, E.ss); o.a = g === me ? 0.95 : mix(0.75, 0.3, f); if (i === mi) o.a = t > 3.7 ? 0 : 1; if (LOOK === 2) { word(i, t, o, r); return; } o.a *= 1 - on(t, 3.65, 4.3, E.ss); if (t > 5.0) { const q = Math.sqrt((i + 0.5) / N) * 4.2, a = i * 2.39996; o.x = tgt[0] + Math.cos(a) * q; o.y = tgt[1] + Math.sin(a) * q; o.z = 0; o.r = 0.12; } // thu hết về chấm này để cảnh sau bung ra từ đây
+        const f = on(t, 1.4, 2.2, E.ss); o.a = g === me ? 0.95 : mix(0.75, 0.3, f); if (i === mi) o.a = t > 3.7 ? 0 : 1; word(i, t, o, r);
       },
       over: function (x, t, P, a) {
         // tên các ngành lớn lúc nhìn toàn cảnh
         const k0 = on(t, 0.5, 0.9) * (1 - on(t, 1.35, 1.7)) * a;
         if (k0 > 0) { const put = []; G.slice(0, 9).forEach(function (g) { const p = P(g.x, g.y, 0); x.globalAlpha = k0; x.textAlign = 'center'; font(x, 34, 700); const w = x.measureText(g.s.name).width; if (p.x - w / 2 < 30 || p.x + w / 2 > W - 30 || put.some((q) => Math.abs(q[0] - p.x) < (q[2] + w) / 2 + 34 && Math.abs(q[1] - p.y) < 66)) return; put.push([p.x, p.y, w]); rr(x, p.x - w / 2 - 14, p.y - 28, w + 28, 46, 14); x.fillStyle = rgba(C.plate, 0.72); x.fill(); x.fillStyle = C.text; x.fillText(g.s.name, p.x, p.y + 8); x.globalAlpha = 1; }); }
         const p = P(tgt[0], tgt[1], 0), z = on(t, 3.2, 3.5) * a; if (z <= 0) return;
-        const R = 4.4 * p.s * 1.05, col = C[up];
-        if (LOOK === 2) { const k = z * (1 - on(t, 3.7, 4.1, E.ss)); if (k > 0) { x.globalAlpha = k; x.beginPath(); x.arc(p.x, p.y, Math.min(R, 46), 0, 7); x.fillStyle = C.key; x.fill(); x.globalAlpha = 1; } return; }
-        const h = on(t, 3.45, 4.15, E.ss); // chấm lớn dần rồi mở lòng thành vòng mảnh
-        x.beginPath(); x.arc(p.x, p.y, R, 0, 7); x.fillStyle = rgba(C.plate, 0.9 * z); x.fill();
-        if (h < 1) { x.globalAlpha = z * (1 - h); x.beginPath(); x.arc(p.x, p.y, R, 0, 7); x.fillStyle = col; x.fill(); x.globalAlpha = 1; }
-        x.beginPath(); x.arc(p.x, p.y, R, 0, 7); x.strokeStyle = rgba(col, z); x.lineWidth = 7; x.stroke();
-        const s = on(t, 4.0, 5.0, E.io); if (s > 0) { x.beginPath(); x.arc(p.x, p.y, R + 24, -Math.PI / 2, -Math.PI / 2 + s * 2 * Math.PI); x.strokeStyle = rgba(col, 0.38 * z); x.lineWidth = 2.5; x.stroke(); }
+        const k = z * (1 - on(t, 3.7, 4.1, E.ss)); if (k > 0) { x.globalAlpha = k; x.beginPath(); x.arc(p.x, p.y, Math.min(4.6 * p.s, 46), 0, 7); x.fillStyle = C.key; x.fill(); x.globalAlpha = 1; } // đúng mã đang xem
       },
       text: function (x, t) {
         const out = this.len - 0.3;
-        if (LOOK === 1) inZone(x, 'stage', function () { // vẽ sau lớp tỏa sáng để chữ luôn sắc nét
-          const f = fly(t), q = on(t, 3.95, 4.4) * (1 - on(t, out, out + 0.28, E.ss)); if (q <= 0) return;
-          font(x, 100, 800); const R = 4.4 * f.z * 1.05, k = Math.min(R * 0.82, 100 * 1.5 * R / x.measureText(d.symbol).width);
-          x.globalAlpha = q; x.textAlign = 'center'; font(x, k, 800); x.fillStyle = C.white; x.fillText(d.symbol, CX + (tgt[0] - f.x) * f.z, 960 + (tgt[1] - f.y) * f.z + k * 0.36); x.textAlign = 'left'; x.globalAlpha = 1;
-        });
         txt(x, known ? nf(N) + ' mã' : 'Bản tin ' + d.symbol, 80, 320, { s: 104, w: 800, t: t, in: 0.2, out: 1.6 }); txt(x, known ? 'cả thị trường, xếp theo ngành' : d.weekday + ', ' + dmy(d.date), 84, 394, { s: 48, w: 500, c: C.soft, t: t, in: 0.4, out: 1.6 });
-        if (known) txt(x, d.sector, 80, 320, { s: 78, w: 800, t: t, in: 1.95, out: 3.35, max: 920 }); if (known) txt(x, me.n + ' mã', 84, 394, { s: 48, w: 500, c: C.soft, t: t, in: 2.1, out: 3.35 });
+        if (known) txt(x, d.sector, 80, 320, { s: 78, w: 800, t: t, in: 1.95, out: 2.75, max: 920 }); if (known) txt(x, me.n + ' mã', 84, 394, { s: 48, w: 500, c: C.soft, t: t, in: 2.1, out: 2.75 });
         txt(x, d.name || d.symbol, CX, 1330, { s: 100, w: 800, max: 940, al: 'center', t: t, in: 4.2, out: out }); txt(x, d.exchange + (d.sector ? ', ngành ' + d.sector : ''), CX, 1410, { s: 46, w: 500, c: C.soft, al: 'center', t: t, in: 4.4, out: out, max: 940 });
       },
     };

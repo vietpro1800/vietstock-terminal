@@ -418,7 +418,7 @@
     LAND: LAND, THEMES: THEMES, DEFAULT: DEF, base: BASE, logoPts: logoPts,
     theme: setTheme, // đổi bộ màu rồi dựng lại phim từ cùng số liệu (mốc thời gian giữ nguyên); trả khóa đang dùng
     setup: (o) => { if (o.canvas) mk = o.canvas; if (o.font) FONT = o.font; if (o.brand) Object.assign(BR, o.brand); },
-    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, film, galaxy, mapper, zoneCol, gauge, maScene, outro, logoPts, canvas: (w, h) => mk(w, h), tint: (h, p) => mixCol(h, '#ffffff', p) },
+    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, film, galaxy, mapper, zoneCol, gauge, maScene, outro, canvas: (w, h) => mk(w, h), tint: (h, p) => mixCol(h, '#ffffff', p) },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.motionNews;
 })(typeof window === 'undefined' ? globalThis : window);

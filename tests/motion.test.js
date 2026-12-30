@@ -7,16 +7,17 @@ const M = VST.motionNews, D = VST.motionData, copy = (o) => JSON.parse(JSON.stri
 let n = 0; const test = (name, f) => { f(); n++; console.log('  ✓ ' + name); };
 
 // Canvas giả: bắt tọa độ, cỡ, màu không hợp lệ (NaN) và chữ có NaN / undefined / null; ghi lại chữ đã vẽ.
-let words = [];
+let words = [], tints = null;
 function fakeCtx(cv) {
   const num = (k, a) => a.forEach((v) => { if (typeof v === 'number' && !isFinite(v)) throw new Error(k + ' nhận ' + v); });
   const st = { canvas: cv, font: '10px x', globalAlpha: 1 };
-  const grad = () => ({ addColorStop: (o, c) => { num('addColorStop', [o]); if (o < 0 || o > 1 || /NaN|undefined/.test(c)) throw new Error('dải màu ' + o + ' ' + c); } });
+  const grad = () => ({ addColorStop: (o, c) => { if (tints) tints.push(o + ' ' + c); num('addColorStop', [o]); if (o < 0 || o > 1 || /NaN|undefined/.test(c)) throw new Error('dải màu ' + o + ' ' + c); } });
   return new Proxy(st, {
     get(t, k) {
       if (k in t) return t[k];
       if (k === 'measureText') return (s) => ({ width: String(s).length * 0.56 * (+(/([\d.]+)px/.exec(t.font) || [0, 10])[1]) });
       if (k === 'createLinearGradient' || k === 'createRadialGradient') return (...a) => { num(k, a); if (k === 'createRadialGradient' && (a[2] < 0 || a[5] < 0)) throw new Error('bán kính âm'); return grad(); };
+      if (k === 'getImageData') return (a, b, w, h) => ({ data: Uint8Array.from({ length: w * h * 4 }, (_, i) => (i % 4 === 3 && (i >> 2) % w > 200 && (i >> 2) % w < 800 && Math.floor((i >> 2) / w) > 80 && Math.floor((i >> 2) / w) < 300 ? 255 : 0)) });
       return (...a) => { num(String(k), a); if (k === 'arc' && a[2] < 0) throw new Error('arc bán kính âm'); if (k === 'fillText') { if (/NaN|undefined|null|Infinity/.test(a[0])) throw new Error('chữ hỏng: ' + a[0]); words.push(a[0].trim()); } };
     },
     set(t, k, v) { if (typeof v === 'number' && !isFinite(v)) throw new Error(String(k) + ' = ' + v); if (typeof v === 'string' && /NaN|undefined/.test(v)) throw new Error(String(k) + ' = ' + v); t[k] = v; return true; },
@@ -57,6 +58,17 @@ test('ghi rõ ngành ít giao dịch không tính vào cảnh ngành', () => { a
 test('cùng thời điểm thì vẽ giống hệt (tua được)', () => {
   const f = M.market(sample('market')), log = () => { const a = [], c = mk(1080, 1920); const x = fakeCtx(c); const p = new Proxy(x, { get: (t, k) => { const v = t[k]; return typeof v === 'function' && k !== 'measureText' && !/^create/.test(k) ? (...q) => { a.push(k + q.filter((z) => typeof z !== 'object').join()); return v(...q); } : v; }, set: (t, k, v) => { t[k] = v; return true; } }); f.draw(p, 9.3, { wide: false, pad: 0 }); return a.join(';'); };
   const a = log(); f.draw(mk(1920, 1080).getContext(), 20, { wide: true, pad: 0 }); assert.strictEqual(log(), a);
+});
+
+test('nền giữ đúng bộ màu đã chọn, giá tăng trần hay giảm sàn đều như nhau', () => {
+  // 9 điểm màu đầu của mỗi khung là dải nền và hai quầng sáng
+  const back = (kind, d, t) => { const f = M[kind](d), x = mk(1080, 1920).getContext(); f.draw(x, 0, { wide: false, pad: 0 }); tints = []; f.draw(x, t, { wide: false, pad: 0 }); const r = tints.slice(0, 9).join('|'); tints = null; return r; };
+  Object.keys(M.THEMES).forEach((k) => { M.theme(k); const a = [-6.9, -0.6, 0, 6.9].map((v) => { const m = sample('market'), s = sample('symbol'); m.index.pct = v; m.index.chg = v; s.pct = v; s.chg = v * 100; return [0.5, 5.2, 8, 20].map((t) => back('market', m, t) + back('symbol', s, t)).join(); }); a.forEach((q) => assert.strictEqual(q, a[0])); });
+  M.theme(M.DEFAULT);
+});
+test('cảnh đầu một mã: mọi chấm tụ thành tên mã, không còn quả cầu sáng; mã dài, mã ngắn đều vẽ được', () => {
+  const U = M._, d = sample('symbol'); ['A', 'GEE', 'E1VFVN30'].forEach((s) => { d.symbol = s; run('symbol', d); });
+  const px = fs.readFileSync(J('motion-symbol.js'), 'utf8'); assert.ok(/wordPts/.test(px) && !/M\.look/.test(px)); assert.ok(U.canvas(10, 10).getContext);
 });
 
 // ---------- Gom số ----------
