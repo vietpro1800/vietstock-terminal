@@ -34,6 +34,7 @@ const H = (l) => O.held(recs(l)).map((x) => x.held);
   await test('lệch hẳn một khối rồi về lại mà không có mua bán: bỏ quãng giữa; có mua bán thật thì giữ', () => {
     const l = [490, 480, 481, 100, 99, 98, 97, 478, 477], f = (net) => O.held(recs(l.map((c) => [490, c])).map((r, i) => Object.assign(r, { netVol: net[i] || 1 }))).map((x) => x.held);
     eq(f([]), [0, 10, 9, null, null, null, null, 12, 13]); eq(f([0, 0, 0, 381])[3], 390);
+    const one = (l, net) => O.held(recs(l.map((c) => [490, c])).map((r) => Object.assign(r, { netVol: net }))).map((x) => x.held); eq(one([190, 189, 480, 481], 1), [null, null, 10, 9]); eq(one([480, 481, 190, 189], 1), [10, 9, 300, 301]);
   });
   await test('vốn hóa trừ cổ phiếu quỹ: room ra 51,8% thì lấy 49%', () => { const l = recs(rep(3, [518, 40])), b = O.build(l, { [day(0)]: 1000 }); eq(+b[0].limit.toFixed(2), 49); ok(Math.abs(b[0].own - 478 / 518 * 49) < 1e-9); });
   await test('số cổ phiếu theo từng đoạn: ngày không hưởng quyền đến trước ngày room đổi thì % không tụt', () => {

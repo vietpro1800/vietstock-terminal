@@ -96,20 +96,20 @@
   function offset(l, recs) {
     if (!recs.some((r) => has(r.netVol))) return;
     const j = [];
-    let p = -1;
+    let p = -1, big = 0;
     for (let i = 0; i < l.length; i++) {
       if (l[i].held == null) continue;
       if (p >= 0 && l[p].total > 0 && l[i].total > 0) {
         const T = l[i].total, d0 = l[i].held - l[p].held, d1 = l[i].held - l[p].held * T / l[p].total, d = Math.abs(d1) < Math.abs(d0) ? d1 : d0; // room đổi: chia tách thì nắm giữ nhân theo
         if (Math.abs(d) > T * 0.06) {
-          let f = 0;
+          let f = 0; big++;
           for (let k = Math.max(0, p - 5); k <= Math.min(l.length - 1, i + 5); k++) f += +recs[k].netVol || 0;
-          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d / T, same: T === l[p].total });
+          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d / T, first: big === 1 && T === l[p].total });
         }
       }
       p = i;
     }
-    if (j.length && j[0].same && j[0].d < -0.3) for (let q = 0; q < j[0].i; q++) l[q].held = null;
+    if (j.length && j[0].first && j[0].d < -0.3) for (let q = 0; q < j[0].i; q++) l[q].held = null;
     for (let k = 1; k < j.length; k++) {
       const a = j[k - 1], b = j[k];
       if (a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d)) { for (let q = a.i; q < b.i; q++) l[q].held = null; k++; }
