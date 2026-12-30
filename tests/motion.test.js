@@ -102,8 +102,16 @@ test('đường MA: tính như bản tin chữ, thiếu phiên cho đường nà
   const c = Array.from({ length: 230 }, (_, i) => 100 + i), d = c.map((_, i) => 'd' + i), m = D.maOf('X', d, c, 0);
   assert.deepStrictEqual(m.l.map((q) => q.k), [20, 50, 200]); assert.strictEqual(m.p.length, 60); m.l.forEach((q) => { assert.strictEqual(q.v.length, 60); assert.ok(Math.abs(q.v[59] - (329 - (q.k - 1) / 2)) < 1e-9); });
   assert.strictEqual(m.l[2].v[0], null); assert.deepStrictEqual(D.maOf('X', d.slice(0, 70), c.slice(0, 70), 0).l.map((q) => q.k), [20, 50]); assert.strictEqual(D.maOf('X', d.slice(0, 19), c.slice(0, 19), 0), null);
-  const s = sample('market'), w = (l) => { s.ma = { name: 'VN-Index', dec: 2, d: d.slice(0, 60), p: Array(60).fill(100), l: l.map((v, i) => ({ k: [20, 50, 200][i], v: Array(60).fill(v) })) }; const r = run('market', s); assert.ok(r.names.indexOf('ma') === 2); return r.words; };
-  assert.ok(/Dưới cả ba đường, xu hướng còn yếu/.test(w([110, 120, 130]))); assert.ok(/Trên cả ba đường, xu hướng tăng còn nguyên/.test(w([90, 80, 70]))); assert.ok(/Trên MA20 nhưng dưới MA50, MA200/.test(w([90, 120, 130]))); assert.ok(/Trên cả hai đường/.test(w([90, 80]))); w([100]);
+  // Câu tóm xét cả thứ tự và hướng đường, không chỉ giá trên hay dưới. l = [đầu, cuối] của từng đường MA; giá đi thẳng từ p0 tới p1.
+  const lin = (a) => Array.from({ length: 60 }, (_, i) => a[0] + (a[1] - a[0]) * i / 59);
+  const s = sample('market'), w = (p, l) => { s.ma = { name: 'VN-Index', dec: 2, d: d.slice(0, 60), p: Array.isArray(p) ? lin(p) : p(), l: l.map((a, i) => ({ k: [20, 50, 200][i], v: lin(a) })) }; const r = run('market', s); assert.ok(r.names.indexOf('ma') === 2); return r.words; };
+  const jump = (a, b) => () => Array.from({ length: 60 }, (_, i) => (i < 57 ? a : b));
+  assert.ok(/Dưới cả ba đường, xu hướng còn yếu/.test(w([100, 80], [[110, 90], [115, 95], [120, 105]])));
+  assert.ok(/Trên cả ba đường, xu hướng tăng rõ/.test(w([100, 130], [[90, 120], [85, 110], [80, 95]])));
+  const vnm = w(jump(90, 110), [[105, 98], [110, 96], [112, 104]]); assert.ok(/Mới vượt cả ba đường, MA200 còn đi xuống/.test(vnm)); assert.ok(!/tăng rõ|còn nguyên/.test(vnm));
+  assert.ok(/Mới thủng cả ba đường, MA200 còn đi lên/.test(w(jump(130, 80), [[110, 118], [100, 112], [90, 104]])));
+  assert.ok(/Trên cả ba đường, MA200 đi ngang/.test(w([110, 130], [[90, 120], [85, 110], [95, 95]]))); assert.ok(/Trên cả ba đường, MA200 đang đi lên/.test(w([110, 130], [[90, 105], [85, 110], [80, 95]])));
+  assert.ok(/Trên MA20 nhưng dưới MA50, MA200/.test(w([100, 100], [[90, 90], [120, 120], [130, 130]]))); assert.ok(/Trên cả hai đường/.test(w([100, 100], [[90, 90], [80, 80]]))); w([100, 100], [[100, 100]]);
 });
 test('mọi bảng màu vẽ được, đổi bảng này sang bảng kia không sót màu cũ', () => { Object.keys(M.THEMES).forEach((k) => { M.theme(k); run('market', sample('market', 'crash')); run('symbol', sample('symbol')); }); M.theme('goc'); });
 

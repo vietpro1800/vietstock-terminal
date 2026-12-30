@@ -18,9 +18,9 @@
   const side = (o, px, z) => (V.wide && z !== 'stage' && o.al === 'center' ? [80, 'left'] : [px, o.al]);
   // ---------- BẢNG MÀU: mọi màu của phim nằm ở đây, các cảnh chỉ gọi tên ----------
   // up / down / ref / ceil / floor = tăng / giảm / đứng giá / trần / sàn, không dùng vào việc khác. key (keyHi, keyLo: ánh kim) = tiêu đề và số chính; accent, soft = hình không mang nghĩa tăng giảm; core = lõi sáng của đường;
-  // bg, bg2 = nền dưới, nền trên; halo = quầng sáng trên nền; airUp, airDown = quầng khi thị trường tăng, khi giảm mạnh (AIR); veil = màu làm tối sau chữ; m… = quầng dưới của từng cảnh; ma20, ma50, ma200 = ba đường trung bình; bloom = độ tỏa sáng.
+  // bg, bg2 = nền dưới, nền trên (bgMid = màu giữa ở midAt, trống thì theo bg; diag = 1: chuyển màu chéo từ góc trên trái); halo = quầng sáng trên nền; airUp, airDown = quầng khi thị trường tăng, khi giảm mạnh (AIR); veil = màu làm tối sau chữ; m… = quầng dưới của từng cảnh; ma20, ma50, ma200 = ba đường trung bình; bloom = độ tỏa sáng.
   const BASE = {
-    bg: '#02060c', bg2: '#02060c', halo: '#1d4fd8', airUp: '#1d4fd8', airDown: '#1d4fd8', haloA: 0.26, airMix: 0, veil: '#010409', panel: '#0b1626', plate: '#02060c', bloom: 1,
+    bg: '#02060c', bg2: '#02060c', bgMid: '', midAt: 0.62, diag: 0, halo: '#1d4fd8', airUp: '#1d4fd8', airDown: '#1d4fd8', haloA: 0.26, airMix: 0, veil: '#010409', panel: '#0b1626', plate: '#02060c', bloom: 1,
     text: '#eef2f8', dim: '#93a1b8', key: '#eef2f8', keyHi: '#eef2f8', keyLo: '#eef2f8', core: '#dbe8ff', accent: '#4f8cff', soft: '#8fb4ff', grey: '#5d6f8c', white: '#ffffff', line: '#eef2f8',
     up: '#22c55e', down: '#ef4444', ref: '#eab308', ceil: '#d946ef', floor: '#22d3ee', orange: '#f97316', lime: '#84cc16',
     water: '#22d3ee', water2: '#1d4fd8', waterTop: '#a5f3fc', glass: '#c9d6ea', globe: '#3b6fe0', ring: '#4f8cff', ma20: '#f5c26b', ma50: '#6ea8ff', ma200: '#b8a0ee',
@@ -43,9 +43,14 @@
       up: '#4fcb9b', down: '#ff6b7f', ref: '#f3c74a', ceil: '#ee7cf2', floor: '#5fd0ea', orange: '#f39a62', lime: '#a9cb6a',
       water: '#c3a6f0', water2: '#5b3a94', waterTop: '#f3e7ff', glass: '#ddd0ea', globe: '#7c5cc4', ring: '#e2957a', ma20: '#ee9f72', ma50: '#a48cf0', ma200: '#8fc0f0',
       mBreadth: '#5a3a86', mValue: '#5a3a86', mSector: '#5a3a86', mImpact: '#5a3a86', mBuy: '#1f6a63', mSell: '#8a2748', mFund: '#8a5548' },
+    ngoc: { name: 'Lục ngọc navy', bg: '#0c1f49', bg2: '#1d6b4e', bgMid: '#0f4354', midAt: 0.46, diag: 1, halo: '#2f9a78', airUp: '#2f9a78', airDown: '#7d1f3c', haloA: 0.2, airMix: 0.86, veil: '#071c2c', panel: '#0a2038', plate: '#071a2c', bloom: 0.62,
+      text: '#f6fbfa', dim: '#a9c6cb', key: '#ffffff', keyHi: '#ffffff', keyLo: '#a6f0d2', core: '#ffffff', accent: '#6fa8dc', soft: '#86f2cb', grey: '#6d95a6', line: '#f6fbfa',
+      up: '#5cf08a', down: '#ff7a83', ref: '#ffd34d', ceil: '#e58cf5', floor: '#63d9f5', orange: '#ffa566', lime: '#c3e06a',
+      water: '#8fc6e8', water2: '#1f5d8c', waterTop: '#e4fbff', glass: '#cfe6ea', globe: '#3f8fb0', ring: '#9fd8d0', ma20: '#f3bd55', ma50: '#7db2ff', ma200: '#c8aef5',
+      mBreadth: '#1c4f86', mValue: '#1c4f86', mSector: '#1c4f86', mImpact: '#1c4f86', mBuy: '#1b7a5c', mSell: '#7a2a48', mFund: '#1c4f86' },
   };
   const C = Object.assign({}, BASE), setTheme = (k) => { Object.assign(C, BASE, THEMES[k]); };
-  const PAL = Object.keys(BASE).filter((k) => typeof BASE[k] === 'string');
+  const PAL = Object.keys(BASE).filter((k) => /^#/.test(BASE[k]));
   const AIR = { up: 0.25, down: -1.5 }; // % thay đổi của VN-Index (hoặc của mã) từ đó thì nền ngả màu
   let FONT = '"Be Vietnam Pro", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
   let mk = function (w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -197,7 +202,7 @@
       V.stage = st; V.head = wide ? S.zones.head : ID; V.foot = wide ? S.zones.foot : ID;
       V.x0 = -st[1] / st[0]; V.x1 = (VW - st[1]) / st[0]; V.y0 = -st[2] / st[0]; V.y1 = (VH - st[2]) / st[0];
       // nền
-      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; const bgg = x.createLinearGradient(0, 0, 0, VH); bgg.addColorStop(0, meta.air <= AIR.down ? mixCol(C.bg2, C.airDown, C.airMix) : C.bg2); bgg.addColorStop(0.62, C.bg); bgg.addColorStop(1, C.bg); x.fillStyle = bgg; x.fillRect(0, 0, VW, VH);
+      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; const bad = meta.air <= AIR.down ? C.airMix : 0, bgg = x.createLinearGradient(0, 0, C.diag ? VW : 0, VH); bgg.addColorStop(0, mixCol(C.bg2, C.airDown, bad)); bgg.addColorStop(C.midAt, C.bgMid ? mixCol(C.bgMid, C.airDown, bad * 0.55) : C.bg); bgg.addColorStop(1, C.bg); x.fillStyle = bgg; x.fillRect(0, 0, VW, VH);
       const mood = mixCol(Q ? Q.mood : S.mood, S.mood, tp), dx = Math.sin(t * 0.22) * 160;
       glow(x, VW / 6 + dx, VH * 0.135, 1150, meta.air >= AIR.up ? C.airUp : meta.air <= AIR.down ? C.airDown : C.halo, C.haloA); glow(x, VW * 0.89 - dx, VH * 0.81, 1050, mood, 0.2);
       x.save(); put(x, st);
@@ -331,7 +336,12 @@
     const X = (i) => mix(-460, 205, i / (n - 1)), Y = (v) => (hi > lo ? mix(270, -330, (v - lo) / (hi - lo)) : 0), at = (a, h) => { const i = Math.max(0, Math.min(n - 2, Math.floor(h))), u = a[i], v = a[i + 1]; return u == null ? v : v == null ? u : mix(u, v, h - i); };
     const st = L.map((q) => { const i = q.v.findIndex((v) => v != null); return i < 0 ? n - 1 : i; }), col = (k) => 'ma' + k, Zd = (j) => 60 + j * 70; // MA càng dài nằm càng sâu phía sau
     const hp = (t) => (n - 1) * E.io(sg(t, 0.4, 3.2)), hm = (t, j) => (n - 1) * E.io(sg(t, 0.55 + j * 0.16, 3.1 + j * 0.12)), NC = Math.round(N * 0.42), up = gap.filter((v) => v > 0).length, W0 = { 1: 'đường MA' + L[0].k, 2: 'cả hai đường', 3: 'cả ba đường' };
-    const nm = (f) => L.filter((q, i) => f(gap[i])).map((q) => 'MA' + q.k).join(', '), sum = up === L.length ? 'Trên ' + W0[up] + (up === 3 ? ', xu hướng tăng còn nguyên' : '') : !up ? 'Dưới ' + W0[L.length] + (L.length === 3 ? ', xu hướng còn yếu' : '') : 'Trên ' + nm((v) => v > 0) + ' nhưng dưới ' + nm((v) => !(v > 0));
+    const nm = (f) => L.filter((q, i) => f(gap[i])).map((q) => 'MA' + q.k).join(', ');
+    // Câu tóm: không chỉ giá trên hay dưới mà xét cả thứ tự ba đường và hướng của đường dài nhất trong 10 phiên. "Mới" = trong 10 phiên qua còn có phiên đóng cửa ở phía bên kia của ít nhất một đường.
+    const B = Math.min(10, n - 1), was = (side) => { for (let i = n - 1 - B; i < n - 1; i++) if (L.some((q) => q.v[i] != null && (m.p[i] - q.v[i]) * side <= 0)) return true; return false; };
+    const Q = L[L.length - 1], q0 = Q.v[n - 1 - B], sl = q0 == null ? null : (Q.v[n - 1] / q0 - 1) * 100, dir = sl == null ? 0 : sl > 0.1 ? 1 : sl < -0.1 ? -1 : 0, ends = L.map((q) => q.v[n - 1]), row = (k) => ends.every((v, i) => !i || (ends[i - 1] - v) * k > 0);
+    const way = (k) => (L.length < 3 || sl == null ? '' : dir === k && row(k) && !was(k) ? (k > 0 ? ', xu hướng tăng rõ' : ', xu hướng còn yếu') : ', MA200 ' + (!dir ? 'đi ngang' : dir === k ? 'đang đi ' + (k > 0 ? 'lên' : 'xuống') : 'còn đi ' + (k > 0 ? 'xuống' : 'lên')));
+    const sum = up === L.length ? (was(1) ? 'Mới vượt ' : 'Trên ') + W0[up] + way(1) : !up ? (was(-1) ? 'Mới thủng ' : 'Dưới ') + W0[L.length] + way(-1) : 'Trên ' + nm((v) => v > 0) + ' nhưng dưới ' + nm((v) => !(v > 0));
     const mid = (h) => { const l = [at(m.p, h)].concat(L.map((q) => at(q.v, h)).filter((v) => v != null)).map(Y); return (Math.min.apply(null, l) + Math.max.apply(null, l)) / 2 - 40; }; // tâm máy quay: giữa đường cao nhất và thấp nhất, cho các đường không chạm tiêu đề
     const cw = (920 - 20 * (L.length - 1)) / L.length;
     return {
