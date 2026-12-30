@@ -186,42 +186,22 @@ VST.auth.guard().then(function (ctx) {
       return VST.motionData.symbol(r, { now: Date.now(), share: share(), sectors: Object.keys(n).map((k) => ({ name: k, n: n[k], pct: null })), value: row ? row.value : null });
     } } : null), say);
   }
-  // Báo cáo thị trường 1 trang (js/market-report.js): số liệu các thẻ đã tải.
-  if ($('ov-mkt-report') && VST.symbolReportView) $('ov-mkt-report').addEventListener('click', function () {
-    VST.symbolReportView.open('thị trường', async function () {
-      let d = null;
-      for (let i = 0; i < 40 && !(d = bulletinData()); i++) await new Promise((ok) => setTimeout(ok, 250));
-      if (!d) throw new Error('Số liệu phiên chưa tải xong. Chờ một chút rồi bấm lại.');
-      return { bul: d, health: hthCard && hthCard.res, timing: mtmCard && mtmCard.res, rs: rsCard && rsCard.res, created: Math.floor(Date.now() / 1000) };
-    }, { script: 'market-report.js', api: 'marketReport', file: 'ThiTruong', empty: 'Chưa đủ số liệu để lập báo cáo thị trường.' });
-  });
-  // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục chung của Bảng giá và Đồ thị kỹ thuật (js/watch-store.js).
-  if ($('ov-watch-report') && VST.symbolReportView) $('ov-watch-report').addEventListener('click', function () {
-    VST.symbolReportView.open('danh mục theo dõi', async function () {
-      let list = [];
-      if (VST.watchStore) list = VST.watchStore.list(); else try { list = (JSON.parse(localStorage.getItem('vst.board.v1')) || {}).list || []; } catch (e) { /* bỏ qua */ }
-      const info = VST.universe ? VST.universe.info : {};
-      const stocks = (l) => (Array.isArray(l) ? l : []).filter((s, i) => typeof s === 'string' && info[s] && l.indexOf(s) === i);
-      list = stocks(list).length ? stocks(list) : stocks(loadWatchlist());
-      // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js) đứng đầu, kèm giá vốn và lãi lỗ.
-      const JH = VST.journalHolds;
-      let held = null;
-      if (JH && JH.hasBook()) for (let i = 0; i < 20 && !(held = JH.get()); i++) await new Promise((ok) => setTimeout(ok, 150));
-      const heldSyms = held ? stocks(Object.keys(held).filter((s) => held[s].side > 0)) : [];
-      list = heldSyms.concat(list.filter((s) => heldSyms.indexOf(s) < 0));
-      if (!list.length) throw new Error('Danh mục theo dõi chưa có cổ phiếu Việt Nam nào. Thêm mã ở Đồ thị kỹ thuật hoặc Bảng giá rồi bấm lại.');
-      const holdOf = (s, bars) => {
-        const p = held && held[s];
-        if (!p || p.side <= 0) return null;
-        const m = JH.mark(p, bars[bars.length - 1].close);
-        return m ? { qty: p.qty, avg: p.avgFee, stop: p.stop || null, target: p.target || null, pnl: m.pnl, pct: m.pct } : null;
-      };
-      const WS = VST.watchStore, sm = WS && WS.since ? WS.since() : {}, sinceOf = (s, bars) => (WS && WS.sinceRef ? WS.sinceRef(sm[s], bars) : null);
-      const want = list.slice(0, 30), res = await source.getHistoryBatch(['VNINDEX'].concat(want), { label: 'Ngày', resolution: 'D', days: 550 });
-      const ix = res.VNINDEX && res.VNINDEX.bars, items = want.filter((s) => res[s] && res[s].bars && res[s].bars.length);
-      if (!items.length) throw new Error('Không tải được giá của danh mục. Kiểm tra mạng rồi thử lại.');
-      return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars, hold: holdOf(s, res[s].bars), since: sinceOf(s, res[s].bars), note: VST.symNotes ? VST.symNotes.get(s) : '' })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
-    }, { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc', empty: 'Các mã trong danh mục chưa đủ 60 phiên giao dịch.' });
+  // Báo cáo kỹ thuật VN-Index: cùng lớp phủ và cùng số liệu với Xếp hạng cơ bản (js/report-sheet.js), chỉ nạp khi bấm lần đầu.
+  const techBtn = $('ov-tech-report');
+  let sheet = null;
+  if (techBtn && VST.symbolReportView) techBtn.addEventListener('click', async function () {
+    const rc = cfg.powerrank.report, need = VST.symbolReportView.need;
+    techBtn.disabled = true;
+    try {
+      await Promise.all([['tech-report.js', 'techReport'], ['index-report-data.js', 'indexReportData'], ['report-docx.js', 'reportDocx'], ['report-edit.js', 'reportEdit'], ['report-sheet.js', 'reportSheet']]
+        .map((f) => need(f[0], () => !!VST[f[1]])));
+      if (!sheet) sheet = VST.reportSheet({ techOnly: true });
+      sheet.openIndex(cfg.priceboard.indices.find((x) => x.symbol === rc.indexSymbol), {
+        load: async () => ({ bars: await source.getHistory(rc.indexSymbol, { label: 'Ngày', resolution: 'D', days: rc.days }), index: null }),
+        foreign: new VST.ForeignSource(rc.foreign),
+      });
+    } catch (e) { showNotice(e.message); }
+    techBtn.disabled = false;
   });
   if ($('ov-s-alert')) $('ov-s-alert').addEventListener('click', function () { if (state.symbol && VST.symMenu && VST.symMenu.openAlert) VST.symMenu.openAlert(state.symbol); });
   // Ghi lệnh vào Nhật ký: mở journal.html với mã và giá hiện tại (người dùng sửa giá, khối lượng rồi mới lưu).

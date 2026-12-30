@@ -206,7 +206,7 @@
     Dữ liệu tài chính: file FiinPro. Giá: VNDirect (dchart). Tính toán chạy ngay trên trình duyệt của bạn.
   </footer>
 
-  <!-- Hồ sơ doanh nghiệp (bấm mã trong bảng xếp hạng hoặc nút "Hồ sơ"; js/powerrank-profile.js). Nằm trước #pr-report để báo cáo mở đè lên. -->
+  <!-- Hồ sơ doanh nghiệp (bấm mã trong bảng xếp hạng hoặc nút "Hồ sơ"; js/powerrank-profile.js). Lớp phủ báo cáo #pr-report do js/report-sheet.js đặt ở cuối trang nên mở đè lên. -->
   <div id="pr-profile" class="pr-report pr-profile" hidden role="dialog" aria-modal="true" aria-labelledby="pr-profile-title">
     <div class="pr-report-bar">
       <h2 id="pr-profile-title">Hồ sơ doanh nghiệp</h2>
@@ -215,20 +215,6 @@
       <button id="pr-profile-close" type="button" class="btn btn-sm" aria-label="Đóng hồ sơ">×</button>
     </div>
     <div class="pr-profile-scroll"><div id="pr-profile-body"></div></div>
-  </div>
-
-  <!-- Báo cáo phân tích kỹ thuật chi tiết (mở từ nút "Đánh giá chi tiết"); in ra PDF bằng trình duyệt. -->
-  <div id="pr-report" class="pr-report" hidden role="dialog" aria-modal="true" aria-labelledby="pr-report-title">
-    <div class="pr-report-bar">
-      <h2 id="pr-report-title">Báo cáo kỹ thuật</h2>
-      <select id="pr-report-kind" class="input pr-report-kind" aria-label="Loại báo cáo" disabled></select>
-      <span class="pr-report-hint">Bấm vào chữ trên báo cáo để sửa</span>
-      <button id="pr-report-reset" type="button" class="btn btn-sm" disabled title="Bỏ các chỗ đã sửa, quay về bản tự động">Bản gốc</button>
-      <button id="pr-report-print" type="button" class="btn btn-sm btn-primary" disabled>Xuất PDF</button>
-      <button id="pr-report-docx" type="button" class="btn btn-sm" disabled>Xuất Word</button>
-      <button id="pr-report-close" type="button" class="btn btn-sm" aria-label="Đóng báo cáo">×</button>
-    </div>
-    <div class="pr-report-scroll"><div id="pr-report-body"></div></div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
@@ -250,6 +236,7 @@
   <script src="js/index-report-data.js?v=20271431"></script>
   <script src="js/report-docx.js?v=20271431"></script>
   <script src="js/report-edit.js?v=20271431"></script>
+  <script src="js/report-sheet.js?v=20271431"></script>
   <script src="js/powerrank-any.js?v=20271431"></script>
   <script src="js/powerrank-screen.js?v=20271431"></script>
   <script src="js/powerrank-profile.js?v=20271431"></script>

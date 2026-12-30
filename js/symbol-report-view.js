@@ -1,7 +1,8 @@
 // Lớp phủ xem báo cáo mã 1 trang (js/symbol-report.js) ở trang Tổng quan: nạp js/tech-report.js + js/symbol-report.js khi bấm lần đầu,
 // vẽ báo cáo trong iframe (tài liệu riêng, css/symbol-report.css), nút In / lưu PDF (mở tab riêng rồi tự in; bị chặn pop-up thì in tại chỗ), Esc đóng.
-// open(tên, collect, { script, api, file, empty, also }) dùng cho báo cáo khác cùng kiểu (js/watch-report.js): api = tên trong VST có build / render; also = [[tệp, tên trong VST]] cần thêm.
+// open(tên, collect, { script, api, file, empty, also }) dùng cho báo cáo khác cùng kiểu (vd. js/world-report.js): api = tên trong VST có build / render; also = [[tệp, tên trong VST]] cần thêm.
 // VST.symbolReportView.open(symbol, collect): collect() → dữ liệu cho VST.symbolReport.build (gọi sau khi đã nạp đủ script) hoặc ném lỗi có câu tiếng Việt.
+// need(tệp, () => đã có chưa) → nạp thêm một tệp js/ cùng phiên bản ?v=.
 window.VST = window.VST || {};
 
 (function () {
@@ -89,5 +90,5 @@ window.VST = window.VST || {};
     }
   }
 
-  VST.symbolReportView = { base: '', open: open, close: close, doc: doc };
+  VST.symbolReportView = { base: '', need: need, open: open, close: close, doc: doc };
 })();

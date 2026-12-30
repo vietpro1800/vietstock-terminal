@@ -22,6 +22,8 @@ VST.auth.guard().then(function (ctx) {
   const foreignSource = new VST.ForeignSource(cfg.report.foreign);
   const snapshot = new VST.MarketSnapshotSource();
   const fundSource = new VST.FundamentalSource(); // P/E, P/B, ROE có sẵn cho mã chưa có file FiinPro
+  const sheet = VST.reportSheet(); // lớp phủ báo cáo, dùng chung với Tổng quan
+  const fileDate = VST.reportSheet.fileDate, printHere = VST.reportSheet.printHere;
   const INDICES = VST.config.priceboard.indices;  // chỉ số còn đang tính
   const PRICE_TF = { label: 'Ngày', resolution: 'D', days: cfg.priceDays };
 
@@ -221,17 +223,8 @@ VST.auth.guard().then(function (ctx) {
     $('pr-review-copy').addEventListener('click', copyReview);
     $('pr-review-notes').addEventListener('click', noteAction);
     $('pr-review-detail').addEventListener('click', openReport);
-    $('pr-report-close').addEventListener('click', closeReport);
-    $('pr-report-print').addEventListener('click', printReport);
-    $('pr-report-docx').addEventListener('click', exportDocx);
-    $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
-    $('pr-report-kind').value = cfg.report.defaultKind;
-    $('pr-report-kind').addEventListener('change', function () { state.reportKind = this.value; if (state.report) showReport(); });
-    $('pr-report-reset').addEventListener('click', resetReportEdits);
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (!$('pr-report').hidden) closeReport(); // báo cáo mở đè lên hồ sơ: đóng báo cáo trước
-      else if (!$('pr-profile').hidden) closeProfile();
+      if (e.key === 'Escape' && !$('pr-profile').hidden) closeProfile(); // báo cáo mở đè lên hồ sơ thì lớp phủ báo cáo tự nhận Esc trước
     });
     $('pr-profile-close').addEventListener('click', closeProfile);
     $('pr-profile-report').addEventListener('click', openReport);
@@ -1080,49 +1073,17 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
-  // ---------- Báo cáo phân tích kỹ thuật chi tiết ----------
+  // ---------- Báo cáo phân tích kỹ thuật chi tiết (lớp phủ, sửa chữ, xuất PDF / Word: js/report-sheet.js) ----------
 
   const REPORT_TF = { label: 'Ngày', resolution: 'D', days: cfg.report.days };
   let indexCache = null; // { at, bars } — VN-Index dùng chung cho mọi mã trong vài phút
-  let reportToken = 0;
-
-  // Mở lớp phủ ở trạng thái đang tải → số thứ tự lượt (lượt sau mở thì lượt trước bỏ kết quả). Ô loại báo cáo về lựa chọn của người dùng
-  // (báo cáo trước có thể đã ép về Kỹ thuật vì mã đó không có định giá).
-  function reportStart(label, msg) {
-    const token = ++reportToken;
-    state.report = null;
-    $('pr-report-kind').value = state.reportKind || cfg.report.defaultKind;
-    state.reportEdits = {};
-    state.reportShown = null;
-    $('pr-report-reset').disabled = true;
-    $('pr-report-kind').disabled = true;
-    $('pr-report-title').textContent = 'Báo cáo ' + label;
-    $('pr-report-body').innerHTML = '<p class="pr-report-msg state-msg is-loading">' + esc(msg) + '</p>';
-    $('pr-report-print').disabled = true;
-    $('pr-report-docx').disabled = true;
-    $('pr-report').hidden = false;
-    document.documentElement.classList.add('pr-report-open');
-    return token;
-  }
-  function reportReady(rep) {
-    const val = rep.valuation;
-    state.report = rep;
-    // Không có định giá (thiếu số liệu, mã chưa có file, chỉ số) thì chỉ chọn được báo cáo kỹ thuật.
-    Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
-    $('pr-report-kind').disabled = false;
-    showReport();
-  }
-  function reportFailed(err) {
-    $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc((err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
-  }
-
   async function openReport() {
     const d = cur();
     const sym = state.selected;
     if (!d || !d.result || !sym) return;
     const row = d.result.rows.find((y) => y.symbol === sym);
     const company = d.companies.find((c) => c.symbol === sym);
-    const token = reportStart(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
+    const token = sheet.start(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
     try {
       const [pair, fr] = await Promise.all([
         loadBars(sym),
@@ -1130,45 +1091,41 @@ VST.auth.guard().then(function (ctx) {
         foreignSource.getHistory(sym, cfg.report.foreignSessions).catch(() => null),
       ]);
       const bars = pair.bars, idx = pair.index;
-      if (token !== reportToken) return;
+      if (!sheet.alive(token)) return;
       // Định giá trong báo cáo dùng giá đóng cửa mới nhất của nến vừa tải (giá trong bảng xếp hạng có thể là giá cũ đã lưu),
       // để tiềm năng tăng giá khớp với "Giá hiện tại" trên báo cáo.
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = buildReport(sym, row, company, bars, idx, { review: rv, foreign: fr && fr.rows, foreignSource: fr && fr.source, texts: state.noteEdits[sym] || null });
-      reportReady(rep);
+      sheet.ready(rep);
     } catch (err) {
-      if (token === reportToken) reportFailed(err);
+      if (sheet.alive(token)) sheet.failed(err);
     }
   }
 
   // Báo cáo kỹ thuật của mã không cần xếp hạng: mã chưa có trong file, mã chưa chấm (chứng khoán, bảo hiểm), chỉ số. Giá, khối ngoại, P/E, P/B
   // lấy từ nguồn chung của web; mã có trong file FiinPro thì phần cơ bản dùng số của file.
-  const INDEX_FOREIGN = { VNINDEX: 'VNINDEX', UPCOM: 'UPCOM' }; // dòng tổng khối ngoại cả sàn trong bảng foreigns VNDirect; VN30 không có
-  const SIDE_MS = 8000; // số phụ (khối ngoại, P/E, P/B) chậm hơn thì bỏ, không giữ báo cáo lại
-  function within(job) { return Promise.race([job, new Promise((res) => setTimeout(() => res(null), SIDE_MS))]).catch(() => null); }
   async function openTechReport(sym) {
-    const ix = indexOf(sym), fcode = ix ? INDEX_FOREIGN[sym] : sym;
-    const token = reportStart(ix ? ix.name : sym, 'Đang tải dữ liệu giá ' + (ix ? ix.name : sym + ' và VN-Index') + '…');
-    const info = !ix && VST.universe ? VST.universe.info[sym] : null, company = ix ? null : companyOf(sym);
+    const ix = indexOf(sym), within = VST.reportSheet.within;
+    if (ix) { sheet.openIndex(ix, { load: () => loadBars(sym), foreign: foreignSource }); return; }
+    const token = sheet.start(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
+    const info = VST.universe ? VST.universe.info[sym] : null, company = companyOf(sym);
     try {
-      const say = (t) => { const el = $('pr-report-body').querySelector('.pr-report-msg'); if (token === reportToken && el) el.textContent = t; };
-      const [pair, fr, val, ratio, market] = await Promise.all([
+      const [pair, fr, val, ratio] = await Promise.all([
         loadBars(sym),
-        fcode ? within(foreignSource.getHistory(fcode, cfg.report.foreignSessions)) : null,
-        ix ? null : within(fundSource.getValuation(sym)),
-        ix ? null : within(fundSource.getRatios(sym)),
-        ix ? VST.indexReportData.load(sym, say) : null, // độ rộng, mã kéo đè, ngành, tâm lý, định giá; khối nào lỗi thì tự ghi thiếu
+        within(foreignSource.getHistory(sym, cfg.report.foreignSessions)),
+        within(fundSource.getValuation(sym)),
+        within(fundSource.getRatios(sym)),
       ]);
-      if (token !== reportToken) return;
-      const bars = pair.bars, name = (VST.companyNames && VST.companyNames.get(sym)) || (company && company.name) || '';
-      reportReady(VST.techReport.analyze(bars, {
-        symbol: ix ? ix.name : sym, code: sym, isIndex: !!ix, name: ix ? 'Chỉ số ' + ix.name : name,
+      if (!sheet.alive(token)) return;
+      const bars = pair.bars;
+      sheet.ready(VST.techReport.analyze(bars, {
+        symbol: sym, code: sym, isIndex: false, name: (VST.companyNames && VST.companyNames.get(sym)) || (company && company.name) || '',
         exchange: info ? VST.exchanges.NAMES[info.exchange] : (company && company.exchange) || '',
-        index: sym === cfg.report.indexSymbol ? null : pair.index, company: company, brand: cfg.report.brand, cfg: cfg.report,
-        foreign: fr && fr.rows, foreignSource: fr && fr.source, market: market, fund: ix || !bars.length ? null : VST.prAny.fund(val, ratio, bars[bars.length - 1].close),
+        index: pair.index, company: company, brand: cfg.report.brand, cfg: cfg.report,
+        foreign: fr && fr.rows, foreignSource: fr && fr.source, market: null, fund: bars.length ? VST.prAny.fund(val, ratio, bars[bars.length - 1].close) : null,
       }));
     } catch (err) {
-      if (token === reportToken) reportFailed(err);
+      if (sheet.alive(token)) sheet.failed(err);
     }
   }
 
@@ -1709,150 +1666,6 @@ VST.auth.guard().then(function (ctx) {
     }
     btn.textContent = 'Đã sao chép';
     setTimeout(function () { btn.textContent = 'Sao chép'; }, 1500);
-  }
-
-  // Vẽ báo cáo đã tính (state.report) theo loại đang chọn: kỹ thuật / định giá / kết hợp.
-  const REPORT_FILE = { tech: 'BaoCao_PTKT_', val: 'BaoCao_DinhGia_', full: 'BaoCao_PhanTich_' };
-  // Bản đã sửa (VST.reportEdit) giữ theo từng loại báo cáo trong state.reportEdits khi đổi loại, mở báo cáo khác thì xóa.
-  function showReport(fresh) {
-    const rep = state.report, sel = $('pr-report-kind');
-    let kind = sel.value;
-    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) kind = sel.value = 'tech';
-    const name = (cfg.report.kinds.find((k) => k[0] === kind) || [kind, ''])[1];
-    const body = $('pr-report-body'), edits = state.reportEdits || (state.reportEdits = {});
-    const prev = state.reportShown, prevArt = body.querySelector('.rp-paper');
-    if (prev && edits[prev] && prevArt) edits[prev] = prevArt.outerHTML;
-    if (fresh) delete edits[kind];
-    $('pr-report-title').textContent = 'Báo cáo ' + name.toLowerCase() + ' ' + rep.symbol;
-    body.innerHTML = edits[kind] || VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
-    state.reportShown = kind;
-    const art = body.querySelector('.rp-paper');
-    if (art && VST.reportEdit) {
-      VST.reportEdit.enable(art, { onInput: function () { edits[kind] = edits[kind] || true; $('pr-report-reset').disabled = false; } });
-    }
-    $('pr-report-reset').disabled = !edits[kind];
-    if (!fresh) body.parentNode.scrollTop = 0;
-    $('pr-report-print').disabled = false;
-    const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
-    $('pr-report-docx').disabled = !docxOk;
-    $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Loại báo cáo này chưa hỗ trợ xuất Word';
-    state.reportName = REPORT_FILE[kind] + (rep.code || rep.symbol) + '_' + fileDate(rep.created || rep.date);
-  }
-
-  // Xuất Word: nạp thư viện docx (lần đầu), chuyển báo cáo đang hiển thị sang .docx (js/report-docx.js) rồi tải về.
-  let docxPromise = null;
-  function loadDocx() {
-    if (window.docx && window.docx.Document) return Promise.resolve();
-    if (docxPromise) return docxPromise;
-    docxPromise = new Promise(function (resolve, reject) {
-      const s = document.createElement('script');
-      s.src = cfg.report.docxUrl;
-      s.async = true;
-      s.onload = function () { window.docx && window.docx.Document ? resolve() : reject(new Error('Thư viện tạo file Word nạp không đúng.')); };
-      s.onerror = function () {
-        docxPromise = null;
-        s.remove();
-        reject(new Error('Không tải được thư viện tạo file Word. Kiểm tra kết nối mạng rồi thử lại.'));
-      };
-      document.head.appendChild(s);
-    });
-    return docxPromise;
-  }
-  async function exportDocx() {
-    const btn = $('pr-report-docx'), art = $('pr-report-body').querySelector('.rp-paper');
-    if (!art || btn.disabled) return;
-    btn.disabled = true;
-    btn.textContent = 'Đang tạo…';
-    try {
-      await loadDocx();
-      const blob = await VST.reportDocx.build(art, { lib: window.docx, font: cfg.report.docxFont, title: state.reportName });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = (state.reportName || 'BaoCao') + '.docx';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    } catch (err) {
-      window.alert((err && err.message) || 'Không tạo được file Word. Vui lòng thử lại.'); // khung thông báo trang nằm dưới lớp phủ báo cáo
-    } finally {
-      btn.textContent = 'Xuất Word';
-      btn.disabled = false;
-    }
-  }
-
-  // "Bản gốc": bỏ mọi chỗ đã sửa của loại báo cáo đang xem, vẽ lại bản tự động.
-  function resetReportEdits() {
-    if (!state.report || $('pr-report-reset').disabled) return;
-    if (!window.confirm('Bỏ các chỗ đã sửa trên báo cáo này và quay về bản tự động?')) return;
-    showReport(true);
-  }
-
-  function closeReport() {
-    reportToken++;
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    $('pr-report').hidden = true;
-    document.documentElement.classList.remove('pr-report-open');
-  }
-
-  // Xuất PDF: mở báo cáo trong một tab riêng chỉ chứa báo cáo rồi gọi hộp thoại In ("Lưu dưới dạng PDF").
-  // Không in thẳng từ trang này: trang chạy trong iframe của khung ứng dụng và có cả bảng dữ liệu lớn (ẩn khi in),
-  // Chrome có lúc tạo file PDF 0 KB khi in kiểu đó. Tab bị chặn bật lên thì in ngay tại trang như trước.
-  function printReport() {
-    const art = $('pr-report-body').querySelector('.rp-paper');
-    const name = state.reportName || 'BaoCao';
-    if (!art) return;
-    if (document.activeElement && art.contains(document.activeElement)) document.activeElement.blur();
-    const unfit = fitPages(art);
-    const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
-    // Trang tạm tự in khi đã nạp xong CSS, phông, ảnh; đóng tab sau khi in / hủy.
-    const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
-      'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
-    const html = '<!DOCTYPE html><html lang="vi" class="pr-report-open"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
-      '<title>' + esc(name) + '</title>' + css + '</head><body><div id="pr-report" class="pr-report"><div class="pr-report-scroll"><div id="pr-report-body">' +
-      (VST.reportEdit ? VST.reportEdit.cleanHtml(art) : art.outerHTML) + '</div></div></div><script>' + boot + '<\/script></body></html>';
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-    const w = window.open(url, '_blank');
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-    if (w) unfit(); else printHere(name, unfit);
-  }
-  // Đo từng .rp-page trên bản sao kiểu in (khổ Letter); trang cao hơn 1 tờ thì gắn .rp-fit + --rp-fit (hệ số thu nhỏ,
-  // tối thiểu 0,8) để khi in vẫn gói trong 1 trang thay vì đẩy chân trang sang trang trống. Trả hàm gỡ bỏ.
-  function fitPages(art) {
-    const pages = Array.from(art.querySelectorAll('.rp-page'));
-    const clear = function () { pages.forEach(function (pg) { pg.classList.remove('rp-fit'); pg.style.removeProperty('--rp-fit'); }); };
-    clear();
-    const pc = VST.reportDocx && VST.reportDocx.printClone ? VST.reportDocx.printClone(art) : null;
-    if (!pc) return clear;
-    const limit = 10.95 * 96 - 2;
-    Array.from(pc.el.querySelectorAll('.rp-page')).forEach(function (pg, i) {
-      pg.style.minHeight = '0';
-      let s = 1;
-      for (let k = 0; k < 6; k++) {
-        const h = pg.getBoundingClientRect().height;
-        if (h <= limit) break;
-        s = Math.floor(s * (limit / h) * 1000) / 1000 - 0.003;
-        if (s < 0.8) { s = 1; break; }
-        pg.classList.add('rp-fit');
-        pg.style.setProperty('--rp-fit', String(s));
-      }
-      if (s < 1 && pages[i]) { pages[i].classList.add('rp-fit'); pages[i].style.setProperty('--rp-fit', String(s)); }
-    });
-    pc.remove();
-    return clear;
-  }
-  function printHere(name, unfit) {
-    const old = document.title;
-    document.title = name;
-    const restore = function () { document.title = old; if (unfit) unfit(); window.removeEventListener('afterprint', restore); };
-    window.addEventListener('afterprint', restore);
-    window.print();
-    setTimeout(restore, 1500);
-  }
-
-  function fileDate(t) {
-    const d = new Date((t + 7 * 3600) * 1000);
-    const p = (n) => String(n).padStart(2, '0');
-    return p(d.getUTCDate()) + p(d.getUTCMonth() + 1) + d.getUTCFullYear();
   }
 
   function currentReview() {

@@ -94,7 +94,7 @@
 .sfl-lists a span:last-child { grid-column: 1 / -1; font-size: var(--fs-xs); }
 
 /* ---------- Bản tin thị trường tự động (js/bulletin-card.js) ---------- */
-#ov-mkt-report { margin-left: auto; }
+#ov-tech-report { margin-left: auto; }
 .ov-bul-tile .ov-head { flex-wrap: wrap; gap: var(--sp-2); }
 .bul-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .bul-ctrl .ov-seg { max-width: 100%; }
