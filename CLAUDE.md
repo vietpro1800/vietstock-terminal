@@ -1049,6 +1049,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   cho gọi từ trình duyệt, đơn vị tự quy đổi theo giá đóng cửa). Cả hai lỗi → báo cáo ghi "chưa có dữ liệu".
   Khối ngoại **trong phiên**: tin SSI trường 48/49 = KL/GT mua, 50/51 = KL/GT bán cộng dồn trong ngày (GT theo đồng; `parseSsiQuote` → `q.foreign`;
   kiểm với bản ghi thật: GT/KL = giá khớp). Kiểm thử: `node tests/foreign.test.js`.
+- **Bản lưu giá mọi mã** (từ 30/12/2026, Quản trị › Giá từ ngày lên sàn, `js/price-archive.js` `VST.priceArchive`, nguồn `VST.PriceArchiveSource` ở `data.js`): trình duyệt của chủ web tự lấy giá ngày mọi mã (cả mã đã hủy niêm yết, ETF, chỉ số) từ ngày lên sàn rồi lưu một file ZIP về máy, phòng khi nguồn đóng. **Không gửi lên máy chủ, đồ thị không dùng file này** (ý chị Việt).
+  Mỗi mã một CSV: chuỗi nối bằng đúng `VST.ChartHistory.splice` như đồ thị, cạnh đó là số gốc VPS (`vps_*`) và giá đóng cửa chưa điều chỉnh (`dong_chua_dc`); kèm `danh-sach-ma.csv`, `ma-thieu.csv`, `huong-dan.txt` (cách nối lại). Đổi cột thì sửa cả `HEAD` lẫn `guide`. Tối đa 3 lượt hỏi cùng lúc, nguồn từ chối (403, 406, 429) thì dừng ngay, không tìm đường vòng.
+  Phần đã tải nén sẵn trong IndexedDB `vst-archive`, đóng trang thì tải tiếp. Finfo VNDirect có giá cả mã đã hủy niêm yết từ 2/1/2013. Đo bằng giá thật, so từng phiên với đồ thị: `tests/price-archive.html?s=HPG,KLS` (`?all=1` cả thị trường). Kiểm thử: `node tests/price-archive.test.js`.
 - Phái sinh (`VST.config.derivatives`): hợp đồng tương lai VN30 dạng chuỗi liên tục `VN30F1M`, `VN30F2M` lấy nến từ cùng API
   VNDirect (giá theo điểm, không chia 1000). Phí/ký quỹ: `VST.backtest.costsFor(mã, cfg.derivatives)` (1 lô = 1 hợp đồng,
   `unit` = 100.000 đ/điểm, `margin` tỷ lệ ký quỹ, phí cố định/hợp đồng, T+0, `shortable`). Bán khống: `bt.run(..., { direction })`
