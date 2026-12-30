@@ -10,7 +10,8 @@
 //   currentRoom = 0                  hết room thật (ACB, MWG) hoặc nguồn quên ghi (HPG 18/06/2021, VCR từ 16/09/2026) → chỉ tin khi phiên có số gần nhất đã dùng từ 97% room.
 //   currentRoom > totalRoom          totalRoom chưa cập nhật (VND 02–09/08/2021) → bỏ.
 //   totalRoom nhảy mà currentRoom đứng yên (GVR 9/2018: room 4 tỷ, còn lại vẫn số cũ) → bỏ tới khi hai số khớp lại.
-//   đứng yên trong lúc khối ngoại vẫn mua bán (BSR 19/12/2018 – 19/06/2023 ghi mãi 41%) → bỏ cả quãng đứng yên, trừ mã đang hết room.
+//   đứng yên trong lúc khối ngoại vẫn mua bán (IDC 11/2018) → bỏ cả quãng đứng yên, trừ mã đang hết room.
+//   lệch hẳn một khối lớn (từ 6% room) không có mua bán tương ứng rồi về lại (BSR 19/12/2018 – 19/06/2023 cao hơn thật 38%, BCM 10/2018 – 09/2019) → bỏ quãng giữa.
 //   nhảy lên / xuống rồi về chỗ cũ trong 1–2 phiên (VIC 26/12/2019) → bỏ.
 //
 // Mẫu số là cổ phiếu niêm yết (gồm cả cổ phiếu quỹ) như cách tính room và như FiinPro; vốn hóa của nguồn trừ cổ phiếu quỹ nên tỷ lệ room ra 49,3%, 51,8%…:
@@ -36,7 +37,7 @@
       else o.total = 0;
       return o;
     });
-    mismatch(l); full(l); frozen(l, recs); spikes(l);
+    mismatch(l); full(l); frozen(l, recs); spikes(l); offset(l, recs);
     return l.map((o) => ({ date: o.date, total: o.total, held: o.held }));
   }
 
@@ -90,6 +91,29 @@
     }
   }
 
+  // Hai cú nhảy ngược chiều, cỡ gần bằng nhau, totalRoom không đổi, mua − bán của các phiên quanh đó không giải thích được: quãng giữa nguồn ghi lệch gốc.
+  function offset(l, recs) {
+    if (!recs.some((r) => has(r.netVol))) return;
+    const j = [];
+    let p = -1;
+    for (let i = 0; i < l.length; i++) {
+      if (l[i].held == null) continue;
+      if (p >= 0 && l[p].total > 0 && l[p].total === l[i].total) {
+        const d = l[i].held - l[p].held;
+        if (Math.abs(d) > l[i].total * 0.06) {
+          let f = 0;
+          for (let k = Math.max(0, p - 5); k <= Math.min(l.length - 1, i + 5); k++) f += +recs[k].netVol || 0;
+          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d });
+        }
+      }
+      p = i;
+    }
+    for (let k = 1; k < j.length; k++) {
+      const a = j[k - 1], b = j[k];
+      if (a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d)) { for (let q = a.i; q < b.i; q++) l[q].held = null; k++; }
+    }
+  }
+
   // Đoạn liên tiếp có cùng totalRoom → [{ total, rows }].
   function segments(l) {
     const out = [];
@@ -136,7 +160,8 @@
     // Đi từ mới về cũ: qua một lần chia tách thì suy số cổ phiếu từ đoạn sau, vì đoạn ngắn ngay trước đó có khi nằm trọn sau ngày không hưởng quyền (VNM 9/2018, ACB 8/2019).
     for (let i = g.length - 1; i >= 0; i--) {
       const s = g[i], t = g[i + 1], r = t && t.n ? split(s, t) : 0;
-      let n = r ? t.n / r : sharesOf(s, shares || {});
+      let n = sharesOf(s, shares || {});
+      if (r && (!n || Math.abs(n / t.n - 1) < 0.01)) n = t.n / r; // chỉ sửa khi số lấy được đúng là số của đoạn sau; không thì đó là nới room kèm phát hành riêng (VPB 11/2023)
       if (n && s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
       s.n = n ? std(s, n) : null;
     }

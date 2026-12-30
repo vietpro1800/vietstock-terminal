@@ -31,6 +31,10 @@ const H = (l) => O.held(recs(l)).map((x) => x.held);
     const f = (l, net) => O.held(recs(l).map((r, i) => Object.assign(r, { netVol: net[i] || 0 }))).map((x) => x.held), five = [0, 3, -2, 4, 5, 6, 0, 0];
     eq(f(rep(8, [490, 80]).concat([[490, 480]]), five), rep(8, null).concat(10)); eq(f(rep(8, [490, 80]), [0, 3]), rep(8, 410)); eq(f(rep(8, [490, 0]).concat([[490, 1]]), five).slice(0, 2), [490, 490]);
   });
+  await test('lệch hẳn một khối rồi về lại mà không có mua bán: bỏ quãng giữa; có mua bán thật thì giữ', () => {
+    const l = [490, 480, 481, 100, 99, 98, 97, 478, 477], f = (net) => O.held(recs(l.map((c) => [490, c])).map((r, i) => Object.assign(r, { netVol: net[i] || 1 }))).map((x) => x.held);
+    eq(f([]), [0, 10, 9, null, null, null, null, 12, 13]); eq(f([0, 0, 0, 381])[3], 390);
+  });
   await test('vốn hóa trừ cổ phiếu quỹ: room ra 51,8% thì lấy 49%', () => { const l = recs(rep(3, [518, 40])), b = O.build(l, { [day(0)]: 1000 }); eq(+b[0].limit.toFixed(2), 49); ok(Math.abs(b[0].own - 478 / 518 * 49) < 1e-9); });
   await test('số cổ phiếu theo từng đoạn: ngày không hưởng quyền đến trước ngày room đổi thì % không tụt', () => {
     const l = recs(rep(20, [490, 200]).concat(rep(20, [588, 240]))), sh = {}; l.forEach((x, i) => { sh[x.date] = i < 14 ? 1000 : 1200; });
