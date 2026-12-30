@@ -2495,10 +2495,10 @@ window.VST = window.VST || {};
       this._joinOlder(res, req.p);
     }
 
-    // Gần tới nến đầu (còn dưới 80 nến): tải trước cho khỏi chờ. Kết quả app.js giữ, thư viện hỏi là có.
+    // Gần tới nến đầu (còn dưới 250 nến): tải trước cho khỏi chờ. Kết quả app.js giữ, thư viện hỏi là có.
     _prefetchOlder() {
       const o = this._older;
-      if (!o || o.pre || o.busy || !o.touched || !this._canOlder() || !this._atLeft(80) || Date.now() < (o.retryAt || 0) || !this._raw.length) return;
+      if (!o || o.pre || o.busy || !o.touched || !this._canOlder() || !this._atLeft(250) || Date.now() < (o.retryAt || 0) || !this._raw.length) return;
       o.pre = this._raw[0].timestamp;
       Promise.resolve(this.opts.getOlder(this.symbol, this.tf, o.pre / 1000)).catch(() => { o.pre = 0; o.retryAt = Date.now() + 10000; });
     }
