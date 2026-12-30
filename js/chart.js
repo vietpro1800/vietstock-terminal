@@ -2515,7 +2515,7 @@ window.VST = window.VST || {};
 
     _joinOlder(res, p) {
       const o = this._older;
-      o.more = !!res.more; o.capped = !!res.capped; o.pre = 0;
+      o.more = !!res.more; o.capped = !!res.capped; o.est = res.est || 0; o.pre = 0;
       const next = this._mergeOlder(res.bars.map(toKline)), more = { forward: this._canOlder(), backward: false };
       if (!next) { p.callback([], more); this._renderOlder(); return; }
       const list = this.chart.getDataList(), n = next.length - this._raw.length;
@@ -2625,6 +2625,7 @@ window.VST = window.VST || {};
       if (key === this._olderKey) return;
       this._olderKey = key;
       el.classList.toggle('is-err', kind === 'err');
+      el.title = kind === 'end' && o.est ? 'Giá trước 2013 có ' + o.est + ' đợt chia tách nguồn chưa điều chỉnh, mức điều chỉnh là ước tính' : '';
       el.innerHTML = kind === 'busy' ? 'Đang tải nến cũ…'
         : kind === 'err' ? 'Chưa tải được nến cũ <button type="button">Thử lại</button>'
           : kind === 'end' ? (o.capped ? 'Đã tải tối đa cho khung này, từ ' + this._fmtDay(this._raw[0].timestamp) + '. Xem xa hơn ở khung lớn hơn'

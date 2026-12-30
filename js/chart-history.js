@@ -63,11 +63,28 @@
 
   function median(a) { const s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 
+  // Nguồn cũ bỏ sót một số đợt chia tách, thưởng cổ phiếu trước 2013 (vd. HAP 19/12/2001 −44%): giá tụt quá xa biên độ mọi sàn thời đó (tối đa 10%) mà
+  // ở hẳn mức mới. Đoạn trước phiên đó nhân theo giá mở cửa / đóng cửa phiên trước (ước tính, sai số trong biên độ một phiên), khối lượng chia ngược lại.
+  // Không đụng 3 phiên đầu (phiên chào sàn biên độ rộng), sau đợt nghỉ dài, cú tụt rồi bật lại, và mọi cú tăng. Trả { bars, n: số đợt }.
+  const DROP = 0.87, AROUND = 8;
+  function fixSplits(bars) {
+    let k = 1, n = 0;
+    const out = bars.slice(), mid = function (a, b) { return median(bars.slice(Math.max(0, a), b).map(function (x) { return x.close; })); };
+    for (let i = bars.length - 1; i >= 0; i--) {
+      const b = bars[i], p = bars[i - 1];
+      if (k !== 1) out[i] = { time: b.time, open: b.open * k, high: b.high * k, low: b.low * k, close: b.close * k, volume: Math.round(b.volume / k) };
+      if (i < 3 || i + 3 > bars.length || b.time - p.time > 15 * DAY) continue;
+      const r = b.open / p.close;
+      if (Math.max(r, b.close / p.close) <= DROP && mid(i, i + AROUND) / mid(i - AROUND, i) <= 0.9) { k *= r; n++; }
+    }
+    return { bars: out, n: n };
+  }
+
   // Nối nến ngày của nguồn cũ (old, từ ngày lên sàn) vào trước nến nguồn chính (base). Hai nguồn điều chỉnh giá có thể khác nhau nên so các phiên trùng
   // sát chỗ nối: tỷ lệ phải đều, lấy tỷ lệ đó nhân vào đoạn cũ. Không đủ phiên trùng, tỷ lệ loạn, hoặc hở quá lâu thì không nối (không để bậc giá giả).
-  // Trả { bars, n: số nến thêm, ratio, vol, why: lý do không nối }.
+  // opts.stock: cổ phiếu, sửa đợt chia tách bị sót (chỉ số thì không). Trả { bars, n: số nến thêm, ratio, vol, est: số đợt chia tách ước tính, why: lý do không nối }.
   const SPLICE = { look: 30, min: 8, spread: 0.02, near: 0.004, gapDays: 45 };
-  function splice(base, old) {
+  function splice(base, old, opts) {
     const none = function (why, more) { return Object.assign({ bars: base, n: 0, why: why }, more || {}); };
     if (!base || !base.length) return none('trống');
     const list = cleanDaily(old), dayOf = function (b) { return Math.floor(b.time / DAY); };
@@ -94,7 +111,8 @@
     const add = head.map(function (b) {
       return { time: dayOf(b) * DAY + off, open: b.open * ratio, high: b.high * ratio, low: b.low * ratio, close: b.close * ratio, volume: Math.round(b.volume * vol) };
     });
-    return { bars: add.concat(base), n: add.length, ratio: ratio, vol: vol };
+    const fx = opts && opts.stock ? fixSplits(add.concat(base.slice(0, AROUND))) : { bars: add, n: 0 }; // kèm vài nến nguồn chính để thấy cả đợt chia đúng chỗ nối
+    return { bars: fx.bars.slice(0, add.length).concat(base), n: add.length, ratio: ratio, vol: vol, est: fx.n };
   }
 
   class ChartHistory {
@@ -132,7 +150,7 @@
         if (!e.wait) e.wait = this._step(symbol, tf, e).finally(function () { e.wait = null; });
         await e.wait;
       }
-      return { bars: e.bars, more: e.more, capped: e.capped };
+      return { bars: e.bars, more: e.more, capped: e.capped, est: e.est || 0 };
     }
 
     async _step(symbol, tf, e) {
@@ -142,8 +160,10 @@
       let bars;
       if (got && got.full) bars = join(old, e.bars) || (old.length && old[0].time < first ? old : e.bars); // cả chuỗi tải lại một lượt
       else { const k = lower(old, e.bars[0].time); bars = k ? old.slice(0, k).concat(e.bars) : e.bars; }
-      e.more = !!(got && got.more) && bars[0].time < first;
+      e.more = !!(got && got.more) && (got.full ? !e.again : bars[0].time < first); // cả chuỗi mà còn more = thiếu phần cũ do lỗi: hỏi lại đúng một lần
+      if (got && got.full) e.again = true;
       if (isIntra(tf) && bars.length >= this.max) { if (e.more) e.capped = true; e.more = false; }
+      if (got && got.est) e.est = got.est;
       e.bars = bars;
     }
 
@@ -162,6 +182,7 @@
   ChartHistory.join = join;
   ChartHistory.cutGap = cutGap;
   ChartHistory.cleanDaily = cleanDaily;
+  ChartHistory.fixSplits = fixSplits;
   ChartHistory.splice = splice;
   ChartHistory.isIntra = isIntra;
   ChartHistory.GAP_DAYS = GAP_DAYS;

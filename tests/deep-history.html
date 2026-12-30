@@ -31,8 +31,8 @@
           const t1 = performance.now();
           let old; try { old = await deep.getDaily(s, base[Math.min(base.length - 1, 90)].time); } catch (e) { r.err = 'VPS: ' + e.message; r.v0 = day(base[0].time); return res.push(r); }
           r.ms = Math.round(performance.now() - t1);
-          const c = H.cleanDaily(old), g = H.splice(base, old);
-          r.v0 = day(base[0].time); r.p0 = old.length ? day(old[0].time) : '-'; r.c0 = c.length ? day(c[0].time) : '-'; r.n = g.n; r.why = g.why; r.ratio = g.ratio; r.vol = g.vol; r.common = g.common;
+          const c = H.cleanDaily(old), g = H.splice(base, old, { stock: !!U.info[s] });
+          r.v0 = day(base[0].time); r.p0 = old.length ? day(old[0].time) : '-'; r.c0 = c.length ? day(c[0].time) : '-'; r.n = g.n; r.why = g.why; r.ratio = g.ratio; r.vol = g.vol; r.common = g.common; r.est = g.est || 0;
           r.jump = []; const b = g.bars;
           for (let i = 1; i <= g.n && i < b.length; i++) { const x = b[i].close / b[i - 1].close - 1; if (Math.abs(x) > 0.22) r.jump.push(day(b[i].time) + ' ' + (x * 100).toFixed(0) + '%'); }
           if (g.n) r.join = ((b[g.n].close / b[g.n - 1].close - 1) * 100).toFixed(1) + '%';
@@ -45,10 +45,11 @@
       say('Kết quả  ' + cnt((r) => r.ex + ' ' + (r.err ? 'lỗi' : r.n ? 'nối' : r.why)));
       const ok = res.filter((r) => r.n);
       say('Tỷ lệ giá ≠ 1: ' + ok.filter((r) => r.ratio !== 1).length + ' | tỷ lệ KL ≠ 1: ' + ok.filter((r) => r.vol !== 1).length + ' | bước tại chỗ nối lớn nhất: ' + ok.map((r) => Math.abs(parseFloat(r.join))).sort((a, b) => b - a).slice(0, 5).join(', '));
+      say('Có đợt chia tách ước tính: ' + ok.filter((r) => r.est).length);
       say('Có nhảy > 22% trong đoạn cũ: ' + ok.filter((r) => r.jump.length).length);
-      const line = (r) => [r.s, r.ex, 'VND', r.v0, 'VPS', r.p0, 'thật', r.c0, 'thêm', r.n, r.why || '', 'tỷ lệ', f(r.ratio), 'KL', f(r.vol), 'nối', r.join || '-', (r.ms || '-') + 'ms', r.jump && r.jump.length ? 'NHẢY ' + r.jump.slice(0, 6).join(', ') : '', r.err || ''].join(' ');
+      const line = (r) => [r.s, r.ex, 'VND', r.v0, 'VPS', r.p0, 'thật', r.c0, 'thêm', r.n, r.why || '', 'tỷ lệ', f(r.ratio), 'KL', f(r.vol), 'nối', r.join || '-', r.est ? 'ƯỚC TÍNH ' + r.est + ' đợt' : '', (r.ms || '-') + 'ms', r.jump && r.jump.length ? 'NHẢY ' + r.jump.slice(0, 6).join(', ') : '', r.err || ''].join(' ');
       const full = !!qs.get('s') || qs.get('all');
-      res.filter((r) => full || r.err || (r.n && (r.ratio !== 1 || r.vol !== 1 || r.jump.length)) || (r.why && r.why !== 'không cũ hơn')).forEach((r) => say(line(r)));
+      res.filter((r) => full || r.err || (r.n && (r.ratio !== 1 || r.vol !== 1 || r.jump.length || r.est)) || (r.why && r.why !== 'không cũ hơn')).forEach((r) => say(line(r)));
       say('XONG');
     })();
   </script>
