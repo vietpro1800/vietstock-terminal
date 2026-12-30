@@ -91,23 +91,25 @@
     }
   }
 
-  // Hai cú nhảy ngược chiều, cỡ gần bằng nhau, totalRoom không đổi, mua − bán của các phiên quanh đó không giải thích được: quãng giữa nguồn ghi lệch gốc.
+  // Hai cú nhảy ngược chiều, cỡ gần bằng nhau (so theo % room), mà mua − bán của các phiên quanh đó không giải thích được: quãng giữa nguồn ghi lệch gốc.
+  // Cú nhảy đầu tiên mà là tụt hẳn quá 30% room không ai bán (IDC 04/2019): phần trước đó cũng lệch. Tăng một chiều thì có thật (phát hành riêng, chào mua công khai) nên giữ.
   function offset(l, recs) {
     if (!recs.some((r) => has(r.netVol))) return;
     const j = [];
     let p = -1;
     for (let i = 0; i < l.length; i++) {
       if (l[i].held == null) continue;
-      if (p >= 0 && l[p].total > 0 && l[p].total === l[i].total) {
-        const d = l[i].held - l[p].held;
-        if (Math.abs(d) > l[i].total * 0.06) {
+      if (p >= 0 && l[p].total > 0 && l[i].total > 0) {
+        const T = l[i].total, d0 = l[i].held - l[p].held, d1 = l[i].held - l[p].held * T / l[p].total, d = Math.abs(d1) < Math.abs(d0) ? d1 : d0; // room đổi: chia tách thì nắm giữ nhân theo
+        if (Math.abs(d) > T * 0.06) {
           let f = 0;
           for (let k = Math.max(0, p - 5); k <= Math.min(l.length - 1, i + 5); k++) f += +recs[k].netVol || 0;
-          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d });
+          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d / T, same: T === l[p].total });
         }
       }
       p = i;
     }
+    if (j.length && j[0].same && j[0].d < -0.3) for (let q = 0; q < j[0].i; q++) l[q].held = null;
     for (let k = 1; k < j.length; k++) {
       const a = j[k - 1], b = j[k];
       if (a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d)) { for (let q = a.i; q < b.i; q++) l[q].held = null; k++; }
@@ -152,7 +154,7 @@
   function split(s, t) {
     if (!(s.total > 0) || !(t.total > 0) || !(s.rows[s.rows.length - 1].held > 0)) return 0;
     const rT = t.total / s.total, rH = t.rows[0].held / s.rows[s.rows.length - 1].held;
-    return Math.abs(rT - 1) > 0.01 && Math.abs(rH / rT - 1) < 0.25 * Math.abs(rT - 1) ? rT : 0;
+    return rT > 1.01 && Math.abs(rH / rT - 1) < 0.25 * (rT - 1) ? rT : 0; // room giảm (VPB hạ mức trần 5/2021) thì không phải chia tách
   }
 
   function build(recs, shares) {
@@ -160,8 +162,8 @@
     // Đi từ mới về cũ: qua một lần chia tách thì suy số cổ phiếu từ đoạn sau, vì đoạn ngắn ngay trước đó có khi nằm trọn sau ngày không hưởng quyền (VNM 9/2018, ACB 8/2019).
     for (let i = g.length - 1; i >= 0; i--) {
       const s = g[i], t = g[i + 1], r = t && t.n ? split(s, t) : 0;
-      let n = sharesOf(s, shares || {});
-      if (r && (!n || Math.abs(n / t.n - 1) < 0.01)) n = t.n / r; // chỉ sửa khi số lấy được đúng là số của đoạn sau; không thì đó là nới room kèm phát hành riêng (VPB 11/2023)
+      let n = s.raw = sharesOf(s, shares || {});
+      if (r && (!n || Math.abs(n / t.n - 1) < 0.01 || (t.raw && Math.abs(n / t.raw - 1) < 0.01))) n = t.n / r; // chỉ sửa khi số lấy được đúng là số của đoạn sau; không thì đó là nới room kèm phát hành riêng (VPB 11/2023)
       if (n && s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
       s.n = n ? std(s, n) : null;
     }
