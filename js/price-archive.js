@@ -18,6 +18,7 @@
   const vn = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '');
   const n0 = (v) => (+v || 0).toLocaleString('vi-VN');
   const num = (v) => (v > 0 ? String(+(+v).toPrecision(7)) : v === 0 ? '0' : '');
+  const vol = (v) => String(Math.round(v) || 0);
   const EX = { HOSE: 'HOSE', HNX: 'HNX', UPCOM: 'UPCoM' };
 
   // ---------- Nguồn ----------
@@ -40,9 +41,15 @@
     }
     // → [{ s: mã, name, ex: sàn (HOSE | HNX | UPCOM), type: STOCK | ETF, off: ngày hủy niêm yết hoặc null }]
     async list() {
-      const f = '&fields=code,type,floor,status,shortName,companyName,delistedDate&size=4000&q=type:';
-      const a = await this._get('/v4/stocks?' + f.slice(1) + 'STOCK'), b = await this._get('/v4/stocks?' + f.slice(1) + 'ETF');
-      return PriceArchiveSource.parseList((a.data || []).concat(b.data || []));
+      let rows = [];
+      for (const type of ['STOCK', 'ETF']) {
+        for (let page = 1, pages = 1; page <= pages; page++) {
+          const j = await this._get('/v4/stocks?fields=code,type,floor,status,shortName,companyName,delistedDate&size=1000&page=' + page + '&sort=code:asc&q=type:' + type + '~floor:HOSE,HNX,UPCOM');
+          if (!j || !Array.isArray(j.data)) { const e = new Error('Danh sách hỏng'); e.kind = 'parse'; throw e; }
+          rows = rows.concat(j.data); pages = Math.min(20, Math.ceil((j.totalElements || 0) / Math.max(1, j.size || 1000)));
+        }
+      }
+      return PriceArchiveSource.parseList(rows);
     }
     // Giá ngày từ 2013 của vài mã → { MÃ: [{ time, open, high, low, close (điều chỉnh), volume, raw: đóng cửa chưa điều chỉnh }] }; thiếu dòng thì báo lỗi.
     async rows(list) {
@@ -96,11 +103,11 @@
     const by = new Map(), line = (d) => { let r = by.get(d); if (!r) by.set(d, (r = [iso(d)].concat(Array(HEAD.length - 1).fill('')))); return r; };
     bars.forEach(function (b, i) {
       const d = dayOf(b.time), r = line(d);
-      r[1] = num(b.open); r[2] = num(b.high); r[3] = num(b.low); r[4] = num(b.close); r[5] = num(b.volume);
+      r[1] = num(b.open); r[2] = num(b.high); r[3] = num(b.low); r[4] = num(b.close); r[5] = vol(b.volume);
       r[6] = i < nv ? 'VPS' : 'VNDirect'; r[7] = d < cut ? '1' : '';
       if (b.raw > 0) r[8] = num(b.raw);
     });
-    old.forEach(function (b) { const r = line(dayOf(b.time)); [b.open, b.high, b.low, b.close, b.volume].forEach((v, i) => { r[9 + i] = num(v); }); });
+    old.forEach(function (b) { const r = line(dayOf(b.time)); [b.open, b.high, b.low, b.close].forEach((v, i) => { r[9 + i] = num(v); }); r[13] = vol(b.volume); });
     const days = Array.from(by.keys()).sort((a, b) => a - b);
     const lack = !days.length ? 'none' : info.why ? 'unjoined' : stock && !nv && main.length && iso(dayOf(main[0].time)) < '2013-02-01' ? 'before' : '';
     return { rows: days.map((d) => by.get(d)), info: Object.assign(info, { n: bars.length, nv: nv, from: bars.length ? iso(dayOf(bars[0].time)) : '', to: bars.length ? iso(dayOf(bars[bars.length - 1].time)) : '',
@@ -258,7 +265,7 @@
     async _begin() {
       const ms = this.now() + 7 * 3600000, today = Math.floor(ms / 86400000), closed = Math.floor(ms / 3600000) % 24 >= 16; // trước 16:00 chưa lấy phiên hôm nay
       const list = INDEX.map((x) => ({ s: x[0], name: x[1], ex: '', type: 'INDEX', off: null })).concat(await this._ask('vnd', () => this.src.list()) || []);
-      if (list.length < 1000 && !this.only) throw stopErr('net');
+      if (list.length < 1500 && !this.only) throw stopErr('net');
       this.meta = { v: 1, day: iso(today), end: closed ? today : today - 1, list: this.only ? list.filter((x) => this.only.indexOf(x.s) >= 0) : list };
       await this.db.clear(); await this.db.put({ meta: this.meta });
     }

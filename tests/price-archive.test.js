@@ -42,6 +42,11 @@ const runner = (src, db, more) => new P.Runner(Object.assign({ source: src, db: 
       { code: 'KLS', type: 'STOCK', floor: 'HNX', status: 'delisted', delistedDate: '2016-07-21' }, { code: 'ETF', type: 'ETF', floor: 'OTC', status: 'OTC' }, { code: 'E1VFVN30', type: 'ETF', floor: 'HOSE', status: 'listed' }]);
     eq(l.map((x) => [x.s, x.ex, x.off]), [['BBC', 'UPCOM', null], ['E1VFVN30', 'HOSE', null], ['KLS', 'HNX', '2016-07-21']]);
   });
+  await test('danh sách mã lấy đủ mọi trang; khối lượng lớn không bị cắt chữ số', async () => {
+    const urls = [], l = await new S({ fetchJson: async (u) => { urls.push(u); const etf = /type:ETF/.test(u), pg = +u.match(/page=(\d+)/)[1]; return { data: [{ code: etf ? 'E1VFVN30' : ['AAA', 'HPG', 'VNM'][pg - 1], type: etf ? 'ETF' : 'STOCK', floor: 'HOSE', status: 'listed' }], totalElements: etf ? 1 : 2500, size: 1000 }; } }).list();
+    eq(l.map((x) => x.s), ['AAA', 'E1VFVN30', 'HPG', 'VNM']); eq(urls.length, 4);
+    eq(P.series(stock, [Object.assign({}, MAIN[0], { volume: 1234567891 })], [], END).rows[0][5], '1234567891');
+  });
   await test('nguồn: thiếu dòng thì báo lỗi; bị từ chối thì không hỏi vòng sang tên miền khác', async () => {
     let n = 0; const a = new S({ fetchJson: async () => { n++; return { data: [{ code: 'HPG', date: '2013-01-02', adOpen: 1, adHigh: 1, adLow: 1, adClose: 1, close: 21, nmVolume: 5 }], totalElements: 2 }; } });
     await assert.rejects(a.rows(['HPG'])); n = 0;
