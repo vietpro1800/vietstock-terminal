@@ -7,11 +7,12 @@
   <title>Xem thử bản tin động (số mẫu) · ThảoChi Stock</title>
   <!-- Trình xem thật (js/motion-player.js) với số mẫu tests/motion-sample.js, không cần đăng nhập, không gọi mạng lấy giá:
        tests/motion-preview.html?k=market|symbol&v=crash|boom|live|few (thị trường), upcom|new|big (mã), t=12.5 dừng ở giây 12,5. Dòng đo tốc độ vẽ ở #do.
+       mp4=1 hiện nút xuất MP4; thêm run=1 (dọc) hoặc run=2 (ngang) thì tự xuất rồi mở lại tệp bằng thẻ video để kiểm, kết quả ở #tep; c=navy|bac|hong|ngoc chọn màu, open=pal|file mở sẵn bảng.
        Xem bằng giá thật: tests/overview-preview.html?motion=1&click=%23ov-motion (thêm symbol=HPG&click=%23ov-s-motion cho một mã). -->
   <style>body { margin: 0; background: #111; color: #ddd; font: 16px system-ui; padding: 24px; } button { font: inherit; padding: 10px 16px; margin: 4px; }</style>
 </head>
 <body>
-  <p id="nut"></p><p id="do">Chưa chạy</p>
+  <p id="nut"></p><p id="do">Chưa chạy</p><p id="tep"></p>
   <script>window.VST = { escapeHtml: (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';') };</script>
   <script src="../js/motion-open.js"></script>
   <script src="motion-sample.js"></script>
@@ -19,7 +20,7 @@
     VST.openMotion.base = '../';
     const qs = new URLSearchParams(location.search), out = document.getElementById('do');
     function start(k, v) {
-      return VST.openMotion({ kind: k, name: k === 'market' ? 'thị trường' : MAU.symbol.symbol, collect: async function () {
+      return VST.openMotion({ mp4: qs.get('mp4') === '1', kind: k, name: k === 'market' ? 'thị trường' : MAU.symbol.symbol, collect: async function () {
         const d = JSON.parse(JSON.stringify(MAU[k])); d.live = ''; if (k === 'market') d.value.avg = d.value.avg20; else d.share = 1; if (v) motionVary(k, v, d); return d;
       } }).catch((e) => { out.textContent = 'Lỗi: ' + e.message; });
     }
@@ -27,7 +28,25 @@
       const b = document.createElement('button'); b.textContent = (x[0] === 'market' ? 'Thị trường ' : 'Mã ') + x[1]; b.onclick = () => start(x[0], x[1]); document.getElementById('nut').appendChild(b);
     });
     setInterval(function () { const e = document.querySelector('.mvp'); if (e) out.textContent = (e.dataset.fps || 'đang đo') + ' · ' + (e.dataset.scenes || ''); }, 500);
+    const tep = document.getElementById('tep'), $q = (s) => document.querySelector(s), nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    async function until(f, ms) { for (let t = 0; t < ms; t += 200) { const r = f(); if (r) return r; await nap(200); } throw new Error('chờ quá lâu'); }
+    // Xuất thật rồi đọc lại tệp: thời lượng, cỡ, có rãnh tiếng, ba khung ở đầu / giữa / cuối có hình.
+    async function check(wide) {
+      const yes = async (c) => { try { return !!(await c).supported; } catch (e) { return 'lỗi ' + e.message; } };
+      tep.textContent = 'H.264: ' + (window.VideoEncoder ? await yes(VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })) : 'không có') + ', AAC: ' + (window.AudioEncoder ? await yes(AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 160000 })) : 'không có') + '. ';
+      (await until(() => $q('.mvp-bar:not([hidden]) [data-a="file"]:not([hidden])'), 20000)).click(); await until(() => $q('[data-a="make"]') || ($q('.mvp-exp [data-a="fileclose"].is-main')), 15000);
+      if (!$q('[data-a="make"]')) { tep.textContent += $q('.mvp-exp').textContent; return; }
+      $q('.mvp-exp [data-w="' + (wide ? 1 : 0) + '"]').click(); const t0 = performance.now(); $q('[data-a="make"]').click();
+      const a = await until(() => { const p = $q('.mvp-pct'); if (p) out.dataset.pct = p.textContent; if (/Chưa xuất được/.test($q('.mvp-exp').textContent)) throw new Error($q('.mvp-exp').textContent); return $q('.mvp-exp a'); }, 900000), s = Math.round((performance.now() - t0) / 1000);
+      const v = document.createElement('video'); v.muted = true; v.src = a.href; await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('không mở lại được: ' + (v.error && v.error.message))); });
+      const c = document.createElement('canvas'), x = c.getContext('2d'), px = []; c.width = c.height = 16;
+      for (const k of [0.1, 0.5, 0.97]) { v.currentTime = v.duration * k; await new Promise((ok) => { v.onseeked = ok; }); x.drawImage(v, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let m = 0; for (let i = 0; i < d.length; i += 4) m += d[i] + d[i + 1] + d[i + 2]; px.push(Math.round(m / 768)); }
+      tep.textContent += 'Xong sau ' + s + ' giây: ' + $q('.mvp').dataset.mp4 + ' byte. Mở lại: ' + v.videoWidth + '×' + v.videoHeight + ', ' + v.duration.toFixed(2) + ' giây, rãnh tiếng ' + (v.webkitAudioDecodedByteCount != null ? v.webkitAudioDecodedByteCount + ' byte' : v.mozHasAudio) + ', độ sáng 3 khung ' + px.join(' / ') + '. Tên: ' + a.download;
+    }
+    if (qs.get('c')) localStorage.setItem('vst.motion.v1', JSON.stringify({ muted: true, theme: qs.get('c') }));
     if (qs.get('k')) start(qs.get('k'), qs.get('v')).then(function () {
+      if (qs.get('run')) check(qs.get('run') === '2').catch((e) => { tep.textContent += 'HỎNG: ' + e.message; });
+      if (qs.get('open')) until(() => $q('.mvp-bar:not([hidden])'), 20000).then(() => $q('[data-a="' + (qs.get('open') === 'pal' ? 'color' : 'file') + '"]').click());
       if (qs.get('t')) { const s = setInterval(function () { const e = document.querySelector('.mvp-seek'), m = /\/ (\d+):(\d+)/.exec((document.querySelector('.mvp-time') || {}).textContent || ''); if (!m) return; clearInterval(s); document.querySelector('[data-a="play"]').click(); e.value = Math.round(+qs.get('t') / (+m[1] * 60 + +m[2]) * 1000); e.dispatchEvent(new Event('input', { bubbles: true })); }, 200); }
     });
   </script>
