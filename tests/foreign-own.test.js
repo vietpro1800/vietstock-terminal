@@ -38,6 +38,11 @@ const H = (l) => O.held(recs(l)).map((x) => x.held);
     const s = O.samples(l); ok(s.length <= 14 && s.includes(day(0)) && s.includes(day(20)));
     eq(O.build(l, {}), []); eq(O.build(recs([[0, -20]]), { [day(0)]: 1000 }), [{ date: day(0), own: 2, limit: null }]);
   });
+  await test('đoạn ngắn nằm trọn sau ngày không hưởng quyền: suy số cổ phiếu từ đoạn sau; nới room thì không suy', () => {
+    const l = recs(rep(4, [300, 10]).concat(rep(4, [390, 13]))), sh = {}; l.forEach((x) => { sh[x.date] = 1300; });
+    eq(O.build(l, sh).map((x) => +x.own.toFixed(2)), rep(8, 29)); const m = recs(rep(4, [300, 10]).concat(rep(4, [490, 200])));
+    m.forEach((x) => { sh[x.date] = 1000; }); eq(O.build(m, sh).map((x) => [+x.own.toFixed(6), x.limit]), rep(4, [29, 30]).concat(rep(4, [29, 49])));
+  });
   await test('at: số cuối cùng trong khoảng ngày, không có thì null', () => { const l = [{ date: '2024-01-02', own: 1 }, { date: '2024-01-05', own: 2 }]; eq([O.at(l, '2024-01-01', '2024-01-04').own, O.at(l, '2024-01-03', '2024-01-04'), O.at(l, '2024-01-03', '2024-02-01').own, O.at([], 'a', 'b')], [1, null, 2, null]); });
   await test('ForeignSource: một lệnh lịch sử, hai lệnh vốn hóa và giá theo danh sách ngày; phiên hôm nay chưa xong thì bỏ', async () => {
     const urls = [], src = new VST.ForeignSource({ vndUrl: 'https://api-finfo.vndirect.com.vn/v4/foreigns' });
