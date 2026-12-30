@@ -928,7 +928,7 @@ VST.auth.guard().then(function (ctx) {
         // since (giây): đồ thị đã kéo về quá khứ xa hơn thì nến để so cũng tải tới đó.
         getBars: function (sym, tf, since) { return getBars(sym, tf, since); },
         // Kéo / thu nhỏ tới nến đầu: tải tiếp nến cũ hơn → { bars: cả chuỗi, more, capped }. Mã so sánh của ô tải theo.
-        getOlder: cfg.chartOlder ? function (sym, tf, before) { return getOlder(sym, tf, before); } : null,
+        getOlder: function (sym, tf, before) { return getOlder(sym, tf, before); },
         onOlder: function () { loadCompare(+el.dataset.i); },
         benchOf: function (sym) { const a = alertStore(sym), m = a && a.mkt; return VST.universe && VST.universe.info && VST.universe.info[sym] ? 'VNINDEX' : m === 'us' ? 'SPY' : m === 'cr' ? 'BTCUSD' : null; },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
