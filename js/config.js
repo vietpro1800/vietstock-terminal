@@ -230,7 +230,7 @@ VST.config = {
   // tín hiệu mới (chiến lược đang bật ở trang Cảnh báo), danh mục giả lập, lối tắt các trang.
   overview: {
     motion: true, // nút "Xem bản tin" động (js/motion-open.js); false = ẩn cả hai nút
-    motionExport: false, // nút xuất MP4 trong trình xem bản tin động (js/motion-export.js)
+    motionExport: true, // nút xuất MP4 trong trình xem bản tin động (js/motion-export.js)
     days: 120,          // nến ngày cho đường giá nhỏ của chỉ số / mã
     sparkDays: 60,      // số phiên vẽ trên đường giá nhỏ
     group: 'VN30',      // rổ VN30 (id trong VST.config.priceboard.groups): hàng VN30 ở Độ rộng, tác động VN30, Radar
