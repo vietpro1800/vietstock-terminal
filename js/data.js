@@ -1502,7 +1502,7 @@ window.VST = window.VST || {};
     }
 
     // Lịch sử dài một mã từ VNDirect (có từ 30/08/2018, mã lên sàn sau thì từ ngày lên sàn), chỉ phiên đã xong:
-    //   { rows: [{ time, date, buyVal, sellVal, buyVol, sellVol, netVol, net }] (phiên có giao dịch khối ngoại), days: [mọi ngày nguồn có ghi, kể cả ngày toàn 0], recs: [{ date, totalRoom, currentRoom }] cho getOwnership }.
+    //   { rows: [{ time, date, buyVal, sellVal, buyVol, sellVol, netVol, net }] (phiên có giao dịch khối ngoại), days: [mọi ngày nguồn có số, kể cả ngày khối ngoại không giao dịch], recs: [{ date, totalRoom, currentRoom, netVol }] cho getOwnership }.
     async getLong(symbol, now) {
       symbol = String(symbol || '').trim().toUpperCase();
       const today = ForeignSource.vnToday(now), seen = {};
@@ -1513,9 +1513,11 @@ window.VST = window.VST || {};
       const recs = ((json && json.data) || []).filter((o) => !o.type || ForeignSource.isStock(o)).map(ForeignSource.parseVnd)
         .filter((x) => x && (!x.code || x.code === symbol) && (x.date < today.date || (x.date === today.date && today.closed)) && !seen[x.date] && (seen[x.date] = true))
         .sort((a, b) => (a.date < b.date ? -1 : 1));
+      // Phiên toàn 0 giữa quãng ngày nào khối ngoại cũng mua bán (vd. 23/11/2026) là nguồn thiếu số, không phải không giao dịch: để ngoài days.
+      const busy = (i) => { const near = recs.slice(Math.max(0, i - 10), i + 11); return near.length > 10 && near.filter((x) => !x.zero).length >= near.length - 2; };
       return {
         rows: recs.filter((x) => !x.zero).map((x) => ({ time: dayTime(x.date), date: x.date, buyVol: x.buyVol, sellVol: x.sellVol, buyVal: x.buyVal, sellVal: x.sellVal, netVol: x.netVol, net: x.net })),
-        days: recs.map((x) => x.date), recs: recs.map((x) => ({ date: x.date, totalRoom: x.totalRoom, currentRoom: x.currentRoom })),
+        days: recs.filter((x, i) => !x.zero || !busy(i)).map((x) => x.date), recs: recs.map((x) => ({ date: x.date, totalRoom: x.totalRoom, currentRoom: x.currentRoom, netVol: x.netVol })),
       };
     }
 

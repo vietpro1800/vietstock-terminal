@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex">
   <title>Đo tỷ lệ sở hữu nước ngoài từng mã · ThảoChi Stock</title>
   <!-- Tính tỷ lệ sở hữu nước ngoài bằng số thật VNDirect, không cần đăng nhập, để đối chiếu với nguồn khác:
-       tests/foreign-own.html?s=HPG,VIC,ACB&by=6 (by = cách bao nhiêu tháng in một dòng), &jump=3 liệt kê các chỗ nhảy quá 3 điểm % giữa hai phiên có số. -->
+       tests/foreign-own.html?s=HPG,VIC,ACB&by=6 (by = cách bao nhiêu tháng in một dòng), &jump=3 liệt kê các chỗ nhảy quá 3 điểm % giữa hai phiên có số
+       (kèm mua ròng cộng dồn 10 phiên quanh đó theo % số cổ phiếu; T = room tối đa cũng đổi). &only=1 chỉ in mã có chỗ nhảy hoặc thiếu nhiều. 4 mã một lượt. -->
   <style>body { font: 13px/1.5 monospace; margin: 12px; } pre { white-space: pre-wrap; }</style>
 </head>
 <body>
@@ -18,17 +19,30 @@
   <script>
     (async function () {
       const q = new URLSearchParams(location.search), out = document.getElementById('out'), by = +q.get('by') || 6, jump = +q.get('jump') || 0, src = new VST.ForeignSource(), lines = [];
-      for (const s of (q.get('s') || 'HPG').toUpperCase().split(',')) {
-        const t0 = performance.now();
+      const list = (q.get('s') || 'HPG').toUpperCase().split(','), one = async (s) => {
+        const t0 = performance.now(), ls = [];
         try {
-          const l = await src.getLong(s), t1 = performance.now(), o = await src.getOwnership(s, l.recs), t2 = performance.now(), m = {};
+          const l = await src.getLong(s), t1 = performance.now(), o = await src.getOwnership(s, l.recs), t2 = performance.now(), m = {}, at = {}, T = {};
+          l.recs.forEach((r, i) => { at[r.date] = i; });
+          VST.foreignOwn.held(l.recs).forEach((r) => { T[r.date] = r.total; });
           o.forEach((x) => { m[x.date.slice(0, 7)] = x; });
-          const keys = Object.keys(m).sort().filter((k, i, a) => i === a.length - 1 || +k.slice(5) % by === 0);
-          lines.push(s + ' phiên ' + l.days.length + ' (' + l.days[0] + '), có % ' + o.length + ', ' + VST.foreignOwn.samples(l.recs).length + ' ngày hỏi, ' + Math.round(t1 - t0) + '+' + Math.round(t2 - t1) + ' ms\n  ' + keys.map((k) => m[k].date + ' ' + m[k].own.toFixed(2) + (m[k].limit == null ? '' : '/' + m[k].limit.toFixed(1))).join('  '));
-          if (jump) lines.push('  nhảy: ' + o.map((x, i) => (i && Math.abs(x.own - o[i - 1].own) >= jump ? o[i - 1].date + ' ' + o[i - 1].own.toFixed(2) + ' → ' + x.date + ' ' + x.own.toFixed(2) : '')).filter(Boolean).join('; '));
-        } catch (e) { lines.push(s + ' LỖI ' + e.message); }
-        out.textContent = lines.join('\n') + '\n…';
-      }
+          const keys = Object.keys(m).sort().filter((k, i, a) => i === a.length - 1 || +k.slice(5) % by === 0), z = o[o.length - 1];
+          const js = !jump ? [] : o.map((x, i) => {
+            const p = o[i - 1]; if (!p || Math.abs(x.own - p.own) < jump) return '';
+            const n = T[x.date] / (x.limit || 49) * 100, f = l.recs.slice(Math.max(0, at[p.date] - 5), at[x.date] + 6).reduce((a, r) => a + (r.netVol || 0), 0) / n * 100;
+            return p.date + ' ' + p.own.toFixed(2) + ' → ' + x.date + ' ' + x.own.toFixed(2) + ' (ròng ' + f.toFixed(1) + (T[p.date] !== T[x.date] ? ', T' : '') + ')';
+          }).filter(Boolean);
+          if (q.get('only') && !js.length && o.length > l.recs.length * 0.95) return;
+          ls.push(s + ' phiên ' + l.recs.length + ' (' + (l.recs[0] || {}).date + '), có % ' + o.length + ', đến ' + (z ? z.date : '–') + ', ' + VST.foreignOwn.samples(l.recs).length + ' ngày hỏi, ' + Math.round(t1 - t0) + '+' + Math.round(t2 - t1) + ' ms');
+          ls.push('  ' + keys.map((k) => m[k].date + ' ' + m[k].own.toFixed(2) + (m[k].limit == null ? '' : '/' + m[k].limit.toFixed(1))).join('  '));
+          if (js.length) ls.push('  nhảy: ' + js.join('; '));
+          const hole = []; let a = null;
+          const m2 = new Set(o.map((x) => x.date));
+          l.recs.forEach((r, i) => { const ok = m2.has(r.date); if (!ok && a == null) a = i; if ((ok || i === l.recs.length - 1) && a != null) { if (i - a >= 15) hole.push(l.recs[a].date + '…' + l.recs[i].date); a = null; } });
+          if (hole.length) ls.push('  trống: ' + hole.join('; '));
+        } catch (e) { ls.push(s + ' LỖI ' + e.message); } finally { lines.push(...ls); out.textContent = lines.join('\n') + '\n…'; }
+      };
+      await Promise.all([0, 1, 2, 3].map(async () => { while (list.length) await one(list.shift()); }));
       out.textContent = lines.join('\n') + '\nXONG';
     })();
   </script>
