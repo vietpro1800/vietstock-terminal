@@ -137,3 +137,9 @@ Lịch `daily-scan` trong Supabase gọi hàm mỗi phút từ 16:10 các ngày 
 - Chỉ gọi được bằng mã của lịch (Supabase tự sinh trong Vault). Triển khai với `--no-verify-jwt`, không cần khóa bí mật nào.
 - Xem đã tính tới đâu: `select day, part, at, length(body) from daily_scan order by at desc;`
 - Tạm dừng: `select cron.unschedule('daily-scan');`. Bật lại: chạy lại mục 18 của `supabase/schema.sql`.
+
+## `vst-own` — % nước ngoài nắm của cả sàn
+
+- Cộng số cổ phiếu nước ngoài nắm của từng mã HOSE, HNX từ nguồn công khai VNDirect. Chỉ tính rồi trả lời, không ghi gì; lịch `foreign-own` (mục 24 `schema.sql`) gọi mỗi tối và ghi bảng `foreign_own`.
+- Chỉ gọi được bằng mã của lịch trong Supabase Vault (chung với `vst-daily`), không dùng khóa bí mật nào trong code; tắt "Verify JWT".
+- Sửa `own.js` hay `js/foreign-own.js`: đẩy lên GitHub, đổi `REV` trong `index.ts`, triển khai lại cả `index.ts` và `shim.ts`.

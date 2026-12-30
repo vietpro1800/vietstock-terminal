@@ -2,8 +2,9 @@
 // Nút khung 20 phiên | 1 năm | 5 năm | Tất cả và nút Tổng | HSX (gồm HNX) | UPCoM, nhớ ở localStorage `vst.overview.foreign.v1`; mặc định 20 phiên, Tổng.
 // Mỗi cột = giá trị mua trừ bán của một phiên / tuần / tháng / quý; rê chuột, chạm hoặc phím mũi tên chọn cột → hộp mua, bán, ròng.
 // Phiên không có số ghi rõ là thiếu, không tính thành 0.
-// Bản một mã (Tổng quan mã, js/overview-symbol.js, opts.symbol): không có nút sàn, thêm đường % sở hữu nước ngoài (js/foreign-own.js) trên trục riêng bên phải
-// và nút ẩn / hiện đường này (opts.ownBtn), nhớ cùng khung ở `vst.overview.foreignsym.v1`; mặc định hiện. Đường đứt ở chỗ nguồn không có số, không nối.
+// Đường % nước ngoài nắm trên trục riêng bên phải, nút ẩn / hiện (opts.ownBtn, nhớ cùng khung, mặc định hiện). Đường đứt ở chỗ nguồn không có số, không nối.
+// Bản toàn thị trường: chỉ nút HSX (gồm HNX) có đường, số do web tự cộng từ từng cổ phiếu và ghi rõ như vậy; Tổng, UPCoM chưa có số tin được thì nói rõ, không mượn số HSX.
+// Bản một mã (Tổng quan mã, js/overview-symbol.js, opts.symbol): không có nút sàn, số từ js/foreign-own.js, nhớ ở `vst.overview.foreignsym.v1`.
 window.VST = window.VST || {};
 
 (function () {
@@ -48,7 +49,7 @@ window.VST = window.VST || {};
       });
     }
 
-    _save() { save(this.key, this.o.symbol ? { range: this.range, own: this.own } : { range: this.range, ex: this.ex }); }
+    _save() { save(this.key, this.o.symbol ? { range: this.range, own: this.own } : { range: this.range, ex: this.ex, own: this.own }); }
 
     _ownBtn(b) {
       const show = () => {
@@ -126,6 +127,15 @@ window.VST = window.VST || {};
           : lack.length + ' phiên, gần nhất ' + vn(lack[lack.length - 1])) : ''));
     }
 
+    // Chuỗi % đang dùng: của mã, hoặc của HSX; cách xem không có số thì null.
+    _ownList() {
+      const d = this.data || {};
+      if (this.o.symbol) return d.own;
+      if (this.ex !== 'hsx' || !this.o.ownBtn) return null;
+      this._series('hsx');
+      return this.memo.own || (this.memo.own = F.ownOf(d.days));
+    }
+
     // Phiên mã có khớp lệnh mà nguồn khối ngoại không có dòng nào (days của một mã gồm cả phiên khối ngoại không giao dịch).
     _holes(from) {
       const have = {}, l = this.data.days, z = l.length ? l[l.length - 1].date : '';
@@ -139,7 +149,7 @@ window.VST = window.VST || {};
     // Đường % sở hữu nước ngoài: mỗi cột lấy số của phiên cuối cùng có số trong cột. Trục riêng, giãn theo khoảng đang xem nên thấy rõ thay đổi nhỏ.
     // → { svg, axis (nhãn trục phải), last } hoặc null khi đang ẩn / chưa có số.
     _line() {
-      const c = this.cols, l = this.data.own;
+      const c = this.cols, l = this._ownList();
       c.forEach((r) => { r.own = null; });
       if (!Array.isArray(l) || !l.length) return null;
       let j = l.length - 1;
@@ -170,7 +180,7 @@ window.VST = window.VST || {};
     // figs: [[nhãn (HTML), số tiền ròng]] ba ô số trên biểu đồ.
     _draw(figs, axis, note) {
       const c = this.cols, max = Math.max.apply(null, c.map((r) => Math.abs(r.net || 0)).concat([1])), w = 100 / c.length, g = c.length > 40 ? 0.1 : 0.15;
-      const line = this.o.symbol ? this._line() : null;
+      const line = this._line();
       const rects = c.map(function (r, i) {
         const x = (i * w + w * g).toFixed(3), bw = (w * (1 - 2 * g)).toFixed(3);
         if (r.missing) return '<rect class="na" data-i="' + i + '" x="' + x + '" width="' + bw + '" y="46" height="8"/>';
@@ -186,11 +196,12 @@ window.VST = window.VST || {};
 
     // Ô số "Nước ngoài nắm": số của phiên mới nhất có số, thay đổi so với đầu khung.
     _ownRow() {
-      if (!this.o.symbol || !this.own) return '';
-      const l = this.data.own, k = '<div class="ov-fown-row"><dt><i class="ov-fown-key" aria-hidden="true"></i>Nước ngoài nắm', none = (t) => k + '</dt><dd class="dim">' + t + '</dd></div>';
+      if (!this.o.ownBtn || !this.own) return '';
+      const l = this._ownList(), k = '<div class="ov-fown-row"><dt><i class="ov-fown-key" aria-hidden="true"></i>Nước ngoài nắm', none = (t) => k + '</dt><dd class="dim">' + t + '</dd></div>';
+      if (!this.o.symbol && this.ex !== 'hsx') return none('xem ở nút HSX');
       if (l == null) return none('đang tải');
       if (l === 'fail') return none('chưa tải được');
-      if (!l.length) return none('nguồn không có số');
+      if (!l.length) return none(this.o.symbol ? 'nguồn không có số' : this.data.loading ? 'đang tải' : 'chưa tải được');
       const last = l[l.length - 1], have = this.cols.filter((c) => c.own), first = have[0], d = first && have.length > 1 ? last.own - first.own.own : null;
       return k + ' <small>(' + vn(last.date).slice(0, 5) + ')</small></dt><dd>' + pct(last.own) + (d == null ? '' : ' <small class="' + dir(Math.abs(d) < 0.005 ? 0 : d) + '">' + (d >= 0.005 ? '+' : '') + num(d, 2) + ' điểm</small>') + '</dd></div>';
     }
@@ -198,7 +209,7 @@ window.VST = window.VST || {};
     _ownNote(line) {
       if (!line) return '';
       const lack = this.cols.filter((c) => !c.own && !c.live && !c.missing).length;
-      return ' · đường xanh = % nước ngoài nắm, trục bên phải' + (lack ? ' (đứt ở chỗ nguồn không có số)' : '');
+      return ' · đường xanh = % nước ngoài nắm' + (this.o.symbol ? '' : ' của HSX, web tự cộng từ từng cổ phiếu, có từ 30/08/2018') + ', trục bên phải' + (lack && this.o.symbol ? ' (đứt ở chỗ nguồn không có số)' : '');
     }
 
     _bind() {
@@ -245,7 +256,7 @@ window.VST = window.VST || {};
         (r.missing ? '<span class="dim">Thiếu dữ liệu</span>'
           : '<span>Mua <b class="up">' + money(r.buyVal) + '</b></span><span>Bán <b class="down">' + money(r.sellVal) + '</b></span>' +
             '<span>Ròng <b class="' + dir(r.net) + '">' + signed(r.net) + '</b></span>' + (r.n > 1 ? '<span class="dim">' + r.n + ' phiên</span>' : '')) +
-        (this.o.symbol && this.own && Array.isArray(this.data.own) ? '<span>NN nắm <b class="own">' + (r.own ? pct(r.own.own) : '–') + '</b></span>' : '');
+        (this.own && Array.isArray(this._ownList()) && this._ownList().length ? '<span>NN nắm <b class="own">' + (r.own ? pct(r.own.own) : '–') + '</b></span>' : '');
       tip.hidden = false;
       // Đặt hộp ngay trên cột, không tràn khỏi khung.
       const cw = tip.parentElement.clientWidth, tw = tip.offsetWidth, cx = (i + 0.5) / this.cols.length * cw;

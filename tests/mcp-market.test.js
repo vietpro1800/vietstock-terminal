@@ -4,7 +4,7 @@ const F = require('./mcp-fake.js'), { test, call, eq, ok, near, rejects, shape, 
 const get = async (muc, a) => { const r = shape(await call('thi_truong', Object.assign({ muc }, a))); return r[muc] || (() => { throw new Error('thiếu ' + muc + ': ' + r.thieu.join(' | ')); })(); };
 
 test('khoi_ngoai: lịch sử nhiều năm từ kho của web, tách HSX (gồm HNX) và UPCoM; kho hỏng thì còn 20 phiên và nói rõ', async () => {
-  const rows = F.DATES.map((d, i) => [d, 1000 + (i % 9) * 100, 1300, d <= '2026-12-23' ? 50 : null, d <= '2026-12-23' ? 20 : null, i === 100 ? null : 100, i === 100 ? null : 50, 'fff']), old = VST.mcp.host; let n = 0;
+  const rows = F.DATES.map((d, i) => [d, 1000 + (i % 9) * 100, 1300, d <= '2026-12-23' ? 50 : null, d <= '2026-12-23' ? 20 : null, i === 100 ? null : 100, i === 100 ? null : 50, 'fff', d >= '2018-08-30' ? 12 + i / 1e4 : null]), old = VST.mcp.host; let n = 0;
   VST.mcp.host = Object.assign({}, old, { rpc: async (f, b) => { n++; eq([f, b], ['foreign_history', {}]); return { at: 'x', rows }; } });
   try {
     const r = (await call('thi_truong', { muc: 'khoi_ngoai', khung: 'tat_ca' })).khoi_ngoai, l = r.lich_su, z = rows[rows.length - 1]; ok(n === 1, 'đọc kho ' + n);
