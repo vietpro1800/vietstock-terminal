@@ -191,6 +191,7 @@ window.VST = window.VST || {};
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
+      if ($('ov-s-motion')) $('ov-s-motion').hidden = this.kind(symbol) !== 'stock' || !this.cfg.overview.motion;
       if ($('ov-s-log')) $('ov-s-log').hidden = this.kind(symbol) === 'index' || !VST.nav;
       if ($('ov-s-alert')) $('ov-s-alert').hidden = this.kind(symbol) !== 'stock' || !/^[A-Z0-9]{3}$/.test(symbol) || !(VST.symMenu && VST.symMenu.openAlert);
       this.noteEdit = false;
@@ -623,6 +624,31 @@ window.VST = window.VST || {};
         fund: this.fund ? ov.fundamentals(good(this.fund.ratio), good(this.fund.val), q.price) : null,
         snow: snow, ind: snow && snow.ind ? { pe: snow.ind.pe, pb: snow.ind.pb } : null, bands: { pe: band('pe'), pb: band('pb') },
         fg: fg ? { value: fg.value, label: fg.label } : null, foreign: fRows, created: Math.floor(Date.now() / 1000),
+      };
+    }
+
+    // Số liệu cho bản tin động của mã (js/motion-data.js): chờ tối đa ~10 giây các phần đang tải, phần nào không có thì để trống (cảnh đó bỏ).
+    async motionData() {
+      const sym = this.symbol, token = this.token, own = () => this.fOwn !== null;
+      const ready = () => this.bars && this.index && this.foreign !== undefined && this.fund !== undefined && (!this.peers || !this.peers.loading) && this.fLong !== undefined;
+      for (let i = 0; i < 50 && !(ready() && (own() || i > 25)) && token === this.token; i++) await new Promise((r) => setTimeout(r, 200));
+      if (token !== this.token) throw new Error('Đã chuyển sang mã khác.');
+      if (!this.bars) throw new Error('Giá của ' + sym + ' chưa tải xong. Chờ một chút rồi bấm lại.');
+      if (this.bars.length < 5) throw new Error('Mã ' + sym + ' mới có ' + this.bars.length + ' phiên giao dịch, chưa đủ để dựng bản tin.');
+      const info = VST.universe && VST.universe.info[sym], q = this.quote(), l = this.bars[this.bars.length - 1], date = ov.dateKey(l.time);
+      const t = VST.ForeignSource.vnToday(), good = (x) => (x && !x.error ? x : null), px = (v) => Math.round(v * 1000);
+      const lim = info && q && q.prev > 0 ? VST.priceboard.priceLimits(q.prev, info.exchange) : {};
+      const own1 = Array.isArray(this.fOwn) && this.fOwn.length ? this.fOwn[this.fOwn.length - 1] : null; // tỷ lệ của phiên nguồn mới nhất, cũ quá 10 ngày thì bỏ
+      const fr = this.fgCard && this.fgCard.res, at = (k) => (fr ? VST.fearGreed.at(fr, k) : null), val = (x) => (x ? x.value : null), fg = at(0);
+      const med = this.peers && this.peers.median;
+      return {
+        symbol: sym, name: (VST.companyNames && VST.companyNames.get(sym)) || sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', sector: info ? info.sector : '',
+        bars: this.bars, index: this.index && this.index.bars, quote: q, live: date === t.date && !t.closed, vol: this.rt && date === t.date ? this.rt.totalVol : 0,
+        limit: q && lim.ceil && px(q.price) >= px(lim.ceil) ? 'ceil' : q && lim.floor && px(q.price) <= px(lim.floor) ? 'floor' : '',
+        foreign: this.foreign && this.foreign.rows && !this.foreign.backup ? ov.foreignDays(this.foreign.rows, this.bars, this.rt && this.rt.foreign, 40) : null, foreignDays: this.fLong && this.fLong.days,
+        own: own1 && own1.own != null && Date.parse(date) - Date.parse(own1.date) < 10 * 864e5 ? own1.own : null,
+        fund: this.fund && q ? ov.fundamentals(good(this.fund.ratio), good(this.fund.val), q.price) : null, roeMed: med && med.roe != null ? med.roe : null, rs: ((VST.RsRatingCard && VST.RsRatingCard.saved(sym)) || {}).rs || null,
+        fg: fg && fg.date === date ? { value: fg.value, label: fg.label, prev: val(at(1)), week: val(at(5)), month: val(at(21)) } : null,
       };
     }
 

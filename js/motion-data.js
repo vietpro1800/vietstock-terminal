@@ -1,0 +1,72 @@
+// Gom số liệu trang Tổng quan đang có thành dữ liệu cho bản tin động (js/motion-market.js, js/motion-symbol.js). Thuần, không gọi mạng, không ước lượng: thiếu mục nào thì để trống mục đó.
+//   VST.motionData.market(b, x): b = số liệu bản tin chữ (bulletinData ở js/overview-page.js); x = { now (mili giây), share (phần GTGD cả phiên thường đã khớp tới giờ này, 1 = phiên đã xong), fg: {prev, week, month}, net20 (đồng), approx (chưa có giá cả sàn, chỉ mã đang nhận giá) }.
+//   VST.motionData.symbol(r, x): r = số liệu một mã (SymbolOverview.motionData); x = { now, share, sectors: [{ name, n, pct }], value (đồng, GTGD chốt của mã) }.
+// Giá cổ phiếu vào theo nghìn đồng (như mọi nguồn của web), ra theo đồng; tiền ra theo tỷ đồng; phần trăm ra dạng 1,23 (không phải 0,0123).
+(function (root) {
+  const VST = root.VST = root.VST || {};
+  const VN = 7 * 3600, key = (t) => new Date((t + VN) * 1000).toISOString().slice(0, 10);
+  const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const weekday = (d) => DAYS[new Date(d + 'T00:00:00Z').getUTCDay()];
+  const ok = (v) => v != null && isFinite(v), ty = (v) => v / 1e9;
+  // Giờ ghi trên bản tin khi phiên chưa xong: giờ nghỉ trưa và sau 14:45 thì đứng ở mốc cuối có khớp lệnh.
+  function clock(now) {
+    const t = new Date(now + VN * 1000); let m = t.getUTCHours() * 60 + t.getUTCMinutes();
+    if (m > 690 && m < 780) m = 690; if (m > 885) m = 885;
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  }
+  const fgOf = (a) => (a && ok(a.value) ? { value: Math.round(a.value), label: a.label, prev: ok(a.prev) ? Math.round(a.prev) : null, week: ok(a.week) ? Math.round(a.week) : null, month: ok(a.month) ? Math.round(a.month) : null } : null);
+
+  function market(b, x) {
+    x = x || {};
+    const ix = b && b.indices && b.indices[0], bars = (b && b.bars) || [];
+    if (!ix || !(ix.price > 0) || bars.length < 10) return null;
+    const live = b.live ? clock(x.now || 0) : '', share = b.live ? (x.share > 0 ? x.share : 1) : 1;
+    const series = bars.slice(-90).map((r) => ({ d: key(r.time), c: r.close }));
+    if (series[series.length - 1].d === b.date) series[series.length - 1].c = ix.price;
+    const br = b.breadth ? ['hose', 'hnx', 'upcom'].reduce((a, e) => { const y = b.breadth[e]; if (y) ['up', 'down', 'flat', 'ceil', 'floor'].forEach((k) => { a[k] += y[k] || 0; }); return a; }, { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }) : null;
+    const few = !!x.approx && !(br && br.up + br.down + br.flat >= 600);
+    const v = b.value || {}, im = b.impact, pts = (l) => (l || []).filter((r) => ok(r.points)).map((r) => [r.symbol, r.points]), f = b.foreign, top = (l) => (l || []).map((r) => [r.symbol, ty(r.net)]);
+    return {
+      date: b.date, weekday: weekday(b.date), live: live, approx: !!x.approx, index: { name: ix.name, price: ix.price, chg: ix.chg, pct: ix.pct * 100, high: ix.high, low: ix.low }, series: series,
+      breadth: br && br.up + br.down ? br : null,
+      value: v.today > 0 ? { today: ty(v.today), avg: v.avg20 > 0 && share >= 0.1 && !few ? ty(v.avg20 * share) : null } : null, // dưới 10% phiên hoặc mới nhận giá vài mã: chưa đủ để so
+      sectors: (b.sectors || []).filter((s) => ok(s.pct)).map((s) => ({ name: s.sector, pct: s.pct, value: ty(s.value), n: s.n })),
+      impact: im ? { up: pts(im.up), down: pts(im.down) } : null,
+      foreign: f && ok(f.net) && f.buy + f.sell > 0 ? { buy: ty(f.buy), sell: ty(f.sell), net: ty(f.net), streak: f.streak || 0, net20: ok(x.net20) ? ty(x.net20) : null, top: f.top ? { buy: top(f.top.buy), sell: top(f.top.sell) } : null } : null,
+      fg: b.fg ? fgOf(Object.assign({}, x.fg, b.fg)) : null,
+    };
+  }
+
+  // Khối ngoại 20 phiên khớp theo ngày của nến: ngày nguồn có số mà mã không được mua bán là 0, ngày nguồn thiếu thì bỏ. Phiên đang xem mà thiếu thì không dựng cảnh.
+  function foreignOf(rows, covered, date) {
+    const known = new Set(covered || []), l = (rows || []).map((r) => { const d = key(r.time); return { d: d, net: ok(r.net) && !r.missing ? r.net : known.has(d) ? 0 : null }; }).filter((r) => r.net != null && r.d <= date);
+    if (!l.length || l[l.length - 1].d !== date) return null;
+    const days = l.slice(-20).map((r) => ty(r.net)), last = days[days.length - 1], s = Math.sign(last);
+    let streak = 0; for (let i = days.length - 1; i >= 0 && s && Math.sign(days[i]) === s; i--) streak++;
+    return { net: last, days: days, streak: s * streak, net20: days.reduce((a, v) => a + v, 0) };
+  }
+  const quarter = (p) => { const m = String(p || '').match(/(20\d\d)\D*([1-4])(?!\d)/) || String(p || '').match(/([1-4])\D+(20\d\d)/); return m ? 'quý ' + (m[1].length === 4 ? m[2] + '/' + m[1] : m[1] + '/' + m[2]) : ''; };
+
+  function symbol(r, x) {
+    x = x || {};
+    const raw = ((r && r.bars) || []).filter((b) => b.close > 0), q = r && r.quote;
+    if (raw.length < 5 || !q || !(q.price > 0)) return null;
+    const px = (v) => Math.round(v * 1000), last = raw[raw.length - 1], date = key(last.time), live = r.live ? clock(x.now || 0) : '';
+    const bars = raw.slice(-60).map((b) => { const o = b.open > 0 ? b.open : b.close; return { d: key(b.time), o: px(o), h: px(Math.max(b.high || 0, o, b.close)), l: px(Math.min(b.low > 0 ? b.low : 1e9, o, b.close)), c: px(b.close), v: b.volume || 0 }; });
+    const e = bars[bars.length - 1], p = px(q.price), chg = px(q.price) - px(q.prev);
+    e.c = p; e.h = Math.max(e.h, p); e.l = Math.min(e.l, p); if (r.vol > 0) e.v = Math.max(e.v, r.vol);
+    const sectors = (x.sectors || []).filter((s) => s.n > 0), f = r.fund || {}, pc = (v) => (ok(v) ? v * 100 : null), fo = foreignOf(r.foreign, r.foreignDays, date);
+    if (fo) { fo.own = ok(r.own) ? r.own : null; }
+    const fund = { quarter: quarter(f.period), pe: f.pe > 0 && f.pe < 1000 ? f.pe : null, pb: f.pb > 0 && f.pb < 1000 ? f.pb : null, roe: pc(f.roe), roeMed: pc(r.roeMed), div: pc(f.dividendYield) };
+    const known = sectors.length > 1;
+    return {
+      date: date, weekday: weekday(date), live: live, share: live ? x.share : 1, symbol: r.symbol, name: r.name || r.symbol, exchange: r.exchange || '', sector: r.sector || '',
+      sectors: known ? sectors : [{ name: '', n: 1200, pct: null }], total: known ? sectors.reduce((a, s) => a + s.n, 0) : 1200,
+      price: p, chg: chg, pct: q.prev > 0 ? (q.price / q.prev - 1) * 100 : 0, limit: r.limit || '', high: e.h, low: e.l, value: ty(x.value > 0 ? x.value : e.v * p), valueEst: !(x.value > 0),
+      bars: bars, index: (r.index || []).slice(-80).map((b) => ({ d: key(b.time), c: b.close })), foreign: fo, fund: fund, rs: r.rs || null, fg: fgOf(r.fg),
+    };
+  }
+
+  VST.motionData = { market: market, symbol: symbol, foreignOf: foreignOf, quarter: quarter, clock: clock, weekday: weekday };
+  if (typeof module !== 'undefined' && module.exports) module.exports = VST.motionData;
+})(typeof window === 'undefined' ? globalThis : window);

@@ -168,6 +168,24 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Bản tin động (js/motion-open.js nạp js/motion*.js khi bấm): thị trường ở thẻ Bản tin thị trường, từng mã ở thẻ Giá của Tổng quan mã.
+  if (VST.openMotion && ocfg.motion) {
+    if ($('ov-motion')) $('ov-motion').hidden = false;
+    const say = showNotice, share = () => (VST.consult ? VST.consult.sessionFraction(Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000), cfg.consult.scan) : 1);
+    VST.openMotion.bind($('ov-motion'), () => ({ kind: 'market', name: 'thị trường', collect: async function () {
+      const full = (d) => d && d.breadth && d.value.avg20 && d.impact && d.foreign && (d.foreign.top || d.live), wait = () => new Promise((ok) => setTimeout(ok, 250));
+      let d = null;
+      for (let i = 0; i < 48; i++) { d = bulletinData(); if (full(d) && (d.fg || i > 12)) break; await wait(); }
+      if (!d) throw new Error('Số liệu phiên chưa tải xong. Chờ một chút rồi bấm lại.');
+      const at = (k) => { const v = d.fg && VST.fearGreed.at(fgCard.res, k); return v ? v.value : null; }, f = state.fRows && ov.foreign(state.fRows);
+      return VST.motionData.market(d, { now: Date.now(), share: share(), fg: { prev: at(1), week: at(5), month: at(21) }, net20: f && state.fRows.filter((r) => !r.missing).length >= 20 ? f.sum20 : null, approx: !(state.board && state.board.sameDay) });
+    } }), say);
+    VST.openMotion.bind($('ov-s-motion'), () => (state.symbol ? { kind: 'symbol', name: state.symbol, collect: async function () {
+      const r = await symView.motionData(), last = ov.dateKey(r.bars[r.bars.length - 1].time), row = !r.live && state.board && state.board.session === last && state.board.sameDay ? boardRows().find((x) => x.symbol === r.symbol) : null;
+      const n = {}; if (VST.universe) VST.universe.all.forEach((s) => { const i = VST.universe.info[s]; if (i && i.sector) n[i.sector] = (n[i.sector] || 0) + 1; });
+      return VST.motionData.symbol(r, { now: Date.now(), share: share(), sectors: Object.keys(n).map((k) => ({ name: k, n: n[k], pct: null })), value: row ? row.value : null });
+    } } : null), say);
+  }
   // Báo cáo thị trường 1 trang (js/market-report.js): số liệu các thẻ đã tải.
   if ($('ov-mkt-report') && VST.symbolReportView) $('ov-mkt-report').addEventListener('click', function () {
     VST.symbolReportView.open('thị trường', async function () {

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Xem thử bản tin động (số mẫu) · ThảoChi Stock</title>
+  <!-- Trình xem thật (js/motion-player.js) với số mẫu tests/motion-sample.js, không cần đăng nhập, không gọi mạng lấy giá:
+       tests/motion-preview.html?k=market|symbol&v=crash|boom|live|few (thị trường), upcom|new|big (mã), t=12.5 dừng ở giây 12,5. Dòng đo tốc độ vẽ ở #do.
+       Xem bằng giá thật: tests/overview-preview.html?motion=1&click=%23ov-motion (thêm symbol=HPG&click=%23ov-s-motion cho một mã). -->
+  <style>body { margin: 0; background: #111; color: #ddd; font: 16px system-ui; padding: 24px; } button { font: inherit; padding: 10px 16px; margin: 4px; }</style>
+</head>
+<body>
+  <p id="nut"></p><p id="do">Chưa chạy</p>
+  <script>window.VST = { escapeHtml: (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';') };</script>
+  <script src="../js/motion-open.js"></script>
+  <script src="motion-sample.js"></script>
+  <script>
+    VST.openMotion.base = '../';
+    const qs = new URLSearchParams(location.search), out = document.getElementById('do');
+    function start(k, v) {
+      return VST.openMotion({ kind: k, name: k === 'market' ? 'thị trường' : MAU.symbol.symbol, collect: async function () {
+        const d = JSON.parse(JSON.stringify(MAU[k])); d.live = ''; if (k === 'market') d.value.avg = d.value.avg20; else d.share = 1; if (v) motionVary(k, v, d); return d;
+      } }).catch((e) => { out.textContent = 'Lỗi: ' + e.message; });
+    }
+    [['market', ''], ['market', 'crash'], ['market', 'boom'], ['market', 'live'], ['market', 'few'], ['symbol', ''], ['symbol', 'upcom'], ['symbol', 'new'], ['symbol', 'big']].forEach(function (x) {
+      const b = document.createElement('button'); b.textContent = (x[0] === 'market' ? 'Thị trường ' : 'Mã ') + x[1]; b.onclick = () => start(x[0], x[1]); document.getElementById('nut').appendChild(b);
+    });
+    setInterval(function () { const e = document.querySelector('.mvp'); if (e) out.textContent = (e.dataset.fps || 'đang đo') + ' · ' + (e.dataset.scenes || ''); }, 500);
+    if (qs.get('k')) start(qs.get('k'), qs.get('v')).then(function () {
+      if (qs.get('t')) { const s = setInterval(function () { const e = document.querySelector('.mvp-seek'), m = /\/ (\d+):(\d+)/.exec((document.querySelector('.mvp-time') || {}).textContent || ''); if (!m) return; clearInterval(s); document.querySelector('[data-a="play"]').click(); e.value = Math.round(+qs.get('t') / (+m[1] * 60 + +m[2]) * 1000); e.dispatchEvent(new Event('input', { bubbles: true })); }, 200); }
+    });
+  </script>
+</body>
+</html>

@@ -36,6 +36,9 @@
       if (qs.get('iq')) html = html.replace(/(<script src="js\/data\.js[^>]*><\/script>)/, function (m) { return m + '<script>VST.InsiderNumberSource = class { async get(l, from, step) { step(window.parent.INSIDER_SAMPLE); } };<\/script>'; });
       // fh=1: lịch sử khối ngoại giả từ 24/12/2010 (bản thật nằm ở máy chủ, cần đăng nhập), đủ để xem cột, đường % của HSX và các nút.
       if (qs.get('fh')) html = html.replace(/(<script src="js\/data\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + fakeForeign + ')()<\/script>'; });
+      // motion=1: hiện nút bản tin động dù đang tắt, ghi tốc độ vẽ ở dòng #do (đọc bằng công cụ, bị phim che).
+      if (qs.get('motion')) { html = html.replace(/(<script src="js\/motion-open\.js[^>]*><\/script>)/, function (m) { return m + '<script>VST.config.overview.motion = true;<\/script>'; });
+        const o = document.createElement('p'); o.id = 'do'; document.body.appendChild(o); setInterval(function () { const e = document.querySelector('.mvp'); if (e) o.textContent = (e.dataset.fps || 'đang đo') + ' · ' + (e.dataset.scenes || ''); }, 500); }
       // hold=HPG:18.5,VNM:60 giả lập mã đang nắm (chỉ trong bộ nhớ của khung xem thử, không đụng Nhật ký lệnh lưu trên máy).
       if (qs.get('hold')) html = html.replace(/(<script src="js\/journal-holds\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + fakeHold + ')(' + JSON.stringify(qs.get('hold').replace(/[^A-Z0-9:.,@-]/g, '')) + ')<\/script>'; });
       const d = f.contentDocument;

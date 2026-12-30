@@ -46,6 +46,7 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Sự kiện doanh nghiệp | `thi_truong` mục `su_kien`, `ho_so_ma` mục `su_kien` |
 | Ghi chú mã | `cua_toi` mục `ghi_chu` |
 | Thông báo gần đây | `cua_toi` mục `thong_bao` |
+| Bản tin động (thị trường, một mã) | `ban_tin`, `ho_so_ma` |
 
 ## Đồ thị kỹ thuật (`dashboard.html`)
 
