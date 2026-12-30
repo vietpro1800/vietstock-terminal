@@ -287,5 +287,18 @@ test('ChartView: hàm chung cho lớp Jarvis chạy được khi chưa có ô n�
   eq(VST.ChartView.shows('HPG', 'jv_1'), false);
   VST.ChartView.refreshJarvis(['HPG'], true);
 });
+test('thang log, %, chỉ số 100: chưa có nến (khoảng 0 – 10) vẫn ra số hữu hạn, có nến thì đúng log của giá', function () {
+  // Log của 0 từng làm đồ thị trống khi mở lại trang đang để thang log (sửa 30/12/2026).
+  const D = (from, to) => ({ from: from, to: to, range: to - from, realFrom: from, realTo: to, realRange: to - from, displayFrom: from, displayTo: to, displayRange: to - from });
+  const chart = (list) => ({ getDataList: () => list, getVisibleRange: () => ({ from: 0, to: list.length }) });
+  const range = (scale, list, d) => VST.ChartView.prototype._rangeFn.call({ _scale: scale })({ chart: chart(list), defaultRange: d });
+  ['normal', 'logarithm', 'percentage', 'indexed'].forEach(function (sc) {
+    [D(0, 10), D(-2, 10), D(0, 0)].forEach(function (d) {
+      Object.values(range(sc, [], d)).forEach((v) => { if (!isFinite(v)) throw new Error(sc + ': ' + v); });
+    });
+  });
+  const r = range('logarithm', [{ open: 10, high: 100, low: 10, close: 50 }], D(10, 100));
+  near(r.realFrom, 1); near(r.realTo, 2); near(r.realRange, 1);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
