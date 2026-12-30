@@ -30,7 +30,7 @@
     setInterval(function () { const e = document.querySelector('.mvp'); if (e) out.textContent = (e.dataset.fps || 'đang đo') + ' · ' + (e.dataset.scenes || ''); }, 500);
     const tep = document.getElementById('tep'), $q = (s) => document.querySelector(s), nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
     async function until(f, ms) { for (let t = 0; t < ms; t += 200) { const r = f(); if (r) return r; await nap(200); } throw new Error('chờ quá lâu'); }
-    // Xuất thật rồi đọc lại tệp: thời lượng, cỡ, có rãnh tiếng, ba khung ở đầu / giữa / cuối có hình.
+    // Xuất thật rồi đọc lại tệp: thời lượng, cỡ, có rãnh tiếng, 8 khung rải đều có hình.
     async function check(wide) {
       const yes = async (c) => { try { return !!(await c).supported; } catch (e) { return 'lỗi ' + e.message; } };
       tep.textContent = 'H.264: ' + (window.VideoEncoder ? await yes(VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 8e6, framerate: 30 })) : 'không có') + ', AAC: ' + (window.AudioEncoder ? await yes(AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 44100, numberOfChannels: 2, bitrate: 160000 })) : 'không có') + '. ';
@@ -39,9 +39,10 @@
       $q('.mvp-exp [data-w="' + (wide ? 1 : 0) + '"]').click(); const t0 = performance.now(); $q('[data-a="make"]').click();
       const a = await until(() => { const p = $q('.mvp-pct'); if (p) out.dataset.pct = p.textContent; if (/Chưa xuất được/.test($q('.mvp-exp').textContent)) throw new Error($q('.mvp-exp').textContent); return $q('.mvp-exp a'); }, 900000), s = Math.round((performance.now() - t0) / 1000);
       const v = document.createElement('video'); v.muted = true; v.src = a.href; await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('không mở lại được: ' + (v.error && v.error.message))); });
-      const c = document.createElement('canvas'), x = c.getContext('2d'), px = []; c.width = c.height = 16;
-      for (const k of [0.1, 0.5, 0.97]) { v.currentTime = v.duration * k; await new Promise((ok) => { v.onseeked = ok; }); x.drawImage(v, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let m = 0; for (let i = 0; i < d.length; i += 4) m += d[i] + d[i + 1] + d[i + 2]; px.push(Math.round(m / 768)); }
-      tep.textContent += 'Xong sau ' + s + ' giây: ' + $q('.mvp').dataset.mp4 + ' byte. Mở lại: ' + v.videoWidth + '×' + v.videoHeight + ', ' + v.duration.toFixed(2) + ' giây, rãnh tiếng ' + (v.webkitAudioDecodedByteCount != null ? v.webkitAudioDecodedByteCount + ' byte' : v.mozHasAudio) + ', độ sáng 3 khung ' + px.join(' / ') + '. Tên: ' + a.download;
+      // Vẽ 8 khung lấy từ chính tệp vừa xuất thành một dải để nhìn tận mắt (đợi khung thật hiện ra rồi mới chép).
+      const N = 8, th = wide ? 200 : 340, tw = Math.round(th * v.videoWidth / v.videoHeight), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), px = []; c.width = tw * (wide ? 4 : N); c.height = th * (wide ? 2 : 1); c.id = 'dai'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#f0f;max-width:100%'; v.style.cssText = 'position:fixed;right:0;bottom:0;width:80px;z-index:99999'; document.body.append(v, c);
+      for (let i = 0; i < N; i++) { const shown = new Promise((ok) => { v.requestVideoFrameCallback ? v.requestVideoFrameCallback(ok) : setTimeout(ok, 600); setTimeout(ok, 1500); }); v.currentTime = 0.02 + (v.duration - 0.1) * i / (N - 1); await new Promise((ok) => { v.onseeked = ok; }); await shown; const X = tw * (wide ? i % 4 : i), Y = wide ? th * (i > 3) : 0; x.drawImage(v, X, Y, tw, th); const d = x.getImageData(X, Y, tw, th).data; let m = 0; for (let j = 0; j < d.length; j += 4) m += d[j] + d[j + 1] + d[j + 2]; px.push(Math.round(m / (tw * th * 3))); }
+      tep.textContent += 'Xong sau ' + s + ' giây: ' + $q('.mvp').dataset.mp4 + ' byte. Mở lại: ' + v.videoWidth + '×' + v.videoHeight + ', ' + v.duration.toFixed(2) + ' giây, rãnh tiếng ' + (v.webkitAudioDecodedByteCount != null ? v.webkitAudioDecodedByteCount + ' byte' : v.mozHasAudio) + ', độ sáng 8 khung ' + px.join(' / ') + '. Tên: ' + a.download;
     }
     if (qs.get('c')) localStorage.setItem('vst.motion.v1', JSON.stringify({ muted: true, theme: qs.get('c') }));
     if (qs.get('k')) start(qs.get('k'), qs.get('v')).then(function () {
