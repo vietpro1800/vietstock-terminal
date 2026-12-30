@@ -29,8 +29,9 @@
     const live = b.live ? clock(x.now || 0) : '', share = b.live ? (x.share > 0 ? x.share : 1) : 1;
     const series = bars.slice(-90).map((r) => ({ d: key(r.time), c: r.close }));
     if (series[series.length - 1].d === b.date) series[series.length - 1].c = ix.price;
-    const br = b.breadth ? ['hose', 'hnx', 'upcom'].reduce((a, e) => { const y = b.breadth[e]; if (y) ['up', 'down', 'flat', 'ceil', 'floor'].forEach((k) => { a[k] += y[k] || 0; }); return a; }, { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }) : null;
-    const few = !!x.approx && !(br && br.up + br.down + br.flat >= 600);
+    // Độ rộng chỉ tính mã HOSE, là các mã trong VN-Index (từ 28/12/2026 gồm cả mã chuyển từ HNX sang); UPCoM không tính vào.
+    const h = b.breadth && b.breadth.hose, br = h ? { up: h.up || 0, down: h.down || 0, flat: h.flat || 0, ceil: h.ceil || 0, floor: h.floor || 0 } : null;
+    const seen = ['hose', 'hnx', 'upcom'].reduce((a, e) => { const y = b.breadth && b.breadth[e]; return a + (y ? (y.up || 0) + (y.down || 0) + (y.flat || 0) : 0); }, 0), few = !!x.approx && seen < 600; // thanh khoản vẫn là mọi sàn
     const v = b.value || {}, im = b.impact, pts = (l) => (l || []).filter((r) => ok(r.points)).map((r) => [r.symbol, r.points]), f = b.foreign, top = (l) => (l || []).map((r) => [r.symbol, ty(r.net)]);
     const d0 = key(bars[0].time), all = (x.long || []).filter((r) => r.close > 0 && key(r.time) < d0).concat(bars), cs = all.map((r) => r.close), ds = all.map((r) => key(r.time)); if (ds[ds.length - 1] === b.date) cs[cs.length - 1] = ix.price;
     return {

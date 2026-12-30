@@ -14,7 +14,7 @@
   root.MAU = {
     market: {
       date: '2026-12-30', weekday: 'Thứ Tư', index: { name: 'VN-Index', price: 1574.46, chg: 2.8, pct: 0.18, high: 1574.93, low: 1561.87 }, series: vni,
-      breadth: { up: 323, down: 330, flat: 861, ceil: 30, floor: 35 }, value: { today: 7325.4, avg20: 9608 }, sectors: sectors,
+      breadth: { up: 210, down: 236, flat: 265, ceil: 12, floor: 25 }, value: { today: 7325.4, avg20: 9608 }, sectors: sectors,
       impact: { up: [['VIC', 1.533], ['VHM', 0.974], ['VJC', 0.623], ['GVR', 0.395]], down: [['GEE', -0.557], ['GAS', -0.524], ['MCH', -0.413], ['THD', -0.38]] },
       foreign: { buy: 1368.2, sell: 1130.5, net: 237.7, streak: 3, net20: -4383.6, top: { buy: [['TCB', 106.5], ['VNM', 62], ['HSG', 55.6]], sell: [['VIC', -56.8], ['SHB', -31.1], ['CEO', -21.9]] } },
       fg: { value: 23, label: 'Sợ hãi tột độ', prev: 21, week: 21, month: 15, series: fg, from: '2026-10-07' },
@@ -32,9 +32,9 @@
 const vary = function (kind, v, d) {
   if (v === 'x') return;
   if (kind === 'market') {
-    if (v === 'crash') { d.index.chg = -98.6; d.index.pct = -6.26; d.index.low = d.index.price = 1475.86; d.series[d.series.length - 1].c = 1475.86; d.breadth = { up: 41, down: 1190, flat: 283, ceil: 3, floor: 412 };
+    if (v === 'crash') { d.index.chg = -98.6; d.index.pct = -6.26; d.index.low = d.index.price = 1475.86; d.series[d.series.length - 1].c = 1475.86; d.breadth = { up: 21, down: 597, flat: 93, ceil: 1, floor: 212 };
       d.sectors.forEach((s) => { s.pct = -1.2 - Math.abs(s.pct) * 1.5; }); d.impact = { up: [['NVL', 0.04]], down: [['VCB', -9.41], ['VIC', -8.9], ['BID', -5.33], ['CTG', -4.8]] }; d.value.today = 41250; d.foreign = { buy: 2100, sell: 8350, net: -6250, streak: -14, net20: -23500, top: { buy: [], sell: [['VCB', -1203], ['HPG', -980], ['FPT', -720]] } }; d.fg = { value: 2, label: 'Sợ hãi tột độ', prev: 9, week: 30, month: 48 }; }
-    if (v === 'boom') { d.breadth = { up: 1255, down: 60, flat: 199, ceil: 530, floor: 1 }; d.sectors.forEach((s) => { s.pct = 1 + Math.abs(s.pct) * 1.4; }); d.impact = { up: [['VCB', 9.41], ['VIC', 8.9], ['BID', 8.33], ['CTG', 7.9]], down: [['NVL', -0.01], ['ABC', -0.01]] }; d.index.chg = 105.2; d.index.pct = 6.7; }
+    if (v === 'boom') { d.breadth = { up: 590, down: 33, flat: 88, ceil: 260, floor: 1 }; d.sectors.forEach((s) => { s.pct = 1 + Math.abs(s.pct) * 1.4; }); d.impact = { up: [['VCB', 9.41], ['VIC', 8.9], ['BID', 8.33], ['CTG', 7.9]], down: [['NVL', -0.01], ['ABC', -0.01]] }; d.index.chg = 105.2; d.index.pct = 6.7; }
     if (v === 'live') { d.live = '09:42'; d.approx = true; d.breadth = { up: 180, down: 140, flat: 60, ceil: 4, floor: 1 }; d.value = { today: 812, avg: 2210 }; d.foreign.top = null; d.foreign.net20 = null; d.foreign.net = 4; d.fg = null; }
     if (v === 'few') { d.breadth = null; d.value.avg = null; d.sectors = d.sectors.slice(0, 3); d.impact = null; d.foreign = null; d.fg = { value: 50, label: 'Trung lập', prev: null, week: null, month: null }; }
   } else {

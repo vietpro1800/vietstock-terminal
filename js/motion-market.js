@@ -3,8 +3,9 @@
 (function (root) {
   const M = root.VST.motionNews, U = M._, { V: VW, inZone, W, H, CX, CY, C, E, cl, mix, on, sg, nf, sn, dm, dmy, tone, rgba, shade, glow, rr, poly, path, font, txt, num } = U;
 
+  const BOTH = 'Tính cả hai sàn HSX và UPCoM'; // thanh khoản và khối ngoại; độ rộng chỉ tính VN-Index
   M.market = function (d) {
-    const B = d.breadth || { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }, NS = B.up + B.down + B.flat, N = Math.max(900, NS), full = NS >= 900; // N chấm, NS mã đã có giá
+    const B = d.breadth || { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }, NS = B.up + B.down + B.flat, N = Math.max(1500, NS); // N chấm, NS mã của VN-Index đã có giá; chấm dư chỉ để dựng hình, không có mặt ở cảnh độ rộng
     const when = d.live ? 'Tạm tính ' + d.live + ', ' + dm(d.date) : 'Phiên ' + dmy(d.date);
     const kind = (i) => (i >= NS ? 'soft' : i < B.up ? (i < B.ceil ? 'ceil' : 'up') : i < B.up + B.down ? (i - B.up < B.floor ? 'floor' : 'down') : 'grey');
 
@@ -19,7 +20,7 @@
         txt(x, 'Bản tin', 80, 1330, { z: 'foot', s: 148, w: 800, t: t, in: 0.25, out: out });
         txt(x, 'thị trường', 80, 1480, { z: 'foot', s: 148, w: 800, t: t, in: 0.4, out: out });
         txt(x, d.weekday + ', ' + dmy(d.date), 84, 1570, { s: 54, w: 600, c: C.soft, t: t, in: 0.8, out: out });
-        if (d.live || (full && !d.approx)) txt(x, d.live ? 'Tạm tính đến ' + d.live + ', phiên đang diễn ra' : nf(NS) + ' mã, mỗi chấm là một mã', 84, 1650, { s: 42, w: 500, c: C.dim, t: t, in: 1.3, out: out });
+        if (d.live) txt(x, 'Tạm tính đến ' + d.live + ', phiên đang diễn ra', 84, 1650, { s: 42, w: 500, c: C.dim, t: t, in: 1.3, out: out });
       },
     };
 
@@ -63,9 +64,9 @@
     };
 
     // 2. Độ rộng: các chấm về ba khối
-    // Ô vuông co theo số mã để phiên nghiêng hẳn một phía (vd. hơn 1.000 mã giảm) vẫn nằm gọn trong khung.
+    // Ô vuông co theo số mã (hai khối tăng, giảm cùng cỡ ô để so được bằng mắt) để phiên nghiêng hẳn một phía (vd. hơn 1.000 mã giảm) vẫn nằm gọn trong khung.
     const tile = (k, w, h, max) => { const s = Math.min(max, Math.sqrt(w * h / Math.max(1, k)) * 0.985); return { s: s, col: Math.max(1, Math.floor(w / s)) }; };
-    const tl = [tile(B.up, 425, 480, 25), tile(B.down, 425, 480, 25), tile(B.flat, 922, 476, 22.5)];
+    const t0 = tile(Math.max(B.up, B.down), 425, 425, 31), tl = [t0, t0, tile(B.flat, 922, 476, 33)];
     const s2 = !(B.up + B.down) ? null : {
       id: 'breadth', len: 4.6, mood: C.mBreadth, land: { stage: [0.88, 1390, 556, CX, 1185] },
       cam: (t) => ({ yaw: 0.34 * Math.cos(t * 0.85) * Math.exp(-t * 0.25), pitch: 0.12 * Math.exp(-t * 0.7), zoom: mix(0.96, 1.02, on(t, 0, 5, E.ss)) }),
@@ -79,8 +80,9 @@
       text: function (x, t) {
         const out = this.len - 0.3, r = B.up / Math.max(1, B.down), c = (a) => Math.round(a * on(t, 0.5, 2.0, E.out));
         txt(x, r >= 2 ? 'Sắc xanh lan rộng' : r >= 1.2 ? 'Bên mua nhỉnh hơn' : r > 0.83 ? 'Độ rộng khá cân bằng' : r > 0.5 ? 'Bên bán nhỉnh hơn' : 'Sắc đỏ chiếm ưu thế', 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: out, max: 920 });
-        num(x, nf(c(B.up)), 80, 510, { s: 150, max: 440, c: C.up, t: t, in: 0.5, out: out }); txt(x, 'mã tăng', 84, 580, { s: 48, w: 600, c: C.up, t: t, in: 0.8, out: out });
-        num(x, nf(c(B.down)), 596, 510, { s: 150, max: 440, c: C.down, t: t, in: 0.6, out: out }); txt(x, 'mã giảm', 600, 580, { s: 48, w: 600, c: C.down, t: t, in: 0.9, out: out });
+        txt(x, 'Các mã trong VN-Index', 80, 372, { s: 42, w: 500, c: C.dim, t: t, in: 0.6, out: out, max: 920 });
+        num(x, nf(c(B.up)), 80, 524, { s: 150, max: 440, c: C.up, t: t, in: 0.5, out: out }); txt(x, 'mã tăng', 84, 592, { s: 48, w: 600, c: C.up, t: t, in: 0.8, out: out });
+        num(x, nf(c(B.down)), 596, 524, { s: 150, max: 440, c: C.down, t: t, in: 0.6, out: out }); txt(x, 'mã giảm', 600, 592, { s: 48, w: 600, c: C.down, t: t, in: 0.9, out: out });
         txt(x, B.ceil + ' mã trần', 84, 1206, { s: 42, w: 600, c: C.ceil, t: t, in: 1.7, out: out }); txt(x, B.floor + ' mã sàn', 600, 1206, { s: 42, w: 600, c: C.floor, t: t, in: 1.8, out: out });
         txt(x, nf(B.flat) + (d.approx ? ' mã đứng giá, tính trên ' + nf(NS) + ' mã đang nhận giá' : d.live ? ' mã đứng giá' : ' mã đứng giá hoặc không khớp lệnh'), 84, 1812, { s: 42, w: 600, max: 930, c: C.dim, t: t, in: 2.1, out: out });
       },
@@ -113,6 +115,7 @@
         const e = on(t, 0.7, 1.4) * (1 - on(t, out, out + 0.28)); inZone(x, 'stage', function () { x.globalAlpha = 1; glow(x, CX, 1090, 420, C.plate, 0.8 * e); });
         num(x, nf(d.value.today * on(t, 0.6, 2.2, E.out)), CX, 1130, { s: 190, max: 620, al: 'center', t: t, in: 0.6, out: out });
         txt(x, d.live ? 'tỷ đồng đến lúc này' : 'tỷ đồng khớp lệnh', CX, 1206, { s: 50, w: 600, al: 'center', t: t, in: 0.9, out: out });
+        txt(x, BOTH, CX, avg ? 1690 : 1606, { s: 42, w: 500, c: C.dim, al: 'center', t: t, in: avg ? 2.6 : 1.2, out: out });
         if (!avg) return;
         num(x, sn(k, 0, '%'), CX, 1530, { s: 150, c: k < 0 ? C.down : C.up, al: 'center', t: t, in: 2.2, out: out, pop: 1 });
         txt(x, d.live ? 'so với cùng giờ của 20 phiên trước' : 'so với trung bình 20 phiên', CX, 1606, { s: 48, w: 500, al: 'center', t: t, in: 2.4, out: out });
@@ -226,6 +229,7 @@
         if (!bal && Math.abs(fo.streak) > 1) txt(x, 'Phiên thứ ' + Math.abs(fo.streak) + ' liên tiếp ' + nm, CX, 1312, { s: 50, w: 600, z: 'foot', al: 'center', t: t, in: 1.7, out: out });
         [top.buy, top.sell].forEach(function (l, j) { l.slice(0, 3).forEach(function (r, i) { const px = j ? 610 : 110, a = 2.0 + i * 0.14 + j * 0.07, y = 1410 + i * 72; txt(x, r[0], px - (VW.wide ? 30 : 0), y, { s: 52, w: 800, z: 'foot', t: t, in: a, out: out }); num(x, sn(r[1], 0) + ' tỷ', px + 360, y, { s: 50, w: 700, max: 222, z: 'foot', c: C[tone(r[1])], al: 'right', t: t, in: a, out: out }); }); });
         if (fo.net20) txt(x, 'Cộng 20 phiên: ' + (fo.net20 > 0 ? 'mua' : 'bán') + ' ròng ' + nf(fo.net20) + ' tỷ', CX, 1690, { s: 46, w: 600, c: C.dim, al: 'center', t: t, in: 2.9, out: out });
+        txt(x, BOTH, CX, fo.net20 ? 1762 : 1690, { s: 42, w: 500, c: C.dim, al: 'center', t: t, in: 3.0, out: out });
       },
     };
 

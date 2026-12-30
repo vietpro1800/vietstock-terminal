@@ -1,7 +1,7 @@
 // BẢN TIN ĐỘNG: bộ vẽ chuyển động thuần canvas 2D, không thư viện, không mạng (nạp khi bấm "Xem bản tin", js/motion-player.js).
 //   const f = VST.motionNews.market(d) | VST.motionNews.symbol(d);   // d: xem js/motion-data.js
 //   f.duration (giây), f.marks (mốc đầu từng cảnh), f.draw(ctx, t, { wide, pad })   // cùng t luôn ra cùng hình; canvas cỡ nào cũng được, tỷ lệ 9:16 (dọc) hoặc 16:9 (wide)
-// Ý chính: mỗi chấm là một mã, đi suốt phim và tự xếp lại thành từng hình (dải ngân hà → đồ thị → độ rộng → …).
+// Ý chính: một đám chấm đi suốt phim và tự xếp lại thành từng hình (dải ngân hà → đồ thị → độ rộng → …).
 // Mỗi cảnh = { len, cam(t), dot(i, t, o, r), scene(x, t, P) vẽ dưới lớp tỏa sáng, over(x, t, P) nhãn trên hình, text(x, t) chữ, land }. Giữa hai cảnh, chấm và máy quay trượt từ cảnh trước sang cảnh sau.
 // Mọi tọa độ viết theo khung dọc 1080 × 1920. Khung ngang 1920 × 1080: hình nằm nửa phải, tiêu đề và số ở cột trái. Chữ thuộc một trong ba vùng (o.z, để trống thì tự đoán theo độ cao):
 // 'head' (trên cùng), 'foot' (dưới cùng), 'stage' (nằm trên hình). land = { stage, head, foot } = [hệ số, x, y, x trong khung dọc, y trong khung dọc]: điểm (x, y) khung dọc nằm ở đâu trong khung ngang.
