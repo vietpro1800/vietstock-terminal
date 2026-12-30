@@ -41,7 +41,8 @@
    "+ Báo cáo danh mục theo dõi": "cua_toi:bao_cao_theo_doi",
    "+ Sự kiện doanh nghiệp": "thi_truong:su_kien + ho_so_ma:su_kien",
    "+ Ghi chú mã": "cua_toi:ghi_chu",
-   "+ Thông báo gần đây": "cua_toi:thong_bao"
+   "+ Thông báo gần đây": "cua_toi:thong_bao",
+   "+ Bản tin động (thị trường, một mã)": "ban_tin + ho_so_ma"
   },
   "dashboard": {
    "Danh mục theo dõi": "cua_toi:theo_doi",
@@ -411,6 +412,13 @@
    "market-timing-card",
    "mcp-key",
    "mini-chart",
+   "motion",
+   "motion-data",
+   "motion-market",
+   "motion-music",
+   "motion-open",
+   "motion-player",
+   "motion-symbol",
    "orderbook",
    "palette",
    "pane-max",
