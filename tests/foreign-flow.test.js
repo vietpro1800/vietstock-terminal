@@ -23,6 +23,10 @@ test('Tổng = HSX + UPCoM, HSX gồm HNX; sàn HOSE trống thì phiên đó th
   eq(net('all'), ['2016-12-13 200', '2026-12-23 -330', '2026-12-28 510', '2026-12-29 -600']);
   eq(F.dateOf(F.series(DAYS, 'all')[0].time), '2016-12-13');
 });
+test('ownOf: ô thứ chín là % nước ngoài nắm của HSX, trống hoặc 0 thì không có số, không thành 0%', () => {
+  const l = F.decode([['2026-12-28', 1, 2, null, null, 1, 1, 'f-f', 12.041], ['2026-12-29', 1, 2, null, null, 1, 1, 'v-v', null], ['2026-12-30', 1, 2, null, null, 1, 1, 'v-v', 0], ['2018-08-29', 1, 2, 3, 4, 1, 1, 'fff']]);
+  eq(F.ownOf(l), [{ date: '2026-12-28', own: 12.041 }]); eq(F.ownOf(null), []); eq(I.table({ rows: [['2026-12-28', 1000000, 2000000, null, null, 1000, 0, 'f-f', 12.041]] }).rows[0].length, 12, 'file tải về không đổi');
+});
 test('gaps: phiên thiếu sàn hoặc thiếu hẳn đều được nêu; HNX trống sau 23/12/2026 là đúng', () => {
   eq(F.gaps(DAYS, 'all'), ['2016-12-13', '2018-01-23']); eq(F.gaps(DAYS, 'upcom'), ['2016-12-13', '2026-12-29']);
   eq(F.gaps(DAYS, 'hsx', ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-30'], '2020-01-01'), ['2026-12-22', '2026-12-24']);
@@ -65,5 +69,10 @@ test('schema.sql mục 23: bật RLS, không ai ghi thẳng, hàm nội bộ kh�
   const s = fs.readFileSync(path.join(__dirname, '../supabase/schema.sql'), 'utf8'), m = s.slice(s.indexOf('-- 23. Khối ngoại'));
   ok(m.length > 5000); ok(/alter table public\.foreign_flow enable row level security/.test(m)); ok(/alter table public\.foreign_job enable row level security/.test(m)); ok(/check \(bv \+ sv > 0\)/.test(m)); ok(!/grant (insert|update|delete)/.test(m));
   ['foreign_take(jsonb)', 'foreign_tick()'].forEach((f) => ok(m.includes('revoke execute on function public.' + f + ' from public, anon, authenticated'), f)); ok(/has_page\('overview'\)/.test(m)); ok(/if not public\.is_admin\(\)[\s\S]*foreign_job/.test(m));
+});
+test('schema.sql mục 24 và foreign_own: chỉ đọc theo quyền Tổng quan, lịch nội bộ, lệch bất thường thì không ghi', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../supabase/schema.sql'), 'utf8'), m = s.slice(s.indexOf('-- 24. Lịch thêm'));
+  ok(/alter table public\.foreign_own enable row level security/.test(s) && /revoke all on public\.foreign_own from anon, authenticated/.test(s) && /alter table public\.foreign_own_job enable row level security/.test(m)); ok(!/service_role/.test(m));
+  ok(/revoke execute on function public\.foreign_own_tick\(\) from public, anon, authenticated/.test(m)); ok(/abs\(now_pct - was\) > 1/.test(m)); ok(s.indexOf('create table if not exists public.foreign_own (') < s.indexOf('function public.foreign_history('), 'bảng phải có trước hàm');
 });
 console.log(pass + ' đạt, ' + fail + ' hỏng'); process.exit(fail ? 1 : 0);

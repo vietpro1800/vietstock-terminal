@@ -2355,8 +2355,29 @@ create policy "Tài khoản được mở Tổng quan đọc khối ngoại"
   on public.foreign_flow for select to authenticated
   using ((select public.has_page('overview')));
 
+-- Tỷ lệ nước ngoài nắm của cả sàn, web tự cộng từ từng cổ phiếu (đường % ở nút HSX của thẻ Khối ngoại; cách cộng và các bẫy của nguồn: supabase/functions/vst-own/own.js). Không phải số của sở, của FiinPro.
+-- held = số cổ phiếu nước ngoài nắm, shares = số cổ phiếu niêm yết, n = số mã cộng được. Có từ 30/08/2018 (nguồn VNDirect chỉ có từ đó). HNX ngừng giao dịch sau 23/12/2026, mã sang HOSE nên hai sàn luôn cộng chung lúc hiển thị.
+create table if not exists public.foreign_own (
+  day    date not null check (day >= date '2018-08-30'),
+  ex     text not null check (ex in ('HOSE', 'HNX')),
+  held   bigint not null check (held >= 0),
+  shares bigint not null check (shares > 0),
+  n      int not null,
+  at     timestamptz not null default now(),
+  primary key (day, ex),
+  check (held <= shares)
+);
+create index if not exists foreign_own_at on public.foreign_own (at);
+alter table public.foreign_own enable row level security;
+revoke all on public.foreign_own from anon, authenticated;
+grant select on public.foreign_own to authenticated, service_role;
+drop policy if exists "Tài khoản được mở Tổng quan đọc tỷ lệ nước ngoài nắm" on public.foreign_own;
+create policy "Tài khoản được mở Tổng quan đọc tỷ lệ nước ngoài nắm"
+  on public.foreign_own for select to authenticated
+  using ((select public.has_page('overview')));
+
 -- Các phiên có dòng đổi sau p_after (null = tất cả), cũ → mới: { at, rows: [[ngày, HOSE mua, bán, HNX mua, bán, UPCOM mua, bán, nguồn]] }, triệu đồng, thiếu thì null;
--- nguồn = 3 chữ theo thứ tự sàn, f Fiin, v VNDirect, - thiếu. Trình duyệt giữ bản cũ và chỉ xin phần mới.
+-- nguồn = 3 chữ theo thứ tự sàn, f Fiin, v VNDirect, - thiếu; ô thứ chín = % nước ngoài nắm của HSX gồm HNX (bảng foreign_own bên dưới), null khi chưa có. Trình duyệt giữ bản cũ và chỉ xin phần mới.
 -- Chọn nguồn: giữ Fiin cho thống nhất; chỉ lấy VNDirect khi Fiin không có số hoặc tổng mua + bán của Fiin dưới 75% VNDirect
 -- (đối chiếu 2018–2026: đó đều là phiên Fiin thiếu hẳn một phần, chủ yếu UPCoM 2–6/2022 và phiên 15/09/2022; ngày thường hai nguồn khớp nhau).
 create or replace function public.foreign_history(p_after timestamptz default null)
@@ -2371,19 +2392,21 @@ as $$
       max(bv) filter (where src = 'fiin') fb, max(sv) filter (where src = 'fiin') fs,
       max(bv) filter (where src = 'vnd') vb, max(sv) filter (where src = 'vnd') vs, max(at) at
     from public.foreign_flow
-    where p_after is null or day in (select f.day from public.foreign_flow f where f.at > p_after)
+    where p_after is null or day in (select f.day from public.foreign_flow f where f.at > p_after union select o.day from public.foreign_own o where o.at > p_after)
     group by day, ex
   ), p as (
     select day, ex, at, vb, vs, fb, fs, (fb is not null and (vb is null or (fb + fs) * 4 >= (vb + vs) * 3)) f from d
   ), q as (
     select day, ex, at, round((case when f then fb else vb end) / 1e6) b, round((case when f then fs else vs end) / 1e6) s, case when f then 'f' else 'v' end k from p
+  ), w as (
+    select day, max(at) at, round(sum(held) * 100 / nullif(sum(shares), 0), 3) own from public.foreign_own where ex in ('HOSE', 'HNX') group by day
   ), r as (
-    select day, max(at) at, jsonb_build_array(day,
+    select q.day, greatest(max(q.at), max(w.at)) at, jsonb_build_array(q.day,
       max(b) filter (where ex = 'HOSE'), max(s) filter (where ex = 'HOSE'),
       max(b) filter (where ex = 'HNX'), max(s) filter (where ex = 'HNX'),
       max(b) filter (where ex = 'UPCOM'), max(s) filter (where ex = 'UPCOM'),
-      coalesce(max(k) filter (where ex = 'HOSE'), '-') || coalesce(max(k) filter (where ex = 'HNX'), '-') || coalesce(max(k) filter (where ex = 'UPCOM'), '-')) j
-    from q group by day
+      coalesce(max(k) filter (where ex = 'HOSE'), '-') || coalesce(max(k) filter (where ex = 'HNX'), '-') || coalesce(max(k) filter (where ex = 'UPCOM'), '-'), max(w.own)) j
+    from q left join w on w.day = q.day group by q.day
   )
   select jsonb_build_object('at', max(at), 'rows', coalesce(jsonb_agg(j order by day), '[]'::jsonb)) from r;
 $$;
@@ -2541,3 +2564,75 @@ revoke execute on function public.foreign_info() from public, anon;
 grant execute on function public.foreign_info() to authenticated;
 
 select cron.schedule('foreign-daily', '*/5 9-15 * * 1-5', 'select public.foreign_tick()');
+
+-- 24. Lịch thêm mỗi phiên một dòng vào foreign_own --
+-- day, state = phiên cuối đã cộng và số của từng mã ở phiên đó { mã: [room tối đa, nắm, niêm yết] }; phiên sau cộng tiếp từ đây (mã nguồn ngừng ghi thì giữ tỷ lệ cũ). Bảng trống thì không tự chạy: phải nạp lịch sử trước.
+create table if not exists public.foreign_own_job (
+  id    int primary key default 1 check (id = 1),
+  day   date,
+  state jsonb,
+  req   bigint,
+  ask   date,
+  sent  timestamptz,
+  ok_at timestamptz,
+  fails int not null default 0,
+  note  text
+);
+insert into public.foreign_own_job (id) values (1) on conflict do nothing;
+alter table public.foreign_own_job enable row level security;
+revoke all on public.foreign_own_job from anon, authenticated;
+
+-- 5 phút một lượt 18:00–22:55 ngày thường: đọc trả lời lượt trước rồi hỏi phiên kế tiếp (theo các phiên foreign_flow đã có) → mỗi lượt một phiên, lỡ bao nhiêu phiên cũng tự bù.
+-- Phép tính ở edge function vst-own (gọi bằng mã daily_job_token trong Vault). Tổng lệch bất thường (tỷ lệ đổi quá 1 điểm, số mã hụt quá 5%) thì không ghi.
+create or replace function public.foreign_own_tick()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  j public.foreign_own_job;
+  r record;
+  b jsonb;
+  was numeric; now_pct numeric; was_n int; now_n int;
+  nxt date;
+begin
+  select * into j from public.foreign_own_job where id = 1 for update skip locked;
+  if not found or j.day is null or j.state is null then return; end if;
+  if j.req is not null then
+    select status_code, content, error_msg into r from net._http_response where id = j.req;
+    if found then
+      begin
+        if r.status_code is distinct from 200 then raise exception 'vst-own trả lời %', coalesce(r.status_code::text, r.error_msg, 'quá giờ'); end if;
+        b := r.content::jsonb;
+        if b ? 'wait' then raise exception '%', b ->> 'wait'; end if;
+        select sum(held)::numeric / sum(shares) * 100, sum(n) into was, was_n from public.foreign_own where day = j.day;
+        now_pct := ((b #>> '{r,HOSE,0}')::numeric + (b #>> '{r,HNX,0}')::numeric) / nullif((b #>> '{r,HOSE,1}')::numeric + (b #>> '{r,HNX,1}')::numeric, 0) * 100;
+        now_n := (b #>> '{r,HOSE,2}')::int + (b #>> '{r,HNX,2}')::int;
+        if now_pct is null or abs(now_pct - was) > 1 or now_n < was_n * 0.95 then raise exception 'số phiên % lệch bất thường: % (% mã) so với % (% mã)', j.ask, round(now_pct, 2), now_n, round(was, 2), was_n; end if;
+        insert into public.foreign_own as f (day, ex, held, shares, n)
+          select j.ask, e.key, (e.value ->> 0)::bigint, (e.value ->> 1)::bigint, (e.value ->> 2)::int from jsonb_each(b -> 'r') e where (e.value ->> 1)::bigint > 0
+          on conflict (day, ex) do update set held = excluded.held, shares = excluded.shares, n = excluded.n, at = now();
+        update public.foreign_own_job set req = null, day = j.ask, state = b -> 's', ok_at = now(), fails = 0, note = 'phiên ' || j.ask || ': ' || round(now_pct, 3) || '%, ' || now_n || ' mã' where id = 1 returning * into j;
+      exception when others then
+        update public.foreign_own_job set req = null, fails = fails + 1, note = left(sqlerrm, 200) where id = 1 returning * into j;
+      end;
+    elsif j.sent < now() - interval '4 minutes' then
+      update public.foreign_own_job set req = null, fails = fails + 1, note = 'Không thấy trả lời' where id = 1 returning * into j;
+    else
+      return;
+    end if;
+  end if;
+  select min(day) into nxt from public.foreign_flow where ex = 'HOSE' and src = 'vnd' and day > j.day;
+  if nxt is null or (j.fails > 3 and j.sent > now() - interval '28 minutes') then return; end if;
+  update public.foreign_own_job set sent = now(), ask = nxt, req = net.http_post(
+    url := 'https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-own',
+    body := jsonb_build_object('day', nxt, 'state', j.state),
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-daily-job', (select decrypted_secret from vault.decrypted_secrets where name = 'daily_job_token')),
+    timeout_milliseconds := 60000) where id = 1;
+end;
+$$;
+revoke execute on function public.foreign_own_tick() from public, anon, authenticated;
+
+select cron.schedule('foreign-own', '*/5 11-15 * * 1-5', 'select public.foreign_own_tick()');

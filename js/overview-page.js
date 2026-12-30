@@ -298,7 +298,7 @@ VST.auth.guard().then(function (ctx) {
     openSymbol(b.dataset.symbol);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  const foreignCard = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex') });
+  const foreignCard = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex'), ownBtn: $('ov-foreign-own') });
   const turnCard = new VST.TurnoverCard({ body: $('ov-turn'), seg: $('ov-turn-seg'), id: 'market', defaultRange: '20d',
     onRange: function () { loadTurnover(); } });
   renderHero();

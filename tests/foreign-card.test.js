@@ -12,8 +12,8 @@ const DATES = []; for (let t = Date.parse('2010-12-24'); t <= Date.parse('2026-1
 const DAYS = F.decode({ rows: DATES.filter((d) => d !== '2026-12-17').map((d, i) => [d, 1000 + (i % 7) * 300, 2000, d <= '2026-12-23' ? 100 : null, d <= '2026-12-23' ? 40 : null, 30, 10 + (i % 3) * 20, 'fff']) });
 const BARS = DATES.slice(-300).concat('2026-12-30').map((d) => ({ time: tm(d), close: 1 }));
 const live = { all: { buyVal: 5e11, sellVal: 1e11, buyVol: 1, sellVol: 1, symbols: 300 }, hsx: { buyVal: 4.9e11, sellVal: 1e11, buyVol: 1, sellVol: 1, symbols: 280 }, upcom: { buyVal: 1e10, sellVal: 0, buyVol: 1, sellVol: 0, symbols: 20 } };
-const card = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex') }), box = $('ov-foreign');
-const press = (id, v) => $(id).querySelectorAll('button').find((b) => b.dataset.v === v).click(), bars = () => box.querySelectorAll('.ov-fbars rect'), note = () => box.querySelector('.ov-s-sub').textContent, figs = () => box.querySelectorAll('dt').map((x) => x.textContent);
+const card = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex'), ownBtn: $('ov-foreign-own') }), box = $('ov-foreign');
+const press = (id, v) => $(id).querySelectorAll('button').find((b) => b.dataset.v === v).click(), bars = () => box.querySelectorAll('.ov-fbars rect'), note = () => box.querySelector('.ov-s-sub').textContent, figs = () => box.querySelectorAll('dt').map((x) => x.textContent).filter((x) => x !== 'Nước ngoài nắm');
 
 (async function () {
   await test('mặc định 20 phiên, Tổng: đủ 20 cột, phiên đang chạy là tạm tính, phiên thiếu ghi rõ', () => {
@@ -32,12 +32,21 @@ const press = (id, v) => $(id).querySelectorAll('button').find((b) => b.dataset.
     press('ov-foreign-ex', 'hsx'); ok(/^HSX gồm cả HNX/.test(note()), note());
     press('ov-foreign-ex', 'upcom'); press('ov-foreign-seg', '20d'); ok(/20 mã/.test(note()), note());
     box.dispatch('keydown', { key: 'ArrowLeft' }); const tip = box.querySelector('.ov-ftip'); ok(!tip.hidden && /30\/12\/2026/.test(tip.textContent) && /10,0 tỷ/.test(tip.textContent), tip.textContent);
-    eq(JSON.parse(localStorage.getItem('vst.overview.foreign.v1')), { range: '20d', ex: 'upcom' }); eq(card.rows('all', 20)[19].net, 4e11, 'bản tin luôn lấy Tổng');
+    eq(JSON.parse(localStorage.getItem('vst.overview.foreign.v1')), { range: '20d', ex: 'upcom', own: true }); eq(card.rows('all', 20)[19].net, 4e11, 'bản tin luôn lấy Tổng');
   });
   await test('máy chủ lỗi: 20 phiên vẫn xem được, khung dài nói rõ chưa tải được; chưa có gì thì báo lỗi nguồn', () => {
     press('ov-foreign-ex', 'all'); card.set({ days: DAYS.slice(-20), long: false, bars: BARS, live: null }); eq(bars().length, 20);
     press('ov-foreign-seg', '5y'); ok(/Chưa tải được lịch sử dài/.test(box.textContent)); card.set({ days: DAYS.slice(-20), long: false, loading: true, bars: BARS }); ok(box.querySelector('.skeleton'));
     press('ov-foreign-seg', '20d'); card.set({ days: [], long: false, error: 'Mất mạng.' }); eq(box.textContent, 'Mất mạng.');
+  });
+  await test('thẻ thị trường: đường % chỉ ở nút HSX, ghi rõ web tự cộng; Tổng, UPCoM chỉ chỗ xem chứ không mượn số HSX; ẩn hiện nhớ lại', () => {
+    const btn = $('ov-foreign-own'), days = DAYS.map((d, i) => Object.assign({}, d, { own: d.date >= '2018-08-30' && d.date !== '2026-12-30' ? 12 + i / 1e4 : null })), own = days.filter((d) => d.own), last = own[own.length - 1], line = () => box.querySelectorAll('path.own').length;
+    press('ov-foreign-ex', 'all'); press('ov-foreign-seg', '20d'); card.set({ days, long: true, bars: BARS, live: null });
+    eq(line(), 0); ok(/Nước ngoài nắm.*xem ở nút HSX/.test(box.textContent), box.textContent); press('ov-foreign-ex', 'upcom'); eq(line(), 0); ok(!box.textContent.includes('trục bên phải'));
+    press('ov-foreign-ex', 'hsx'); eq([line(), box.querySelectorAll('.ov-fown-ax span').length], [1, 3]); ok(box.textContent.includes(last.own.toFixed(2).replace('.', ',') + '%') && /của HSX, web tự cộng từ từng cổ phiếu/.test(note()), box.textContent);
+    press('ov-foreign-seg', 'all'); eq((box.querySelector('path.own').getAttribute('d').match(/[ML]/g) || []).length, 34); btn.click(); eq([line(), btn.getAttribute('aria-pressed'), /Nước ngoài nắm/.test(box.textContent)], [0, 'false', false]);
+    eq(JSON.parse(localStorage.getItem('vst.overview.foreign.v1')), { range: 'all', ex: 'hsx', own: false }); btn.click(); eq(line(), 1); ok(!/NaN|undefined/.test(box.innerHTML));
+    press('ov-foreign-seg', '20d'); card.set({ days: DAYS, long: true, bars: BARS, live: null }); eq(line(), 0); ok(/Nước ngoài nắm.*chưa tải được/.test(box.textContent)); press('ov-foreign-ex', 'all');
   });
   await test('bản một mã: cột + đường % trên trục riêng, đứt ở chỗ thiếu; nút ẩn / hiện nhớ lại; khung dài lấy số cuối mỗi cột', () => {
     const all = DATES.filter((d) => d >= '2018-08-30'), days = all.map((d, i) => ({ time: tm(d), date: d, buyVal: 3e9, sellVal: (i % 5) * 1e9, net: 3e9 - (i % 5) * 1e9 }));

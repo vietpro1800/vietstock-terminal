@@ -2,12 +2,14 @@
 // Dùng ở thẻ "Khối ngoại" của Tổng quan (vẽ: js/foreign-card.js), công cụ MCP thi_truong mục khoi_ngoai, nút tải dữ liệu ở Quản trị (js/foreign-export.js).
 // Số do máy chủ giữ (bảng foreign_flow, mục 23 supabase/schema.sql): quá khứ từ file FiinProX, mỗi phiên mới máy chủ tự thêm từ VNDirect.
 //
-// Phiên: { date 'YYYY-MM-DD', HOSE, HNX, UPCOM: [mua, bán] theo đồng, hoặc null khi nguồn không có số }.
+// Phiên: { date 'YYYY-MM-DD', HOSE, HNX, UPCOM: [mua, bán] theo đồng, hoặc null khi nguồn không có số, own: % nước ngoài nắm của HSX gồm HNX hoặc null }.
+// own do web tự cộng từ từng cổ phiếu (bảng foreign_own, supabase/functions/vst-own/own.js), từ 30/08/2018, không phải số của sở.
 // EX: ba cách xem. HSX = HOSE + HNX (299 mã HNX đã sang HOSE từ 28/12/2026, quá khứ cộng gộp cho liền mạch); Tổng = HSX + UPCoM.
 //   HOSE thiếu số → phiên đó thiếu ở Tổng và HSX; HNX, UPCoM thiếu thì tính là không có gì để cộng.
 // decode(json)            → phiên từ hàm SQL foreign_history (triệu đồng), cũ → mới. Nhận cả { rows } lẫn chính mảng rows.
 // merge(days, rows)       → thêm các phiên máy chủ chưa có, lấy từ ForeignSource.getMarket (rows có ex = số từng sàn).
 // series(days, ex)        → [{ time, date, buyVal, sellVal, net }] cũ → mới, bỏ phiên thiếu số.
+// ownOf(days)             → [{ date, own }] cũ → mới, chỉ phiên có số.
 // buckets(rows, rangeId)  → cột của khung: 20 phiên = phiên; 1 năm = tuần; 5 năm = tháng; tất cả = quý. Mỗi cột = tổng các phiên trong đó.
 // gaps(days, ex, phiên)   → các ngày giao dịch không đủ số, để thẻ ghi rõ thay vì coi là 0.
 (function (root) {
@@ -46,7 +48,7 @@
     const l = Array.isArray(json) ? json : json && Array.isArray(json.rows) ? json.rows : [];
     const pair = (b, s) => (b == null || s == null || !(+b || +s) ? null : [+b * 1e6, +s * 1e6]);
     return l.filter((r) => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}$/.test(r[0]))
-      .map((r) => ({ date: r[0], HOSE: pair(r[1], r[2]), HNX: pair(r[3], r[4]), UPCOM: pair(r[5], r[6]) }))
+      .map((r) => ({ date: r[0], HOSE: pair(r[1], r[2]), HNX: pair(r[3], r[4]), UPCOM: pair(r[5], r[6]), own: +r[8] > 0 ? +r[8] : null }))
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
@@ -83,6 +85,8 @@
     });
     return out;
   }
+
+  function ownOf(days) { return (days || []).filter((d) => d.own > 0).map((d) => ({ date: d.date, own: d.own })); }
 
   // Gộp các phiên theo tuần / tháng / quý / năm: [{ key, from, to, n, buyVal, sellVal, net, live? }].
   function group(rows, bucket) {
@@ -139,7 +143,7 @@
   }
 
   VST.foreignFlow = {
-    EX: EX, RANGES: RANGES, UNIT: UNIT, BOARDS: BOARDS, range: range, decode: decode, merge: merge, pick: pick, series: series, group: group, gaps: gaps, buckets: buckets, total: total,
+    EX: EX, RANGES: RANGES, UNIT: UNIT, BOARDS: BOARDS, range: range, decode: decode, merge: merge, pick: pick, series: series, ownOf: ownOf, group: group, gaps: gaps, buckets: buckets, total: total,
     nameOf: nameOf, dateOf: dateOf,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

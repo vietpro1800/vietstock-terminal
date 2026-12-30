@@ -4,8 +4,8 @@
 //   { day, state } → thêm một phiên | { syms, to } → cả lịch sử của một nhóm mã (nạp lần đầu)
 // Hai file ghim theo mã commit REV: sửa thì đẩy lên GitHub, đổi REV rồi triển khai lại với --no-verify-jwt. Kiểm thử: node tests/own-market.test.js
 import './shim.ts';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/REV/js/foreign-own.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/REV/supabase/functions/vst-own/own.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/99f47c7b0ce28a4879b95e983d6d75664758aca5/js/foreign-own.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/99f47c7b0ce28a4879b95e983d6d75664758aca5/supabase/functions/vst-own/own.js';
 
 const O = (globalThis as any).VST.ownMarket;
 const BASE = Deno.env.get('SUPABASE_URL') || '', ANON = Deno.env.get('SUPABASE_ANON_KEY') || '', DAY = /^\d{4}-\d{2}-\d{2}$/;
