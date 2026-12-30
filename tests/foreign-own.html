@@ -12,10 +12,7 @@
 </head>
 <body>
   <pre id="out">Đang đo…</pre>
-  <script src="../js/config.js"></script>
-  <script src="../js/exchanges.js"></script>
-  <script src="../js/foreign-own.js"></script>
-  <script src="../js/data.js"></script>
+  <script>['config', 'exchanges', 'foreign-own', 'data'].forEach((f) => document.write('<script src="../js/' + f + '.js?r=' + Date.now() + '"><\/script>'));</script>
   <script>
     (async function () {
       const q = new URLSearchParams(location.search), out = document.getElementById('out'), by = +q.get('by') || 6, jump = +q.get('jump') || 0, src = new VST.ForeignSource(), lines = [];

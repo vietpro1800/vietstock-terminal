@@ -124,16 +124,26 @@
     return g.length ? g.reduce((a, b) => (b.n > a.n ? b : a)).v : null;
   }
 
+  // Hai đoạn liền nhau mà số nắm giữ đổi đúng theo tỷ lệ của room tối đa = cổ phiếu thưởng, chia tách mới về (room và nắm giữ cùng nhân lên), không phải nới room.
+  function split(s, t) {
+    if (!(s.total > 0) || !(t.total > 0) || !(s.rows[s.rows.length - 1].held > 0)) return 0;
+    const rT = t.total / s.total, rH = t.rows[0].held / s.rows[s.rows.length - 1].held;
+    return Math.abs(rT - 1) > 0.01 && Math.abs(rH / rT - 1) < 0.25 * Math.abs(rT - 1) ? rT : 0;
+  }
+
   function build(recs, shares) {
-    const out = [];
-    let prev = null;
-    segments(held(recs)).forEach(function (s) {
-      let n = sharesOf(s, shares || {}) || (prev && prev.total === s.total ? prev.n : null);
+    const out = [], g = segments(held(recs)), std = (s, n) => { const cap = s.total / n * 100, x = [20, 30, 49, 100].find((k) => cap > k * 1.0005 && cap < k * 1.06); return x ? s.total / x * 100 : n; };
+    // Đi từ mới về cũ: qua một lần chia tách thì suy số cổ phiếu từ đoạn sau, vì đoạn ngắn ngay trước đó có khi nằm trọn sau ngày không hưởng quyền (VNM 9/2018, ACB 8/2019).
+    for (let i = g.length - 1; i >= 0; i--) {
+      const s = g[i], t = g[i + 1], r = t && t.n ? split(s, t) : 0;
+      let n = r ? t.n / r : sharesOf(s, shares || {});
+      if (n && s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
+      s.n = n ? std(s, n) : null;
+    }
+    g.forEach(function (s, i) {
+      const n = s.n || (i && g[i - 1].total === s.total ? g[i - 1].n : null);
       if (!n) return;
-      if (s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
-      const cap = s.total / n * 100, std = [20, 30, 49, 100].find((x) => cap > x * 1.0005 && cap < x * 1.06);
-      if (std) n = s.total / std * 100;
-      prev = { total: s.total, n: n };
+      s.n = n;
       s.rows.forEach(function (o) { const own = o.held / n * 100; if (own <= 100.001) out.push({ date: o.date, own: own, limit: s.total > 0 ? s.total / n * 100 : null }); });
     });
     return out;
