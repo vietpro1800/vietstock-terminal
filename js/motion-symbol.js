@@ -86,8 +86,8 @@
     };
 
     // 2. Khối lượng 21 phiên, cột cuối là hôm nay
-    const L = d.bars.slice(-21), m2 = L.length, v2 = split(L.map((b) => b.v)), share = d.share > 0 && d.share < 1 ? d.share : 1; // share: phần khối lượng cả phiên thường đã khớp tới giờ này (đang trong phiên)
-    const avg = L.slice(0, -1).reduce((a, b) => a + b.v, 0) / Math.max(1, m2 - 1) * share, ratio = avg > 0 ? last.v / avg : 0, dv = L.reduce((a, b) => a + b.v, 0) / N, hh = Math.min(13.4, 640 / (most(v2) / 3));
+    const L = d.bars.slice(-21), m2 = L.length, share = d.share > 0 && d.share < 1 ? d.share : 1, V2 = L.map((b, i) => (i < m2 - 1 ? b.v * share : b.v)), v2 = split(V2); // share: phần khối lượng cả phiên thường đã khớp tới giờ này (đang trong phiên), các cột phiên trước cũng quy về cùng giờ
+    const avg = L.slice(0, -1).reduce((a, b) => a + b.v, 0) / Math.max(1, m2 - 1) * share, ratio = avg > 0 ? last.v / avg : 0, dv = V2.reduce((a, v) => a + v, 0) / N, hh = Math.min(13.4, 640 / (most(v2) / 3));
     const cx2 = (c) => 440 - (m2 - 1 - c) * 44, y2 = 540, yAvg = y2 - avg / dv / 3 * hh, rise = (c, t) => E.out(sg(t, 0.4 + c * 0.045, 1.2 + c * 0.045)), pre = (m2 - 1) + ' phiên trước' + (share < 1 ? ', cùng giờ' : '');
     const s2 = m2 < 6 || !(avg > 0) || !(last.v > 0) ? null : {
       id: 'volume', len: 4.6, land: { stage: [0.98, 1390, 560, CX, 1190] }, mood: '#0e7490',
@@ -139,7 +139,7 @@
       cam: (t) => ({ yaw: mix(-0.42, 0.12, on(t, 0, 4.4, E.ss)), pitch: 0.05, y: 0 }),
       dot: function (i, t, o, r) { const c = findIn(v4, i), k = i - v4[c], u = days[c] > 0, e = E.out(sg(t, 0.4 + c * 0.05, 1.3 + c * 0.05)), hot = c >= n4 - run; o.x = x4(c) + (k % 4 - 1.5) * 8.4; o.y = 230 + (u ? -1 : 1) * (12 + Math.floor(k / 4) * sc * e); o.z = ((k * 5) % 4 - 1.5) * 9; o.r = 3.7; o.c = u ? 'up' : 'down'; o.a = hot ? 1 : mix(0.8, 0.42, on(t, 1.8, 2.4)); o.d = c / n4; },
       scene: function (x, t, P, a) { const p = P(x4(n4 - run / 2), 130, 0); x.globalCompositeOperation = 'lighter'; glow(x, p.x, p.y, 380, C[tone(fo.net)], 0.28 * a * on(t, 1.8, 2.5)); x.globalCompositeOperation = 'source-over'; },
-      over: function (x, t, P, a) { if (run < 2) return; const k = on(t, 1.9, 2.5), y = 450, l = P(x4(n4 - run) - 18, y, 0), r = P(x4(n4 - 1) + 18, y, 0), m = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }; path(x, [{ x: mix(m.x, l.x, k), y: mix(m.y, l.y, k) }, { x: mix(m.x, r.x, k), y: mix(m.y, r.y, k) }], C[tone(fo.net)], 5, k * a); x.globalAlpha = k * a; font(x, 48, 700); x.textAlign = 'center'; x.fillStyle = C.text; const s = run + ' phiên liên tiếp'; x.fillText(s, Math.min(m.x, W - 40 - x.measureText(s).width / 2), m.y + 64); x.globalAlpha = 1; },
+      over: function (x, t, P, a) { if (run < 2) return; const k = on(t, 1.9, 2.5), y = 450, l = P(x4(n4 - run) - 18, y, 0), r = P(x4(n4 - 1) + 18, y, 0), m = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }; path(x, [{ x: mix(m.x, l.x, k), y: mix(m.y, l.y, k) }, { x: mix(m.x, r.x, k), y: mix(m.y, r.y, k) }], C[tone(fo.net)], 5, k * a); x.globalAlpha = k * a; font(x, 48, 700); x.textAlign = 'center'; const s = run + ' phiên liên tiếp', w = x.measureText(s).width, sx = Math.min(m.x, W - 54 - w / 2); rr(x, sx - w / 2 - 16, m.y + 18, w + 32, 64, 16); x.fillStyle = 'rgba(2,6,12,0.8)'; x.fill(); x.fillStyle = C.text; x.fillText(s, sx, m.y + 64); x.globalAlpha = 1; },
       text: function (x, t) {
         const out = this.len - 0.3;
         txt(x, 'Khối ngoại ' + nm, 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: out, max: 920 }); num(x, fo.net ? ty(fo.net * Math.max(1e-6, on(t, 0.8, 2.0)), true) : '0 đồng', 80, 490, { s: 150, max: 900, c: C[tone(fo.net)], t: t, in: 0.7, out: out }); txt(x, (d.live ? 'tạm tính, ' : '') + 'phiên ' + dm(d.date), 84, 566, { s: 48, w: 500, t: t, in: 1.0, out: out });

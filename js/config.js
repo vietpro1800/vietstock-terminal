@@ -229,7 +229,7 @@ VST.config = {
   // Trang Tổng quan (overview.html, js/overview-page.js): thẻ bento chỉ số, top tăng/giảm VN30, danh mục theo dõi,
   // tín hiệu mới (chiến lược đang bật ở trang Cảnh báo), danh mục giả lập, lối tắt các trang.
   overview: {
-    motion: false, // nút bản tin động (js/motion-open.js)
+    motion: true, // nút "Xem bản tin" động (js/motion-open.js); false = ẩn cả hai nút
     days: 120,          // nến ngày cho đường giá nhỏ của chỉ số / mã
     sparkDays: 60,      // số phiên vẽ trên đường giá nhỏ
     group: 'VN30',      // rổ VN30 (id trong VST.config.priceboard.groups): hàng VN30 ở Độ rộng, tác động VN30, Radar

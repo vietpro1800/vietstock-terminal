@@ -102,7 +102,8 @@
     return tot * k;
   }
   // Số: mọi chữ số cùng bề rộng để số đang chạy không rung.
-  function numW(x, s) { let dw = 0; for (let i = 0; i < 10; i++) dw = Math.max(dw, x.measureText(String(i)).width); return { dw: dw, w: s.split('').reduce((a, ch) => a + (/\d/.test(ch) ? dw : x.measureText(ch).width), 0) }; }
+  // Ô chữ số gần đều nhau (đủ để số đang đếm không giật) nhưng số 1 không bị hở hai bên.
+  function numW(x, s) { let dw = 0; for (let i = 0; i < 10; i++) dw = Math.max(dw, x.measureText(String(i)).width); return { dw: dw, w: s.split('').reduce((a, ch) => { const w = x.measureText(ch).width; return a + (/\d/.test(ch) ? w + (dw - w) * 0.35 : w); }, 0) }; }
   function num(x, s, px, py, o) {
     const t = o.t, a = o.in || 0, ex = o.out == null ? 0 : on(t, o.out, o.out + 0.28, E.ss);
     if (t < a || ex >= 1) return 0;
@@ -111,7 +112,7 @@
     x.save(); put(x, V[zn]); x.translate(sd[0], py - ex * 36); x.scale(z, z);
     x.globalAlpha = (o.a == null ? 1 : o.a) * (1 - ex) * cl(e * 1.4); x.fillStyle = o.c || C.text; x.textAlign = 'left';
     let q = sd[1] === 'center' ? -m.w / 2 : sd[1] === 'right' ? -m.w : 0;
-    s.split('').forEach(function (ch) { const w = x.measureText(ch).width, d = /\d/.test(ch); x.fillText(ch, q + (d ? (m.dw - w) / 2 : 0), 0); q += d ? m.dw : w; });
+    s.split('').forEach(function (ch) { const w = x.measureText(ch).width, g = /\d/.test(ch) ? (m.dw - w) * 0.35 : 0; x.fillText(ch, q + g / 2, 0); q += w + g; });
     x.restore();
     return o.max ? Math.min(o.max, m.w) : m.w;
   }
@@ -258,7 +259,7 @@
 
   function gauge(fg, N, title, foot) {
     const cy = 130, rings = 7, per = Math.ceil(N / rings);
-    const val = (t) => { const p = sg(t, 0.9, 2.5); return fg.value * (p >= 1 ? 1 : 1 - Math.pow(1 - p, 3) * Math.cos(p * 7)); };
+    const val = (t) => { const p = sg(t, 0.9, 2.5); return Math.min(100, fg.value * (p >= 1 ? 1 : 1 - Math.pow(1 - p, 3) * Math.cos(p * 7))); }; // kim nảy nhẹ quanh số thật
     const past = [['Tháng trước', fg.month], ['Tuần trước', fg.week], ['Phiên trước', fg.prev], ['Phiên này', fg.value]].filter((r) => r[1] != null), np = past.length;
     return {
       id: 'fg', len: 4.8, mood: C[zoneCol(fg.value)], land: { stage: [1.12, 1390, 560, CX, 930], foot: [0.82, 100, 900, 108, 1640] },
@@ -276,7 +277,7 @@
       text: function (x, t) {
         const out = this.len - 0.3;
         txt(x, title, CX, 330, { s: 66, w: 800, al: 'center', z: 'head', t: t, in: 0.35, out: out, max: 940 });
-        num(x, nf(Math.max(0, val(t)), 0), CX, 1075, { s: 210, al: 'center', t: t, in: 0.6, out: out });
+        num(x, nf(fg.value * E.out(sg(t, 0.9, 1.9)), 0), CX, 1075, { s: 210, al: 'center', t: t, in: 0.6, out: out });
         txt(x, fg.label, CX, 1175, { s: 64, w: 700, c: C[zoneCol(fg.value)], al: 'center', t: t, in: 2.1, out: out });
         if (np > 1) past.forEach(function (r, i) {
           const last = i === np - 1, px = CX + (i - (np - 1) / 2) * 248, a = 2.4 + i * 0.14, e = on(t, a, a + 0.7, E.out), h = Math.max(16, 250 * r[1] / 100 * e), ex = 1 - on(t, out, out + 0.28);
