@@ -39,6 +39,32 @@ const press = (id, v) => $(id).querySelectorAll('button').find((b) => b.dataset.
     press('ov-foreign-seg', '5y'); ok(/Chưa tải được lịch sử dài/.test(box.textContent)); card.set({ days: DAYS.slice(-20), long: false, loading: true, bars: BARS }); ok(box.querySelector('.skeleton'));
     press('ov-foreign-seg', '20d'); card.set({ days: [], long: false, error: 'Mất mạng.' }); eq(box.textContent, 'Mất mạng.');
   });
+  await test('bản một mã: cột + đường % trên trục riêng, đứt ở chỗ thiếu; nút ẩn / hiện nhớ lại; khung dài lấy số cuối mỗi cột', () => {
+    const all = DATES.filter((d) => d >= '2018-08-30'), days = all.map((d, i) => ({ time: tm(d), date: d, buyVal: 3e9, sellVal: (i % 5) * 1e9, net: 3e9 - (i % 5) * 1e9 }));
+    const own = all.filter((d) => d !== '2026-12-22').map((d, i) => ({ date: d, own: 20 + i / 1000, limit: 49 })), sb = $('ov-s-foreignbody'), btn = $('ov-s-foreignown'), last = own[own.length - 1].own;
+    const mk = () => new VST.ForeignCard({ body: sb, seg: $('ov-s-foreignseg'), ownBtn: btn, symbol: true }), c = mk(), t = (sel) => sb.querySelectorAll(sel);
+    c.set({ idle: '<p class="dim">Không áp dụng</p>' }); eq(sb.textContent, 'Không áp dụng');
+    c.set({ days, long: true, bars: BARS.slice(0, -1), live: null, own: null, foot: '<p class="ov-room">Room</p>' }); ok(/đang tải/.test(sb.textContent) && !t('path').length && t('.ov-room').length === 1);
+    c.set({ days, long: true, bars: BARS.slice(0, -1), live: null, own }); eq(t('.ov-fbars rect').length, 20);
+    eq((t('path.own')[0].getAttribute('d').match(/M/g) || []).length, 2, 'đứt một chỗ'); eq(t('.ov-fown-ax span').length, 3); ok(sb.textContent.includes(last.toFixed(2).replace('.', ',') + '%'), sb.textContent); ok(/đứt ở chỗ nguồn không có số/.test(sb.textContent));
+    sb.dispatch('keydown', { key: 'ArrowLeft' }); ok(/29\/12\/2026.*NN nắm/.test(t('.ov-ftip')[0].textContent), t('.ov-ftip')[0].textContent);
+    btn.click(); eq([btn.getAttribute('aria-pressed'), t('path').length, /Nước ngoài nắm|NN nắm|trục bên phải/.test(sb.textContent)], ['false', 0, false]);
+    press('ov-s-foreignseg', '5y'); eq(t('.ov-fbars rect').length, 60); eq(JSON.parse(localStorage.getItem('vst.overview.foreignsym.v1')), { range: '5y', own: false }); eq(JSON.parse(localStorage.getItem('vst.overview.foreign.v1')).range, '20d', 'thẻ thị trường không đổi');
+    btn.click(); eq((t('path.own')[0].getAttribute('d').match(/[ML]/g) || []).length, 60); press('ov-s-foreignseg', 'all'); eq(t('.ov-fbars rect').length, 34); ok(/Từ 08\/2018/.test(sb.textContent), sb.textContent); ok(!/NaN|undefined/.test(sb.innerHTML));
+    c.set({ days, long: true, bars: BARS.slice(0, -1), live: null, own: 'fail' }); ok(/chưa tải được/.test(sb.textContent)); c.set({ days, long: true, bars: [], live: null, own: [] }); ok(/nguồn không có số/.test(sb.textContent));
+  });
+  await test('Tổng quan mã: có lịch sử dài rồi tới %, lỗi phần nào báo phần đó, đổi mã giữa chừng thì bỏ kết quả cũ, chỉ số thì ẩn nút', async () => {
+    if (!VST.SymbolOverview) { VST.config = VST.config || {}; require(path.join(root, 'js', 'overview-symbol.js')); }
+    const P = VST.SymbolOverview.prototype, sb = $('ov-s-foreignbody'), wait = () => new Promise((r) => setTimeout(r, 5)), all = DATES.filter((d) => d >= '2024-01-02'), row = (d) => ({ time: tm(d), date: d, buyVal: 2e9, sellVal: 1e9, net: 1e9, totalRoom: 490, currentRoom: 200 });
+    const src = { getLong: async () => ({ rows: all.filter((d) => d !== '2026-12-10').map(row), days: all, recs: [] }), getOwnership: async () => all.map((d) => ({ date: d, own: 21.5, limit: 49 })), getHistory: async () => ({ source: 'x', rows: all.slice(-20).map(row) }) };
+    const v = Object.create(P); Object.assign(v, { o: { foreign: src }, token: 1, symbol: 'HPG', bars: BARS.slice(0, -1), fKept: {}, fOwn: null, rt: null, turn: null, kind: () => (v.symbol === 'VNINDEX' ? 'index' : 'stock'), renderFlow() {}, retryForeign() { v.tries = (v.tries || 0) + 1; } });
+    v.fCard = new VST.ForeignCard({ body: sb, seg: $('ov-s-foreignseg'), ownBtn: $('ov-s-foreignown'), symbol: true });
+    v.renderForeign(); ok(sb.querySelector('.skeleton')); await v.loadForeign(1); await wait();
+    ok(/21,50%/.test(sb.textContent) && /Room NN còn/.test(sb.textContent) && /NN nắm 21,50% \/ tối đa 49%/.test(sb.textContent), sb.textContent); press('ov-s-foreignseg', '1y'); ok(/1 tuần/.test(sb.textContent)); ok(!/không đủ số/.test(sb.textContent), sb.textContent);
+    src.getOwnership = async () => { throw new Error('x'); }; Object.assign(v, { fKept: {}, fLong: undefined, fOwn: null, fSeries: null }); await v.loadForeign(1); await wait(); ok(/chưa tải được/.test(sb.textContent) && sb.querySelectorAll('.ov-fbars rect').length > 40); eq(v.tries, 1);
+    Object.assign(v, { fKept: {}, fLong: undefined, fOwn: null, symbol: 'VNINDEX' }); await v.loadForeign(1); ok(/Không áp dụng/.test(sb.textContent) && $('ov-s-foreignctl').hidden);
+    const p = (v.symbol = 'VCB', v.loadForeign(1)); v.token = 2; await p; await wait(); ok(/Không áp dụng/.test(sb.textContent));
+  });
   await test('Quản trị: bấm tải → file Excel đủ phiên, đúng tên; lỗi thì báo; không còn nút nạp; máy chủ chưa có hàm thì ẩn nút', async () => {
     G.document = A.document; const el = A.document.getElementById('foreign-export'), wait = () => new Promise((r) => setTimeout(r, 20));
     let sheet = null, names = [], saved = 0;

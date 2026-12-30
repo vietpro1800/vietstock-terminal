@@ -6089,6 +6089,26 @@ kbd {
 .ov-turn:focus-visible { box-shadow: var(--ring); }
 .ov-turn-tile .ov-head, .ov-s-turn .ov-head, .ov-foreign-tile .ov-head { flex-wrap: wrap; gap: 6px; }
 .ov-foreign-tile .ov-seg { max-width: 100%; }
+/* Bản một mã: đường % nước ngoài nắm trên trục riêng bên phải, nút ẩn / hiện. */
+.ov-s-foreign .ov-head { flex-wrap: wrap; gap: 6px; }
+.ov-fctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.ov-fctl[hidden] { display: none; }
+.ov-fctl .ov-seg { max-width: 100%; }
+.ov-fown-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none;
+  color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ov-fown-btn.active { background: var(--bg-active); border-color: var(--border-strong); color: var(--text); }
+.ov-fown-key { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--accent); vertical-align: middle; }
+.ov-fown-btn:not(.active) .ov-fown-key { background: var(--text-dim); opacity: .6; }
+.ov-fown-row .ov-fown-key { margin-right: 6px; }
+.ov-fwrap { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.ov-fwrap.has-own { padding-right: 46px; }
+.ov-fwrap.has-own .ov-fchart { min-height: 150px; }
+.ov-fown-ax span { position: absolute; left: calc(100% + 6px); transform: translateY(-50%); color: var(--accent); font-size: var(--fs-xs); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ov-fbars path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.ov-fbars path.own { stroke: var(--accent); stroke-width: 2; }
+.ov-fbars path.own-bg { stroke: var(--bg-panel); stroke-width: 4; opacity: .7; }
+.ov-fbars path.own-dot { stroke: var(--accent); stroke-width: 5; }
+.ov-ftip b.own { color: var(--accent); }
 .ov-faxis { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .ov-tbars { display: block; width: 100%; flex: 1 1 120px; min-height: 110px; }
 .ov-tbars rect.bar { fill: var(--accent); opacity: .45; }
