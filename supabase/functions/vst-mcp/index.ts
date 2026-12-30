@@ -2,5 +2,5 @@
 //   all.js = số liệu và công cụ (kèm các file js/ của web), server.ts = HTTP, giao thức MCP, kiểm mã bí mật, đường đọc cơ sở dữ liệu.
 // Sửa bất kỳ tệp nào trong đó: đẩy lên GitHub, đổi REV ở cả hai dòng, triển khai lại với --no-verify-jwt (server.ts tự kiểm mã). Kiểm thử: node tests/mcp-fn.test.js
 import './shim.ts';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/4ed24902f941241674fdaab99437e24db3157f1f/supabase/functions/vst-mcp/all.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/4ed24902f941241674fdaab99437e24db3157f1f/supabase/functions/vst-mcp/server.ts';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/e49a255ff3d373c29ef13ac2091ea365c168b2e3/supabase/functions/vst-mcp/all.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/e49a255ff3d373c29ef13ac2091ea365c168b2e3/supabase/functions/vst-mcp/server.ts';

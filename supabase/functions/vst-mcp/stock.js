@@ -99,6 +99,7 @@
     const own = x.own || [], z = own[own.length - 1], by = {}, res = o || {}; own.forEach(function (r) { by[r.date] = r.own; });
     if (!own.length) miss.push('% nước ngoài nắm của ' + s + ' từng phiên'); else {
       res.nuoc_ngoai_nam = { ngay: z.date, pct: rnd(z.own), toi_da_pct: rnd(z.limit, 1), co_so_tu: own[0].date, cach_tinh: '(room tối đa − room còn lại) / số cổ phiếu niêm yết lúc đó; ngày nguồn hỏng thì để trống' };
+      if (res.room && res.room.ngay === z.date) { res.room.nuoc_ngoai_dang_nam_pct = rnd(z.own); res.room.toi_da_pct = rnd(z.limit, 1); } // cùng một số với đường %
       (res.tung_phien || []).forEach(function (r) { r.nuoc_ngoai_nam_pct = by[r.ngay] == null ? null : rnd(by[r.ngay]); });
     }
     if (rid === '20d') { res.lich_su_dai = 'thêm khung 1n (từng tuần), 5n (từng tháng) hoặc tat_ca (từng quý, từng năm, từ 2018)'; return res; }
