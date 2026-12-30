@@ -78,5 +78,16 @@ const runner = (src, db, more) => new P.Runner(Object.assign({ source: src, db: 
     eq(keys(P.view(st({ done: 500 }))), ['go', 'save', 'new']); eq(keys(P.view(st({ done: 2000 }))), ['save', 'new', 'drop']);
     const g = P.guide({ day: '2026-12-30', end: END }, 1900); P.HEAD.slice(1).forEach((h) => ok(g.includes(h), h)); ok(!/undefined|NaN/.test(g));
   });
+  await test('khối ở trang Quản trị thật: bấm tải, tiến độ, tự lưu file; tạm dừng; xóa bản tạm; lỗi ghi rõ', async () => {
+    const A = require('./mini-dom')(fs.readFileSync(path.join(root, 'admin.html'), 'utf8')); G.document = A.document; const el = A.document.getElementById('price-archive'); ok(el);
+    const saved = [], U = URL.createObjectURL; URL.createObjectURL = (b) => { saved.push(b.size); return 'blob:x'; }; URL.revokeObjectURL = () => {}; G.confirm = () => true; const T = G.setTimeout; G.setTimeout = (f, ms) => { const h = T(f, ms); if (ms > 60000 && h.unref) h.unref(); return h; };
+    const keys = () => el.querySelectorAll('button').map((b) => b.dataset.a), until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise((r) => T(r, 5)); ok(f(), el.textContent); }, press = (k) => el.querySelectorAll('button').find((b) => b.dataset.a === k).click();
+    const slow = { wait: () => new Promise((r) => T(r, 2)) }, db = mem();
+    await P.mount(el, Object.assign({ source: source(), db, only: ALL, now: () => NOW }, slow)); eq(keys(), ['go']); press('go'); await until(() => /Đang tải \d \/ 8 mã/.test(el.textContent)); eq(keys(), ['pause']);
+    await until(() => saved.length === 1 && /Đã lưu gia-tu-ngay-len-san_2026-12-29\.zip/.test(el.textContent)); eq(keys(), ['save', 'new', 'drop']); ok(/2 mã thiếu/.test(el.textContent), el.textContent);
+    press('new'); await until(() => /Đang tải [1-7] \/ 8/.test(el.textContent)); press('pause'); await until(() => keys().includes('go')); ok(/Đang tải dở \d \/ 8 mã/.test(el.textContent)); eq(saved.length, 1);
+    press('new'); await until(() => saved.length === 2); press('drop'); await until(() => /Đã xóa bản tạm/.test(el.textContent)); eq([keys(), Object.keys(db.m)], [['go'], []]);
+    await P.mount(el, Object.assign({ source: source({ old: () => net('http', 403) }), db: mem(), only: ALL, now: () => NOW }, slow)).then(() => 0); ok(!/undefined|NaN/.test(el.innerHTML)); URL.createObjectURL = U; G.setTimeout = T;
+  });
   console.log(pass + ' đạt, ' + fail + ' lỗi'); process.exit(fail ? 1 : 0);
 })();
