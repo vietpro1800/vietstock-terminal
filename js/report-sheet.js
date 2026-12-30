@@ -161,22 +161,27 @@ window.VST = window.VST || {};
     }
 
     // Xuất Word: nạp thư viện docx (lần đầu), chuyển báo cáo đang hiển thị sang .docx (js/report-docx.js) rồi tải về.
+    // Thư viện nằm ở máy chủ khác (jsDelivr), có lúc trượt một lượt: tự thử lại 2 lần rồi mới báo lỗi; lỗi thì lần bấm sau nạp lại từ đầu.
     let docxPromise = null;
-    function loadDocx() {
-      if (window.docx && window.docx.Document) return Promise.resolve();
-      if (docxPromise) return docxPromise;
-      docxPromise = new Promise(function (resolve, reject) {
+    function loadDocxOnce() {
+      return new Promise(function (resolve, reject) {
         const s = document.createElement('script');
         s.src = cfg.docxUrl;
         s.async = true;
-        s.onload = function () { window.docx && window.docx.Document ? resolve() : reject(new Error('Thư viện tạo file Word nạp không đúng.')); };
-        s.onerror = function () {
-          docxPromise = null;
-          s.remove();
-          reject(new Error('Không tải được thư viện tạo file Word. Kiểm tra kết nối mạng rồi thử lại.'));
-        };
+        s.onload = function () { if (window.docx && window.docx.Document) resolve(); else { s.remove(); reject(new Error('Thư viện tạo file Word nạp không đúng.')); } };
+        s.onerror = function () { s.remove(); reject(new Error('Không tải được thư viện tạo file Word. Kiểm tra kết nối mạng rồi thử lại.')); };
         document.head.appendChild(s);
       });
+    }
+    function loadDocx() {
+      if (window.docx && window.docx.Document) return Promise.resolve();
+      if (docxPromise) return docxPromise;
+      const again = (left) => loadDocxOnce().catch(function (err) {
+        if (!left) throw err;
+        return new Promise(function (ok) { setTimeout(ok, 700); }).then(() => again(left - 1));
+      });
+      docxPromise = again(2);
+      docxPromise.catch(function () { docxPromise = null; });
       return docxPromise;
     }
     async function exportDocx() {
