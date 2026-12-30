@@ -1,4 +1,4 @@
-// Kiểm thử báo cáo thị trường 1 trang (js/market-report.js). Chạy: `node tests/market-report.test.js`.
+// Kiểm thử số liệu báo cáo thị trường (js/market-report.js, công cụ ban_tin của MCP). Chạy: `node tests/market-report.test.js`.
 globalThis.window = globalThis;
 const assert = require('assert');
 ['bulletin', 'breadth-adv', 'market-timing', 'market-health', 'rs-rating', 'market-report'].forEach((f) => require('../js/' + f + '.js'));
@@ -16,15 +16,15 @@ const bul = { date: dates[D - 1], live: false, bars: bars, indices: [{ name: 'VN
   breadth: { hose: { up: 200, down: 100, flat: 50, ceil: 5, floor: 1 }, hnx: { up: 80, down: 60, flat: 40, ceil: 3, floor: 2 }, upcom: { up: 120, down: 90, flat: 80, ceil: 8, floor: 4 } }, value: { today: 25e12, prev: 20e12, avg20: 21e12 },
   impact: { up: [{ symbol: 'VIC', points: 3.2 }], down: [{ symbol: 'HPG', points: -0.4 }] }, sectors: ['A', 'B', 'C', 'D', 'E'].map((s, i) => ({ sector: s, pct: 2 - i, value: 1e12 })),
   foreign: { net: -350e9, buy: 2e12, sell: 2.35e12, streak: -4, top: { buy: [{ symbol: 'FPT', net: 120e9 }], sell: [{ symbol: 'SSI', net: -200e9 }] } } };
-const bad = /undefined|NaN|Infinity|null|\[object/;
-test('đủ số liệu: có mọi khối, không có giá trị hỏng', () => {
-  const h = R.render(R.build({ bul: bul, timing: timing, health: VST.marketHealth.build({ index: bars, series: VST.breadthAdv.series(VST.breadthAdv.counts(store), 'all', { hl: 250 }), timing: timing }), rs: VST.rsRating.build(store, { info: info }), created: Date.parse(dates[D - 1]) / 1000 }), { logo: 'x.png' });
-  assert.ok(!bad.test(h), (h.match(/.{50}(undefined|NaN|Infinity|null|\[object).{20}/) || [])[0]);
-  ['Báo cáo thị trường', 'Nhiệt kế thị trường', 'Độ rộng thị trường', 'Ngành tăng và giảm mạnh', 'Tác động VN-Index', 'bán ròng 350 tỷ', 'Mã khỏe nhất theo RS', 'mr-bg'].forEach((x) => assert.ok(h.includes(x), x));
+test('đủ số liệu: có bản tin, mã và ngành khỏe nhất theo RS', () => {
+  const x = R.build({ bul: bul, timing: timing, health: null, rs: VST.rsRating.build(store, { info: info }) });
+  assert.ok(x.b.headline && x.b.blocks.length > 2);
+  assert.strictEqual(new Date(x.date * 1000).toISOString().slice(0, 10), bul.date);
+  assert.ok(x.rsTop.length === 8 && x.rsTop.every((y) => y.rs >= 1 && y.rs <= 99) && x.rsSec.length === 4);
 });
-test('chỉ có chỉ số: bỏ khối thiếu, không đoán', () => {
-  const h = R.render(R.build({ bul: { date: bul.date, indices: bul.indices, bars: bars } }));
-  assert.ok(!bad.test(h) && !h.includes('Nhiệt kế') && !h.includes('Độ rộng thị trường') && !h.includes('Khối ngoại') && !h.includes('theo RS') && !h.includes('RS trung vị'));
+test('chỉ có chỉ số: phần thiếu để trống, không đoán', () => {
+  const x = R.build({ bul: { date: bul.date, indices: bul.indices, bars: bars } });
+  assert.deepStrictEqual([x.rsTop, x.rsSec], [[], []]);
   assert.strictEqual(R.build({ bul: { indices: [] } }), null);
 });
 console.log(n + ' kiểm thử đạt');

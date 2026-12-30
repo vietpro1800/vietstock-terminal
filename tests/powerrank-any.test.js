@@ -48,7 +48,7 @@ test('mã chưa đủ 200 phiên: nói rõ, không ghi MA200 trống', () => {
 });
 test('trang: có chỗ hiện kết quả, nạp đủ tệp', () => {
   const s = fs.readFileSync(path.join(__dirname, '../powerrank.html'), 'utf8');
-  ['id="pr-any"', 'js/universe.js', 'js/powerrank-any.js', 'js/index-report-data.js'].forEach((x) => assert.ok(s.includes(x), x));
+  ['id="pr-any"', 'js/universe.js', 'js/powerrank-any.js', 'js/index-report-data.js', 'js/report-sheet.js'].forEach((x) => assert.ok(s.includes(x), x));
 });
 test('báo không tải được giá: chỉ khi thật sự không tải được', () => {
   const none = (s) => ({ error: Object.assign(new Error('Không có dữ liệu cho mã ' + s), { name: 'DataError' }) });

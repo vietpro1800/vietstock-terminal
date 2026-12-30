@@ -9,6 +9,7 @@ module.exports = function (html) {
     constructor(tag, text) { this.tag = tag; this.text = text; this.kids = []; this.attrs = {}; this.parentElement = null; this.ls = {}; this.scrollTop = 0; this.style = {}; this.open = false; }
     get tagName() { return this.tag.toUpperCase(); }
     get children() { return this.kids.filter((k) => k.tag); }
+    get childNodes() { return this.kids; } get nodeType() { return this.tag ? 1 : 3; } get nodeValue() { return this.tag ? null : this.text; } get parentNode() { return this.parentElement; }
     get firstChild() { return this.kids[0] || null; }
     get id() { return this.attrs.id || ''; } set id(v) { this.attrs.id = v; }
     get className() { return this.attrs.class || ''; } set className(v) { this.attrs.class = v; }

@@ -72,7 +72,7 @@ const scoreOf = (cos, kind) => pr.score(cos, Object.assign({}, kind === 'bank' ?
   G.document.documentElement = G.document.documentElement || { dataset: {}, classList: { add() {}, remove() {} } };
   require(path.join(root, 'js', 'auth.js'));
   const realAuth = VST.auth;
-  ['indicators', 'priceboard', 'powerrank-review', 'powerrank-any', 'broker-fund', 'asset-quality', 'valuation', 'snowflake', 'tech-report', 'report-docx', 'report-edit', 'powerrank-screen', 'powerrank-profile'].forEach((f) => require(path.join(root, 'js', f + '.js')));
+  ['indicators', 'priceboard', 'powerrank-review', 'powerrank-any', 'broker-fund', 'asset-quality', 'valuation', 'snowflake', 'tech-report', 'report-docx', 'report-edit', 'report-sheet', 'powerrank-screen', 'powerrank-profile'].forEach((f) => require(path.join(root, 'js', f + '.js')));
   VST.PowerrankStore = class extends PS { constructor(o) { super(Object.assign({ kv: kv }, o)); } };
   VST.SnowflakeSource = class { put() {} };
   VST.MarketSnapshotSource = class { getDay() { return Promise.reject(new Error('không mạng')); } };
