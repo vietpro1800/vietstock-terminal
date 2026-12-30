@@ -19,20 +19,16 @@
   // ---------- BẢNG MÀU: mọi màu của phim nằm ở đây, các cảnh chỉ gọi tên ----------
   // up / down / ref / ceil / floor = tăng / giảm / đứng giá / trần / sàn, không dùng vào việc khác. key (keyHi, keyLo: ánh kim) = tiêu đề và số chính; accent, soft = hình không mang nghĩa tăng giảm; core = lõi sáng của đường;
   // bg, bg2 = nền dưới, nền trên (bgMid = màu giữa ở midAt, trống thì theo bg; diag = 1: chuyển màu chéo từ góc trên trái); halo = quầng sáng trên nền; airUp, airDown = quầng khi thị trường tăng, khi giảm mạnh (AIR); veil = màu làm tối sau chữ; m… = quầng dưới của từng cảnh; ma20, ma50, ma200 = ba đường trung bình; bloom = độ tỏa sáng.
+  // Bốn bộ màu người xem tự chọn (js/motion-player.js). BASE = giá trị nền, cũng là bộ Navy ánh kim; bộ khác ghi đè.
   const BASE = {
-    bg: '#02060c', bg2: '#02060c', bgMid: '', midAt: 0.62, diag: 0, halo: '#1d4fd8', airUp: '#1d4fd8', airDown: '#1d4fd8', haloA: 0.26, airMix: 0, veil: '#010409', panel: '#0b1626', plate: '#02060c', bloom: 1,
-    text: '#eef2f8', dim: '#93a1b8', key: '#eef2f8', keyHi: '#eef2f8', keyLo: '#eef2f8', core: '#dbe8ff', accent: '#4f8cff', soft: '#8fb4ff', grey: '#5d6f8c', white: '#ffffff', line: '#eef2f8',
-    up: '#22c55e', down: '#ef4444', ref: '#eab308', ceil: '#d946ef', floor: '#22d3ee', orange: '#f97316', lime: '#84cc16',
-    water: '#22d3ee', water2: '#1d4fd8', waterTop: '#a5f3fc', glass: '#c9d6ea', globe: '#3b6fe0', ring: '#4f8cff', ma20: '#f5c26b', ma50: '#6ea8ff', ma200: '#b8a0ee',
-    mBreadth: '#334155', mValue: '#0e7490', mSector: '#14532d', mImpact: '#4c1d95', mBuy: '#166534', mSell: '#7f1d1d', mFund: '#312e81',
+    bgMid: '', midAt: 0.62, diag: 0, white: '#ffffff', logoRed: '#e11e26', bg: '#050b1c', bg2: '#12264f', halo: '#2a56b8', airUp: '#0f8f84', airDown: '#8c1f3f', haloA: 0.34, airMix: 0.5, veil: '#040a1a', panel: '#0d1c3d', plate: '#050d22', bloom: 0.72,
+    text: '#f3f5fa', dim: '#a3b1cc', key: '#ecd09a', keyHi: '#fff3d6', keyLo: '#c79f58', core: '#eaf1ff', accent: '#5b86d6', soft: '#a9bfe8', grey: '#64779d', line: '#f3f5fa',
+    up: '#3fc48c', down: '#ee6470', ref: '#f0c419', ceil: '#cf7fe6', floor: '#55c8e2', orange: '#ec8f55', lime: '#9cc35a',
+    water: '#7fa6ee', water2: '#244a9c', waterTop: '#dbe7ff', glass: '#c7d3ea', globe: '#3f68c4', ring: '#d8a650', ma20: '#e0a94c', ma50: '#6f9bf0', ma200: '#b9a3ec',
+    mBreadth: '#2c4a86', mValue: '#2c4a86', mSector: '#2c4a86', mImpact: '#2c4a86', mBuy: '#11695a', mSell: '#7a2540', mFund: '#7a6232',
   };
   const THEMES = {
-    goc: { name: 'Bản đang dùng' },
-    navy: { name: 'Navy ánh kim', bg: '#050b1c', bg2: '#12264f', halo: '#2a56b8', airUp: '#0f8f84', airDown: '#8c1f3f', haloA: 0.34, airMix: 0.5, veil: '#040a1a', panel: '#0d1c3d', plate: '#050d22', bloom: 0.72,
-      text: '#f3f5fa', dim: '#a3b1cc', key: '#ecd09a', keyHi: '#fff3d6', keyLo: '#c79f58', core: '#eaf1ff', accent: '#5b86d6', soft: '#a9bfe8', grey: '#64779d', line: '#f3f5fa',
-      up: '#3fc48c', down: '#ee6470', ref: '#f0c419', ceil: '#cf7fe6', floor: '#55c8e2', orange: '#ec8f55', lime: '#9cc35a',
-      water: '#7fa6ee', water2: '#244a9c', waterTop: '#dbe7ff', glass: '#c7d3ea', globe: '#3f68c4', ring: '#d8a650', ma20: '#e0a94c', ma50: '#6f9bf0', ma200: '#b9a3ec',
-      mBreadth: '#2c4a86', mValue: '#2c4a86', mSector: '#2c4a86', mImpact: '#2c4a86', mBuy: '#11695a', mSell: '#7a2540', mFund: '#7a6232' },
+    navy: { name: 'Navy ánh kim' },
     bac: { name: 'Than chì bạch kim', bg: '#0b0c0f', bg2: '#30343c', halo: '#6d7786', airUp: '#3f8277', airDown: '#85434c', haloA: 0.3, airMix: 0.4, veil: '#08090b', panel: '#20242b', plate: '#101215', bloom: 0.55,
       text: '#f5f6f8', dim: '#a9afb9', key: '#e3e8ef', keyHi: '#ffffff', keyLo: '#9ea8b6', core: '#ffffff', accent: '#8d9bb0', soft: '#c9d1dc', grey: '#6c737e', line: '#f5f6f8',
       up: '#45c08a', down: '#ec6469', ref: '#e8c040', ceil: '#cb82e0', floor: '#5cc6dc', orange: '#e58d5a', lime: '#9dc062',
@@ -44,12 +40,13 @@
       water: '#c3a6f0', water2: '#5b3a94', waterTop: '#f3e7ff', glass: '#ddd0ea', globe: '#7c5cc4', ring: '#e2957a', ma20: '#ee9f72', ma50: '#a48cf0', ma200: '#8fc0f0',
       mBreadth: '#5a3a86', mValue: '#5a3a86', mSector: '#5a3a86', mImpact: '#5a3a86', mBuy: '#1f6a63', mSell: '#8a2748', mFund: '#8a5548' },
     ngoc: { name: 'Lục ngọc navy', bg: '#0c1f49', bg2: '#1d6b4e', bgMid: '#0f4354', midAt: 0.46, diag: 1, halo: '#2f9a78', airUp: '#2f9a78', airDown: '#7d1f3c', haloA: 0.2, airMix: 0.86, veil: '#071c2c', panel: '#0a2038', plate: '#071a2c', bloom: 0.62,
-      text: '#f6fbfa', dim: '#a9c6cb', key: '#ffffff', keyHi: '#ffffff', keyLo: '#a6f0d2', core: '#ffffff', accent: '#6fa8dc', soft: '#86f2cb', grey: '#6d95a6', line: '#f6fbfa',
+      text: '#f6fbfa', dim: '#a9c6cb', key: '#f6d78f', keyHi: '#fff8e0', keyLo: '#dcae5c', core: '#ffffff', accent: '#6fa8dc', soft: '#86f2cb', grey: '#6d95a6', line: '#f6fbfa',
       up: '#5cf08a', down: '#ff7a83', ref: '#ffd34d', ceil: '#e58cf5', floor: '#63d9f5', orange: '#ffa566', lime: '#c3e06a',
-      water: '#8fc6e8', water2: '#1f5d8c', waterTop: '#e4fbff', glass: '#cfe6ea', globe: '#3f8fb0', ring: '#9fd8d0', ma20: '#f3bd55', ma50: '#7db2ff', ma200: '#c8aef5',
+      water: '#8fc6e8', water2: '#1f5d8c', waterTop: '#e4fbff', glass: '#cfe6ea', globe: '#3f8fb0', ring: '#e6b95f', ma20: '#ff9d4d', ma50: '#7db2ff', ma200: '#c8aef5',
       mBreadth: '#1c4f86', mValue: '#1c4f86', mSector: '#1c4f86', mImpact: '#1c4f86', mBuy: '#1b7a5c', mSell: '#7a2a48', mFund: '#1c4f86' },
   };
-  const C = Object.assign({}, BASE), setTheme = (k) => { Object.assign(C, BASE, THEMES[k]); };
+  const DEF = 'ngoc', C = {}, setTheme = (k) => { k = THEMES[k] ? k : DEF; Object.assign(C, BASE, THEMES[k]); return k; };
+  setTheme(DEF);
   const PAL = Object.keys(BASE).filter((k) => /^#/.test(BASE[k]));
   const AIR = { up: 0.25, down: -1.5 }; // % thay đổi của VN-Index (hoặc của mã) từ đó thì nền ngả màu
   let FONT = '"Be Vietnam Pro", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
@@ -152,15 +149,26 @@
     x.restore();
     return o.max ? Math.min(o.max, m.w) : m.w;
   }
-  // Biểu tượng web (img/favicon.svg) trong ô s × s; p = tiến độ vẽ.
-  const LOGO = { bars: [[18, 14, 50, 13, 22, 16, 'down'], [32, 10, 50, 27, 18, 24, 'up'], [46, 8, 44, 41, 12, 20, 'up']], line: [[10, 52], [26, 42], [36, 46], [54, 30]] };
-  function logo(x, px, py, s, a, p) {
-    const k = s / 64; p = p == null ? 1 : p;
-    x.save(); x.globalAlpha = a; x.translate(px, py); x.scale(k, k);
-    rr(x, 0, 0, 64, 64, 14); x.fillStyle = '#0a1420'; x.fill();
-    LOGO.bars.forEach(function (b) { const c = b[6] === 'up' ? '#089981' : '#f23645'; x.strokeStyle = c; x.lineCap = 'round'; x.lineWidth = 3; x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0], b[2]); x.stroke(); rr(x, b[3], b[4], 10, b[5], 2); x.fillStyle = c; x.fill(); });
-    x.beginPath(); LOGO.line.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.strokeStyle = '#fdd835'; x.lineWidth = 3.5; x.lineJoin = 'round'; x.stroke();
-    x.restore();
+  // ---------- thương hiệu: logo gốc (ảnh nền trong) | tên bộ phận ----------
+  // img = ảnh logo đã tải xong (null = chỉ viết tên), pts = các chấm xếp thành logo ở cảnh kết (logoPts). Logo giữ nguyên màu và tỷ lệ của ảnh.
+  const BR = { img: null, w: 0, h: 0, name: 'VPBankS', unit: 'Market Strategy', pts: null };
+  // data = điểm ảnh RGBA w × h → lưới chấm phủ kín phần có màu, tối đa max chấm: [x, y, màu].
+  function logoPts(data, w, h, max) {
+    for (let st = 3; st < 40; st += 0.25) {
+      const l = []; for (let y = st / 2; y < h; y += st) for (let q = st / 2; q < w; q += st) { const i = (Math.floor(y) * w + Math.floor(q)) * 4; if (data[i + 3] > 128) l.push([q, y, data[i] - data[i + 1] > 80 ? 'logoRed' : 'white']); }
+      if (l.length <= max) return l;
+    }
+    return [];
+  }
+  const unit2 = () => { const w = BR.unit.split(' '), k = Math.ceil(w.length / 2); return [w.slice(0, k).join(' '), w.slice(k).join(' ')].filter(Boolean); };
+  // Kích thước cả cụm khi logo cao h: bề rộng logo, chỗ vạch, chỗ chữ, bề rộng cả cụm.
+  function lock(x, h) { const s = h * 0.33, g = h * 0.2; let lw; if (BR.img) lw = h * BR.w / BR.h; else { font(x, h * 0.5, 800); lw = x.measureText(BR.name).width; } font(x, s, 700); const u = unit2(), uw = Math.max.apply(null, u.map((q) => x.measureText(q).width).concat(0)); return { lw: lw, s: s, bar: lw + g, tx: lw + 2 * g, w: uw ? lw + 2 * g + uw : lw, u: u }; }
+  function brand(x, px, py, h, a, b) { // a = độ hiện của logo, b = độ hiện của vạch và tên bộ phận; trả bề rộng cả cụm
+    const k = lock(x, h); x.textAlign = 'left'; x.globalAlpha = a;
+    if (BR.img) x.drawImage(BR.img, 0, 0, BR.w, BR.h, px, py, k.lw, h); else { font(x, h * 0.5, 800); x.fillStyle = C.white; x.fillText(BR.name, px, py + h * 0.67); }
+    x.globalAlpha = b; x.fillStyle = C.white; if (k.u.length) x.fillRect(px + k.bar - 1, py + h * 0.1, Math.max(2, h * 0.018), h * 0.8);
+    font(x, k.s, 700); k.u.forEach((q, i) => x.fillText(q, px + k.tx, py + h * (k.u.length > 1 ? 0.44 + i * 0.4 : 0.62)));
+    x.globalAlpha = 1; return k.w;
   }
 
   // ---------- khung phim ----------
@@ -264,15 +272,14 @@
       // chữ
       if (S.text) S.text(x, lt);
       if (Q && lt < 0.3 && Q.text) { if (wide) { V.head = Q.zones.head; V.foot = Q.zones.foot; } Q.text(x, qt); }
-      // đầu khung: vạch tiến độ từng cảnh, tên web, ngày phiên
+      // đầu khung: vạch tiến độ từng cảnh, logo, ngày phiên
       const M0 = wide ? 100 : 60, top = wide ? 40 : 74, gap = 8, bw = (VW - 2 * M0 - gap * (scenes.length - 1)) / scenes.length;
       scenes.forEach(function (s, i) { const a = M0 + i * (bw + gap); rr(x, a, top, bw, 5, 2.5); x.fillStyle = 'rgba(255,255,255,0.2)'; x.fill(); const p = cl((t - T[i]) / s.len); if (p > 0.02) { rr(x, a, top, Math.max(5, bw * p), 5, 2.5); x.fillStyle = 'rgba(255,255,255,0.88)'; x.fill(); } });
       const hd = S.last ? 1 - on(lt, 0, 0.4) : 1;
       if (hd > 0.01) {
-        logo(x, M0, top + 30, 58, hd);
-        x.globalAlpha = hd; x.textAlign = 'left'; font(x, 32, 700); x.fillStyle = C.text; x.fillText('ThảoChi Stock', M0 + 74, top + 70); const nw = x.measureText('ThảoChi Stock').width;
-        font(x, 32, 500); x.fillStyle = C.dim; // khung ngang: ngày đứng cạnh tên cho khỏi đè lên hình; pad = chỗ của nút Đóng
-        if (wide) x.fillText(meta.right, M0 + 74 + nw + 28, top + 70); else { x.textAlign = 'right'; x.fillText(meta.right, VW - M0 - ((view && view.pad) || 0), top + 70); } x.textAlign = 'left'; x.globalAlpha = 1;
+        const bh = 84, by = top + 26, nw = brand(x, M0, by, bh, hd, hd), ty = by + bh * 0.62;
+        x.globalAlpha = hd; font(x, 32, 500); x.fillStyle = C.dim; // khung ngang: ngày đứng cạnh logo cho khỏi đè lên hình; pad = chỗ của nút Đóng
+        if (wide) x.fillText(meta.right, M0 + nw + 34, ty); else { x.textAlign = 'right'; x.fillText(meta.right, VW - M0 - ((view && view.pad) || 0), ty); } x.textAlign = 'left'; x.globalAlpha = 1;
       }
       x.setTransform(1, 0, 0, 1, 0, 0);
     }
@@ -385,26 +392,33 @@
     };
   }
 
+  // Kết: các chấm bay về xếp thành logo, rồi logo thật hiện đúng chỗ đó.
   function outro(N, l1, l2) {
-    const S = 7.4, pts = [];
-    LOGO.bars.forEach(function (b) { for (let y = b[4] + 0.8; y < b[4] + b[5]; y += 1.35) for (let q = b[3] + 0.8; q < b[3] + 10; q += 1.35) pts.push([q, y, b[6]]); for (let y = b[1]; y < b[2]; y += 0.8) if (y < b[4] || y > b[4] + b[5]) pts.push([b[0], y, b[6]]); });
-    for (let k = 0; k < 3; k++) { const a = LOGO.line[k], b = LOGO.line[k + 1], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5); for (let j = 0; j < n; j++) for (let w = -1; w <= 1; w++) pts.push([mix(a[0], b[0], j / n), mix(a[1], b[1], j / n) + w * 1.1, 'ref']); }
+    const Hh = 188, y0 = 760, pts = BR.img && BR.pts && BR.pts.length ? BR.pts : null, k = BR.h ? Hh / BR.h : 1;
+    let left = null; const x0 = (x) => { if (left == null) left = CX - lock(x, Hh).w / 2; return left; };
+    { const c = mk(8, 8).getContext('2d'); x0(c); }
     return {
-      id: 'end', len: 3.4, mood: C.accent, last: true, swirl: 320, land: { stage: [0.86, 960, 540, CX, 990] },
-      cam: (t) => ({ zoom: mix(0.92, 1.03, on(t, 0, 4.2, E.ss)), yaw: 0.5 * Math.exp(-t * 1.5) }),
-      dot: function (i, t, o, r) { const p = pts[Math.floor(i * pts.length / N) % pts.length]; o.x = (p[0] - 32) * S; o.y = (p[1] - 31) * S - 190; o.z = Math.sin(t * 1.6 + p[0] * 0.12) * 14; o.r = 5; o.c = p[2]; },
+      id: 'end', len: 3.8, mood: C.accent, last: true, swirl: 320, land: { stage: [0.86, 960, 540, CX, 990] },
+      cam: (t) => ({ zoom: mix(0.9, 1, on(t, 0, 1.5, E.ss)), yaw: 0.5 * Math.exp(-t * 2.2) * (1 - on(t, 0.9, 1.5, E.ss)) }),
+      dot: function (i, t, o, r) {
+        const g = 1 - on(t, 1.45, 1.95, E.ss);
+        if (!pts) { const a = i / N * Math.PI * 2 + t * 0.12; o.x = Math.cos(a) * (430 + r[0] * 60); o.y = Math.sin(a) * (430 + r[0] * 60) - 40; o.z = 0; o.r = 3 + r[1] * 2; o.c = 'soft'; o.a = 0.55; return; }
+        const p = pts[Math.floor(i * pts.length / N) % pts.length]; o.x = left - CX + p[0] * k; o.y = y0 - CY + p[1] * k; o.z = Math.sin(t * 1.6 + p[0] * 0.02) * 14 * g; o.r = 3.2; o.c = p[2]; o.a = g;
+      },
       text: function (x, t) {
-        txt(x, 'ThảoChi Stock', CX, 1160, { s: 104, w: 800, al: 'center', t: t, in: 0.8 });
-        txt(x, l1, CX, 1250, { s: 46, max: 980, w: 500, c: C.soft, al: 'center', t: t, in: 1.1 });
-        txt(x, l2, CX, V.wide ? 1520 : 1720, { z: 'stage', max: 1000, s: 34, w: 500, c: C.dim, al: 'center', t: t, in: 1.5, st: 0.02 });
+        const a = pts ? on(t, 1.35, 1.75, E.ss) : on(t, 0.5, 1.1, E.ss), b = on(t, 1.5, 2.0, E.ss);
+        if (a > 0) inZone(x, 'stage', () => brand(x, x0(x), y0, Hh, a, b));
+        txt(x, l1, CX, 1130, { s: 48, max: 980, w: 600, c: C.text, al: 'center', t: t, in: 1.7 });
+        txt(x, l2, CX, V.wide ? 1520 : 1720, { z: 'stage', max: 1000, s: 34, w: 500, c: C.dim, al: 'center', t: t, in: 2.0, st: 0.02 });
       },
     };
   }
 
   VST.motionNews = {
-    LAND: LAND, THEMES: THEMES, theme: setTheme, // đổi bảng màu trước khi dựng phim
-    setup: (o) => { if (o.canvas) mk = o.canvas; if (o.font) FONT = o.font; },
-    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, logo, film, galaxy, mapper, zoneCol, gauge, maScene, outro, tint: (h, p) => mixCol(h, '#ffffff', p) },
+    LAND: LAND, THEMES: THEMES, DEFAULT: DEF, base: BASE, logoPts: logoPts,
+    theme: setTheme, // đổi bộ màu rồi dựng lại phim từ cùng số liệu (mốc thời gian giữ nguyên); trả khóa đang dùng
+    setup: (o) => { if (o.canvas) mk = o.canvas; if (o.font) FONT = o.font; if (o.brand) Object.assign(BR, o.brand); },
+    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, film, galaxy, mapper, zoneCol, gauge, maScene, outro, tint: (h, p) => mixCol(h, '#ffffff', p) },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.motionNews;
 })(typeof window === 'undefined' ? globalThis : window);

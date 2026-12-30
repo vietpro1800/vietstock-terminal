@@ -113,7 +113,13 @@ test('đường MA: tính như bản tin chữ, thiếu phiên cho đường nà
   assert.ok(/Trên cả ba đường, MA200 đi ngang/.test(w([110, 130], [[90, 120], [85, 110], [95, 95]]))); assert.ok(/Trên cả ba đường, MA200 đang đi lên/.test(w([110, 130], [[90, 105], [85, 110], [80, 95]])));
   assert.ok(/Trên MA20 nhưng dưới MA50, MA200/.test(w([100, 100], [[90, 90], [120, 120], [130, 130]]))); assert.ok(/Trên cả hai đường/.test(w([100, 100], [[90, 90], [80, 80]]))); w([100, 100], [[100, 100]]);
 });
-test('mọi bảng màu vẽ được, đổi bảng này sang bảng kia không sót màu cũ', () => { Object.keys(M.THEMES).forEach((k) => { M.theme(k); run('market', sample('market', 'crash')); run('symbol', sample('symbol')); }); M.theme('goc'); });
+test('VN-Index: nến trang chỉ ~80 phiên thì nối nến dài vào trước để có MA200, không trùng ngày', () => {
+  const day = 86400, t0 = 1735689600, long = Array.from({ length: 300 }, (_, i) => ({ time: t0 + i * day, close: 1000 + i })), bars = long.slice(-80).map((b) => Object.assign({}, b)), q = { name: 'VN-Index', price: 1299, chg: 1, pct: 0.001, high: 1300, low: 1290 };
+  const b = { indices: [q], bars: bars, date: new Date((bars[79].time + 7 * 3600) * 1000).toISOString().slice(0, 10) };
+  assert.deepStrictEqual(D.market(b, {}).ma.l.map((l) => l.k), [20, 50]);
+  const m = D.market(b, { long: long }).ma; assert.deepStrictEqual(m.l.map((l) => l.k), [20, 50, 200]); assert.strictEqual(new Set(m.d).size, 60); assert.ok(Math.abs(m.l[2].v[59] - (1299 - 99.5)) < 1e-9); assert.strictEqual(m.p[59], 1299);
+});
+test('mọi bảng màu vẽ được, đổi bảng này sang bảng kia không sót màu cũ', () => { Object.keys(M.THEMES).forEach((k) => { M.theme(k); run('market', sample('market', 'crash')); run('symbol', sample('symbol')); }); assert.strictEqual(M.theme('khong-co'), 'ngoc'); assert.deepStrictEqual(Object.keys(M.THEMES), ['navy', 'bac', 'hong', 'ngoc']); });
 
 // ---------- Nút, tệp ----------
 test('trang Tổng quan có hai nút, chỉ nạp js/motion-open.js; các tệp còn lại nạp khi bấm và có thật', () => {

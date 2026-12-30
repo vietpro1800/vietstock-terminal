@@ -1,5 +1,5 @@
 // Gom số liệu trang Tổng quan đang có thành dữ liệu cho bản tin động (js/motion-market.js, js/motion-symbol.js). Thuần, không gọi mạng, không ước lượng: thiếu mục nào thì để trống mục đó.
-//   VST.motionData.market(b, x): b = số liệu bản tin chữ (bulletinData ở js/overview-page.js); x = { now (mili giây), share (phần GTGD cả phiên thường đã khớp tới giờ này, 1 = phiên đã xong), fg: {prev, week, month}, net20 (đồng), approx (chưa có giá cả sàn, chỉ mã đang nhận giá) }.
+//   VST.motionData.market(b, x): b = số liệu bản tin chữ (bulletinData ở js/overview-page.js); x = { now (mili giây), share (phần GTGD cả phiên thường đã khớp tới giờ này, 1 = phiên đã xong), fg: {prev, week, month}, net20 (đồng), approx (chưa có giá cả sàn, chỉ mã đang nhận giá), long (nến VN-Index dài hơn, nối vào trước để đủ phiên tính MA200) }.
 //   VST.motionData.symbol(r, x): r = số liệu một mã (SymbolOverview.motionData); x = { now, share, sectors: [{ name, n, pct }], value (đồng, GTGD chốt của mã) }.
 // Giá cổ phiếu vào theo nghìn đồng (như mọi nguồn của web), ra theo đồng; tiền ra theo tỷ đồng; phần trăm ra dạng 1,23 (không phải 0,0123).
 (function (root) {
@@ -32,7 +32,7 @@
     const br = b.breadth ? ['hose', 'hnx', 'upcom'].reduce((a, e) => { const y = b.breadth[e]; if (y) ['up', 'down', 'flat', 'ceil', 'floor'].forEach((k) => { a[k] += y[k] || 0; }); return a; }, { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }) : null;
     const few = !!x.approx && !(br && br.up + br.down + br.flat >= 600);
     const v = b.value || {}, im = b.impact, pts = (l) => (l || []).filter((r) => ok(r.points)).map((r) => [r.symbol, r.points]), f = b.foreign, top = (l) => (l || []).map((r) => [r.symbol, ty(r.net)]);
-    const cs = bars.map((r) => r.close), ds = bars.map((r) => key(r.time)); if (ds[ds.length - 1] === b.date) cs[cs.length - 1] = ix.price;
+    const d0 = key(bars[0].time), all = (x.long || []).filter((r) => r.close > 0 && key(r.time) < d0).concat(bars), cs = all.map((r) => r.close), ds = all.map((r) => key(r.time)); if (ds[ds.length - 1] === b.date) cs[cs.length - 1] = ix.price;
     return {
       ma: maOf(ix.name, ds, cs, 2), date: b.date, weekday: weekday(b.date), live: live, approx: !!x.approx, index: { name: ix.name, price: ix.price, chg: ix.chg, pct: ix.pct * 100, high: ix.high, low: ix.low }, series: series,
       breadth: br && br.up + br.down ? br : null,

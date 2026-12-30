@@ -162,7 +162,7 @@
       },
     };
     const s6 = d.fg ? U.gauge(d.fg, N, 'Sợ hãi & Tham lam của ' + d.symbol, 'So với lịch sử của chính ' + d.symbol + ', thang 0 đến 100') : null;
-    const s7 = U.outro(N, 'Bản tin ' + d.symbol + ' tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : '') + dmy(d.date), 'Số liệu tự động từ ThảoChi Stock, chỉ để tham khảo.');
+    const s7 = U.outro(N, 'Bản tin ' + d.symbol + ' tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : '') + dmy(d.date), 'Tạo tự động từ số liệu thị trường, chỉ để tham khảo.');
     return U.film({ dots: N, seed: 23, right: when, air: d.pct }, [s0, s1, U.maScene(d.ma, N, d.chg), s2, s3, s4, s5, s6, s7].filter(Boolean));
   };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -230,7 +230,7 @@
     };
 
     const s7 = d.fg ? U.gauge(d.fg, N, 'Sợ hãi & Tham lam', 'Thang 0 đến 100') : null;
-    const s8 = U.outro(N, 'Bản tin tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : 'phiên ') + dmy(d.date), 'Số liệu tự động từ ThảoChi Stock, chỉ để tham khảo.');
+    const s8 = U.outro(N, 'Bản tin tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : 'phiên ') + dmy(d.date), 'Tạo tự động từ số liệu thị trường, chỉ để tham khảo.');
     return U.film({ dots: N, seed: 11, right: when, air: d.index.pct }, [s0, s1, U.maScene(d.ma, N, d.index.chg), s2, s3, s4, s5, s6, s7, s8].filter(Boolean));
   };
   function wrap(x, s, w) { // tối đa 2 dòng, chia cho hai dòng dài gần bằng nhau
