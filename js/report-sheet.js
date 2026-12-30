@@ -194,6 +194,7 @@ window.VST = window.VST || {};
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
       } catch (err) {
+        console.error(err);
         window.alert((err && err.message) || 'Không tạo được file Word. Vui lòng thử lại.'); // khung thông báo trang nằm dưới lớp phủ báo cáo
       } finally {
         btn.textContent = 'Xuất Word';
