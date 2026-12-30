@@ -22,6 +22,18 @@ test('volRange: cột KL cao nhất chiếm 20% dưới cùng khung giá, từ 0
   eq(T.volRange({ defaultRange: { realTo: 0 } }).to, 5); // không có KL: vẫn là khoảng hợp lệ
 });
 
+test('thang log: giá dưới 1 không thành số âm, đổi đi đổi lại khớp, khoảng rộng có đủ mốc cả nửa dưới', function () {
+  const A = T.LOG_AXIS;
+  [0.0002, 0.51, 1, 1.84, 1566.5].forEach((v) => { near(A.realValueToDisplayValue(A.displayValueToRealValue(v)) / v, 1); near(A.realValueToValue(A.valueToRealValue(v, {})) / v, 1); });
+  const lo = Math.log10(0.4), range = { realFrom: lo, realRange: Math.log10(35) - lo };
+  if (!(A.valueToRealValue(-3, { range: range }) < lo)) throw new Error('giá trị âm phải nằm dưới khung');
+  const d = [{ text: '4,00', value: '4', coord: 300 }, { text: '8,00', value: '8', coord: 200 }];
+  const t = A.createTicks({ range: range, bounding: { height: 500 }, defaultTicks: d });
+  eq(t.map((x) => x.text).join(' '), '0,50 0,70 1,00 1,50 2,00 3,00 5,00 7,00 10,00 15,00 20,00 30,00');
+  for (let i = 1; i < t.length; i++) if (!(t[i - 1].coord - t[i].coord >= 30)) throw new Error('mốc đè nhau');
+  eq(A.createTicks({ range: { realFrom: 1, realRange: 0.2 }, bounding: { height: 500 }, defaultTicks: d }), d);
+});
+
 test('yZoomFactor: không kéo = 1, kéo xuống phóng, kéo lên thu, đối xứng', function () {
   eq(T.yZoomFactor(0), 1);
   if (!(T.yZoomFactor(100) > 1 && T.yZoomFactor(-100) < 1)) throw new Error('sai chiều');

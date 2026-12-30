@@ -268,6 +268,32 @@ window.VST = window.VST || {};
     return nfFix(d).format(p);
   }
 
+  // Thang log của trục giá, thay bản có sẵn của KLineChart 10.0.3: bản đó đổi dấu khi log âm nên giá dưới 1 (nghìn đồng, coin rẻ) hiện sai
+  // thành số âm trên trục và ở nhãn con trỏ. Giá trị ≤ 0 (dải chỉ báo) không có log: đẩy xuống dưới khung.
+  const LOG_AXIS = {
+    name: 'logarithm',
+    minSpan: (precision) => 0.05 * Math.pow(10, -precision),
+    valueToRealValue: (v, a) => (v > 0 ? Math.log10(v) : a && a.range && a.range.realRange > 0 ? a.range.realFrom - a.range.realRange : 0),
+    realValueToValue: (v) => Math.pow(10, v),
+    realValueToDisplayValue: (v) => Math.pow(10, v),
+    displayValueToRealValue: (v) => (v > 0 ? Math.log10(v) : 0),
+    // Khoảng xem rộng (giá cao nhất hơn 4 lần thấp nhất, vd. cả lịch sử): số chia đều theo giá dồn hết lên trên, nửa dưới trống → dùng mốc 1, 1,5, 2, 3, 5, 7 × 10ⁿ.
+    createTicks: (p) => {
+      const r = p.range, d = p.defaultTicks || [], h = p.bounding && p.bounding.height;
+      if (!(r.realRange > Math.log10(4)) || !(h > 0) || !isFinite(r.realFrom)) return d;
+      const down = d.length > 1 && +d[1].value > +d[0].value && d[1].coord > d[0].coord; // trục đảo ngược
+      const out = [];
+      for (let k = Math.floor(r.realFrom); k <= Math.ceil(r.realFrom + r.realRange) && k < 12; k++) {
+        [1, 1.5, 2, 3, 5, 7].forEach((m) => {
+          const v = m * Math.pow(10, k), q = (Math.log10(v) - r.realFrom) / r.realRange, y = Math.round((down ? q : 1 - q) * h);
+          if (y < 14 || y > h - 14 || (out.length && Math.abs(out[out.length - 1].coord - y) < 30)) return;
+          out.push({ text: fmtPrice(v, k < 0 ? Math.min(8, Math.max(2, 1 - k)) : 2), coord: y, value: v });
+        });
+      }
+      return out.length > 2 ? out : d;
+    },
+  };
+
   function fmtVolume(v) {
     if (v >= 1e9) return NF_MAX2.format(v / 1e9) + ' tỷ';
     if (v >= 1e6) return NF_MAX2.format(v / 1e6) + ' tr';
@@ -1027,6 +1053,7 @@ window.VST = window.VST || {};
     // Thang "Chỉ số hóa về 100" (như "Indexed to 100" của TradingView): như thang % của thư viện nhưng giá trị = giá / đóng cửa
     // nến đầu vùng xem × 100. Khoảng do createRange của trục giá tính (_rangeFn).
     if (typeof KC.registerYAxis === 'function') {
+      KC.registerYAxis(LOG_AXIS);
       KC.registerYAxis({
         name: 'indexed',
         minSpan: () => 0.01,
@@ -3378,7 +3405,14 @@ window.VST = window.VST || {};
         const sc = this._scale || 'normal';
         if (sc === 'logarithm') {
           // Lúc chưa có nến thư viện hỏi khoảng 0 – 10: log của 0 là âm vô cực, thư viện vẽ hỏng và kẹt luôn dù nến về sau, nên coi như 0.
-          const lg = (v) => (v === 0 ? 0 : v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
+          // Dải chỉ báo xuống dưới 0: lấy giá thấp nhất của nến đang xem làm đáy.
+          if (d.from <= 0 && d.to > 0) {
+            const list = pr.chart.getDataList(), vr = pr.chart.getVisibleRange();
+            let lo = Infinity;
+            for (let i = Math.max(0, Math.floor(vr.from)); i < Math.min(list.length, Math.ceil(vr.to)); i++) if (list[i] && list[i].low > 0) lo = Math.min(lo, list[i].low);
+            if (lo < d.to) d = Object.assign({}, d, { from: lo, range: d.to - lo });
+          }
+          const lg = (v) => (v > 0 ? Math.log10(v) : 0);
           const rf = lg(d.from), rt = lg(d.to);
           if (!isFinite(rf) || !isFinite(rt)) return d;
           return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: d.from, displayTo: d.to, displayRange: d.range };
@@ -6690,7 +6724,7 @@ window.VST = window.VST || {};
 
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, distToPolyline: distToPolyline, dayChange: dayChange, limitBand: limitBand, periodOf: periodOf,
-    volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, jarvisPaneH: jarvisPaneH, jarvisRoom: jarvisRoom, ownPanes: ownPanes, relabelPrice: relabelPrice, patchYZoom: patchYZoom,
+    LOG_AXIS: LOG_AXIS, volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, jarvisPaneH: jarvisPaneH, jarvisRoom: jarvisRoom, ownPanes: ownPanes, relabelPrice: relabelPrice, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
 })();
