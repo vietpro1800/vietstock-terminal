@@ -549,6 +549,27 @@ window.VST = window.VST || {};
     }
   }
 
+  // Nến ngày của cổ phiếu, chỉ số Việt Nam từ ngày lên sàn (REE, VN-Index từ 28/7/2000) lấy từ bảng giá VPS, nguồn không chính thức. Chỉ Đồ thị kỹ thuật
+  // dùng, để nối phần trước 2013 (chỉ số: trước 24/8/2017) mà VNDirect không có: VST.ChartHistory.splice. Giá nghìn đồng, đã điều chỉnh.
+  class DeepHistorySource {
+    constructor(opts) { this.baseUrl = (opts && opts.baseUrl) || 'https://histdatafeed.vps.com.vn/tradingview/history'; }
+
+    // Mọi nến ngày tới mốc `to` (Unix giây). Mã không có thì trả mảng trống; lỗi mạng thì báo lỗi.
+    async getDaily(symbol, to) {
+      const j = await fetchJson(this.baseUrl + '?symbol=' + encodeURIComponent(symbol) + '&resolution=1D&from=0&to=' + Math.floor(to));
+      return DeepHistorySource.parse(j);
+    }
+
+    static parse(j) {
+      if (!j || !Array.isArray(j.t) || !Array.isArray(j.c)) return [];
+      const n = function (a, i) { const v = a && +a[i]; return isFinite(v) ? v : 0; };
+      return dedupe(j.t.map(function (t, i) {
+        return { time: +t, open: n(j.o, i), high: n(j.h, i), low: n(j.l, i), close: n(j.c, i), volume: n(j.v, i) };
+      }).filter(function (b) { return b.time > 0; }).sort(function (a, b) { return a.time - b.time; }));
+    }
+  }
+  VST.DeepHistorySource = DeepHistorySource;
+
   function fetchJson(url) { return fetchBody(url, 'json'); }
   // Dùng chung (và cho kiểm thử): inApp() = đang chạy trong app Android có HTTP gốc.
   VST.http = { fetchJson: fetchJson, fetchText: function (url) { return fetchBody(url, 'text'); }, inApp: function () { return !!nativeHttp(); } };
