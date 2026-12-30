@@ -207,7 +207,9 @@
     try { const raw = localStorage.getItem(DEFAULT_KEY); return raw ? clean(JSON.parse(raw)) : null; } catch (e) { return null; }
   }
   function saveDefault(look) {
-    try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(clean(look))); return true; } catch (e) { return false; }
+    try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(clean(look))); } catch (e) { return false; }
+    if (VST.chartPrefs) VST.chartPrefs.touch(); // giao diện mặc định theo tài khoản
+    return true;
   }
 
   // ---------- Hộp thoại ----------

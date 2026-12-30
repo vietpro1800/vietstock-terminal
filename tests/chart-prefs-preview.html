@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử đồng bộ chỉ báo hai máy (máy chủ giả, không đăng nhập) · ThảoChi Stock</title>
+  <!-- Chạy trang dashboard.html thật trong hai khung: "máy tính" và "điện thoại", mỗi khung một localStorage giả riêng, chung một máy chủ giả trong bộ nhớ trang này
+       (không đụng localStorage thật, không gọi Supabase). first=phone: mở điện thoại trước; one=pc|phone: chỉ hiện một khung; r = nạp lại tệp mới. Nút Mở lại = tải lại trang của máy đó. -->
+  <style>html, body { margin: 0; height: 100%; background: #333; color: #eee; font: 13px sans-serif; } .bar { display: flex; gap: 12px; height: 32px; align-items: center; padding: 0 8px; } .row { display: flex; gap: 8px; height: calc(100% - 32px); } iframe { border: 0; background: #000; height: 100%; } #pc { flex: 1; min-width: 0; } #phone { width: 390px; } body[data-one=pc] #phone, body[data-one=phone] #pc { display: none; }</style>
+</head>
+<body>
+  <div class="bar"><button id="b-pc">Mở lại máy tính</button><button id="b-phone">Mở lại điện thoại</button><span id="log"></span></div>
+  <div class="row"><iframe id="pc" title="Máy tính"></iframe><iframe id="phone" title="Điện thoại"></iframe></div>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), UID = '11111111-1111-4111-8111-111111111111';
+      document.body.dataset.one = qs.get('one') || '';
+      window.VST = { shell: { open: function () { return true; }, palette: null, help: null, toast: function (t) { $('log').textContent = t; } } };
+      const st = (id, params, more) => Object.assign({ uid: 'x' + id, id: id, params: params || {} }, more || {});
+      const start = {
+        pc: { cells: [{ symbol: 'HPG', tfKey: 'D', chartType: 'candle_solid', scale: 'logarithm', look: { watermark: { mode: 'symbol' } }, studies: [st('ribbon'), st('vol'), st('rsi', { len: 9 }, { colors: { v: '#ff9800' }, width: 3 }), st('macd', {}, { hidden: true })] }] },
+        phone: { cells: [{ symbol: 'FPT', tfKey: 'D', studies: [st('ribbon'), st('vol'), st('rsi', { len: 14 })] }], legendNarrow: true },
+      };
+      const dev = {}; ['pc', 'phone'].forEach((k) => { dev[k] = { 'vst.prefs.v1': JSON.stringify(start[k]) }; });
+      const db = window.__db = { row: null, n: 0, writes: 0 };
+      function store(m) { return { getItem: (k) => (Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, key: (i) => Object.keys(m)[i] || null, clear: () => {}, get length() { return Object.keys(m).length; } }; }
+      function client() {
+        const from = function (t) {
+          const s = { op: 'select', f: {} }, o = {};
+          ['order', 'gte', 'lte', 'gt', 'lt', 'neq', 'is', 'range', 'in', 'or', 'not', 'ilike', 'upsert', 'limit', 'delete', 'select'].forEach((k) => { o[k] = () => o; });
+          o.single = o.maybeSingle = () => { s.single = true; return o; }; o.eq = (k, v) => { s.f[k] = v; return o; }; o.insert = (v) => { s.op = 'insert'; s.v = v; return o; }; o.update = (v) => { s.op = 'update'; s.v = v; return o; };
+          o.then = function (a, b) {
+            let r = { data: s.single ? null : [], error: null, count: 0 };
+            if (t === 'chart_prefs') {
+              if (s.op === 'select') r.data = db.row ? JSON.parse(JSON.stringify(db.row)) : null;
+              else if (s.op === 'insert' && db.row) r = { data: null, error: { code: '23505', message: 'duplicate' } };
+              else if (s.op === 'insert' || (db.row && db.row.updated_at === s.f.updated_at)) { db.row = { data: JSON.parse(JSON.stringify(s.v.data)), updated_at: 't' + (++db.n) }; db.writes++; r.data = [{ updated_at: db.row.updated_at }]; }
+            }
+            return Promise.resolve(r).then(a, b);
+          };
+          return o;
+        };
+        const ch = { on: () => ch, subscribe: () => ch, unsubscribe: () => {}, track: () => {}, presenceState: () => ({}) };
+        return { from: from, rpc: () => from('rpc'), channel: () => ch, removeChannel: () => {}, functions: { invoke: async () => ({ data: null, error: new Error('mẫu') }) }, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, storage: { from: () => ({ download: async () => ({ data: null, error: new Error('mẫu') }), list: async () => ({ data: [], error: null }) }) } };
+      }
+      window.__dev = { store: (k) => store(dev[k]), client: client, uid: UID, raw: dev };
+      let html = await (await fetch('../dashboard.html', { cache: 'no-store' })).text();
+      if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
+      function boot(k) {
+        const pre = 'Object.defineProperty(window,"localStorage",{configurable:true,value:parent.__dev.store("' + k + '")});' +
+          (k === 'phone' ? 'Object.defineProperty(navigator,"userAgent",{configurable:true,value:"Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36"});' : '');
+        const stub = 'VST.auth.client=parent.__dev.client();VST.auth.mountUserBar=function(){};VST.auth.guard=function(){document.documentElement.classList.remove("auth-checking");return Promise.resolve({user:{id:parent.__dev.uid},profile:{role:"user",email:"x",pages:[]}});};';
+        const page = html.replace(/<script src="https:\/\/cdn[^>]*supabase[^>]*><\/script>/, '').replace('<head>', '<head><base href="' + new URL('..', location.href).href + '"><script>' + pre + '<\/script>')
+          .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, (m) => m + '<script>' + stub + '<\/script>');
+        const old = $(k), f = old.cloneNode(false); old.replaceWith(f);
+        const d = f.contentDocument; d.open(); d.write(page); d.close();
+      }
+      $('b-pc').onclick = () => boot('pc'); $('b-phone').onclick = () => boot('phone');
+      const order = qs.get('first') === 'phone' ? ['phone', 'pc'] : ['pc', 'phone'];
+      boot(order[0]); setTimeout(() => boot(order[1]), 8000);
+    })();
+  </script>
+</body>
+</html>
