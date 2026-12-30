@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Thử kéo đồ thị về nến cũ (giá thật) · ThảoChi Stock</title>
+  <script>(function () { const m = {}; Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, key: () => null, length: 0 } }); })(); /* bộ nhớ giả: không đụng hình vẽ, cài đặt thật */</script>
   <script src="../js/theme.js"></script>
   <script>document.write('<link rel="stylesheet" href="../css/style.css?t=' + Date.now() + '">');</script>
   <style>.fa-main { height: 70vh; } #log { margin: 8px; font: 12px/1.5 monospace; white-space: pre-wrap; } </style>
 </head>
 <body class="dash fa">
   <!-- Thử tải nến cũ (js/chart-history.js) trên trình duyệt thật bằng giá thật, không đăng nhập. Tự chạy các bước rồi ghi kết quả ở dưới.
-       ?s=HPG&tf=D (1 5 15 30 60 D W M) &type=heikin_ashi &w=390 (bề ngang điện thoại) &auto=0 (không tự chạy, để tự kéo) &fail=1 (lượt tải nến cũ đầu tiên lỗi mạng) &src=all (chỉ đo từng nguồn, không vẽ) -->
+       ?s=HPG&tf=D (1 5 15 30 60 D W M) &type=heikin_ashi &w=390 (bề ngang điện thoại) &auto=0 (không tự chạy, để tự kéo) &touch=1 (kéo bằng ngón tay) &fail=1 (lượt tải nến cũ đầu tiên lỗi mạng) &src=all (chỉ đo từng nguồn, không vẽ) -->
   <main class="fa-layout" id="lay"><section class="fa-main panel"><div class="fa-body">
     <div id="tools" class="fa-tools draw-tools"></div>
     <div id="chart-grid" class="fa-grid" data-layout="1"><section class="fa-chart fa-cell"><div class="fa-head"><h2><span class="fa-c-sym"></span></h2><div class="legend fa-legend"></div></div>
@@ -66,7 +67,14 @@
         c.createOverlay([{ name: 'segment', groupId: 'thu', points: [{ timestamp: A.timestamp, value: A.close }, { timestamp: B.timestamp, value: B.close }] },
           { name: 'vstRegression', groupId: 'thu', points: [{ timestamp: A.timestamp, value: A.close }, { timestamp: B.timestamp, value: B.close }] }]);
         // Kéo chuột thật (sự kiện trên trang) từ trái sang phải; nến dưới con trỏ phải đi theo con trỏ cả lúc nến cũ ghép vào giữa chừng.
-        const ev = (t, type, x) => t.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y0, screenX: x, screenY: y0, button: 0, buttons: type === 'mouseup' ? 0 : 1, view: window }));
+        const finger = !!qs.get('touch'); let hold = null;
+        const ev = (t, type, x) => {
+          if (!finger) return mouse(t, type, x);
+          if (type === 'mousedown') hold = t;
+          const q = new Touch({ identifier: 1, target: hold, clientX: x, clientY: y0, pageX: x + scrollX, pageY: y0 + scrollY, screenX: x, screenY: y0 }), up = type === 'mouseup';
+          hold.dispatchEvent(new TouchEvent({ mousedown: 'touchstart', mousemove: 'touchmove', mouseup: 'touchend' }[type], { bubbles: true, cancelable: true, touches: up ? [] : [q], targetTouches: up ? [] : [q], changedTouches: [q] }));
+        };
+        const mouse = (t, type, x) => t.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y0, screenX: x, screenY: y0, button: 0, buttons: type === 'mouseup' ? 0 : 1, view: window }));
         const rect = () => dom.getBoundingClientRect(); let y0 = 0;
         const tsAt = (x) => { const p = c.convertFromPixel([{ x: x - rect().left }], { paneId: 'candle_pane' })[0]; const i = Math.round(p.dataIndex); return list()[i] ? list()[i].timestamp : null; };
         let moved = 0, first0 = list()[0].timestamp, drags = 0;
