@@ -48,6 +48,55 @@
     return { bars: bars, cut: false };
   }
 
+  // Bỏ nến không có giao dịch thật của nguồn cũ: phiên có giá đóng cửa nhưng mở / cao / thấp = 0 (ngày trước khi lên sàn, vd. HPG 17/10 – 14/11/2007),
+  // đoạn đầu chưa khớp lệnh. Sửa cao / thấp không bao hết giá mở / đóng.
+  function cleanDaily(bars) {
+    const out = [];
+    (bars || []).forEach(function (b) {
+      if (!(b.close > 0 && b.open > 0 && b.high > 0 && b.low > 0)) return;
+      if (!out.length && !(b.volume > 0)) return;
+      const hi = Math.max(b.high, b.open, b.close), lo = Math.min(b.low, b.open, b.close);
+      out.push({ time: b.time, open: b.open, high: hi, low: lo, close: b.close, volume: b.volume > 0 ? b.volume : 0 });
+    });
+    return out;
+  }
+
+  function median(a) { const s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+
+  // Nối nến ngày của nguồn cũ (old, từ ngày lên sàn) vào trước nến nguồn chính (base). Hai nguồn điều chỉnh giá có thể khác nhau nên so các phiên trùng
+  // sát chỗ nối: tỷ lệ phải đều, lấy tỷ lệ đó nhân vào đoạn cũ. Không đủ phiên trùng, tỷ lệ loạn, hoặc hở quá lâu thì không nối (không để bậc giá giả).
+  // Trả { bars, n: số nến thêm, ratio, vol, why: lý do không nối }.
+  const SPLICE = { look: 30, min: 8, spread: 0.02, near: 0.004, gapDays: 45 };
+  function splice(base, old) {
+    const none = function (why, more) { return Object.assign({ bars: base, n: 0, why: why }, more || {}); };
+    if (!base || !base.length) return none('trống');
+    const list = cleanDaily(old), dayOf = function (b) { return Math.floor(b.time / DAY); };
+    const d0 = dayOf(base[0]), head = list.filter(function (b) { return dayOf(b) < d0; });
+    if (!head.length) return none('không cũ hơn');
+    const by = new Map(); list.forEach(function (b) { by.set(dayOf(b), b); });
+    const ps = [], vs = [];
+    for (let i = 0; i < base.length && ps.length < SPLICE.look; i++) {
+      const o = by.get(dayOf(base[i]));
+      if (!o || !(base[i].close > 0)) continue;
+      ps.push(base[i].close / o.close);
+      if (o.volume > 0 && base[i].volume > 0) vs.push(base[i].volume / o.volume);
+    }
+    if (ps.length < SPLICE.min) return none('ít phiên trùng', { common: ps.length });
+    let ratio = median(ps);
+    const good = ps.filter(function (r) { return Math.abs(r / ratio - 1) <= SPLICE.spread; }).length;
+    if (good < ps.length * 0.8 || Math.abs(median(ps.slice(0, 5)) / ratio - 1) > SPLICE.spread) return none('tỷ lệ không đều', { ratio: ratio, common: ps.length });
+    const gap = d0 - dayOf(head[head.length - 1]);
+    if (gap > SPLICE.gapDays) return none('hở ' + gap + ' ngày', { ratio: ratio });
+    if (Math.abs(ratio - 1) <= SPLICE.near) ratio = 1;
+    let vol = vs.length >= SPLICE.min ? median(vs) : 1;
+    if (Math.abs(vol - 1) <= 0.1) vol = 1;
+    const off = base[0].time - d0 * DAY; // cùng giờ trong ngày với nguồn chính
+    const add = head.map(function (b) {
+      return { time: dayOf(b) * DAY + off, open: b.open * ratio, high: b.high * ratio, low: b.low * ratio, close: b.close * ratio, volume: Math.round(b.volume * vol) };
+    });
+    return { bars: add.concat(base), n: add.length, ratio: ratio, vol: vol };
+  }
+
   class ChartHistory {
     constructor(source, opts) {
       this.source = source;
@@ -112,6 +161,8 @@
 
   ChartHistory.join = join;
   ChartHistory.cutGap = cutGap;
+  ChartHistory.cleanDaily = cleanDaily;
+  ChartHistory.splice = splice;
   ChartHistory.isIntra = isIntra;
   ChartHistory.GAP_DAYS = GAP_DAYS;
   VST.ChartHistory = ChartHistory;
