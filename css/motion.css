@@ -17,6 +17,6 @@
 .mvp-bar[hidden] { display: none; }
 .mvp-seek { flex: 1; min-width: 40px; height: 40px; margin: 0 6px; accent-color: #4f8cff; background: none; }
 .mvp-time { font-size: 12px; font-variant-numeric: tabular-nums; color: #b9c5d9; white-space: nowrap; }
-.mvp-replay { position: absolute; z-index: 1; padding: 0 22px !important; height: 52px !important; border-radius: 26px !important; background: #2f6fed !important; font-size: 16px !important; font-weight: 600 !important; gap: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); }
+.mvp-replay { position: absolute; z-index: 1; padding: 0 22px !important; height: 52px !important; border-radius: 26px !important; background: #2f6fed !important; font-size: 16px !important; font-weight: 600 !important; gap: 10px; top: 74%; }
 @media (max-width: 420px) { .mvp-time { display: none; } }
 @media (hover: hover) { .mvp button:hover { background: rgba(143, 180, 255, 0.16); } .mvp-replay:hover { background: #3d7cf5 !important; } }
