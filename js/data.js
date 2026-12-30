@@ -1557,6 +1557,45 @@ window.VST = window.VST || {};
       return ((json && json.data) || []).map(ForeignSource.parseVnd).filter((x) => x && (!x.code || x.code === symbol));
     }
 
+    // Lịch sử dài một mã từ VNDirect (có từ 30/08/2018, mã lên sàn sau thì từ ngày lên sàn), chỉ phiên đã xong:
+    //   { rows: [{ time, date, buyVal, sellVal, buyVol, sellVol, netVol, net }] (phiên có giao dịch khối ngoại), days: [mọi ngày nguồn có ghi, kể cả ngày toàn 0], recs: [{ date, totalRoom, currentRoom }] cho getOwnership }.
+    async getLong(symbol, now) {
+      symbol = String(symbol || '').trim().toUpperCase();
+      const today = ForeignSource.vnToday(now), seen = {};
+      let json;
+      try {
+        json = await this._vnd('q=code:' + encodeURIComponent(symbol) + '&sort=tradingDate&size=6000&fields=code,type,tradingDate,buyVol,sellVol,buyVal,sellVal,totalRoom,currentRoom');
+      } catch (e) { throw toDataError(e); }
+      const recs = ((json && json.data) || []).filter((o) => !o.type || ForeignSource.isStock(o)).map(ForeignSource.parseVnd)
+        .filter((x) => x && (!x.code || x.code === symbol) && (x.date < today.date || (x.date === today.date && today.closed)) && !seen[x.date] && (seen[x.date] = true))
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+      return {
+        rows: recs.filter((x) => !x.zero).map((x) => ({ time: dayTime(x.date), date: x.date, buyVol: x.buyVol, sellVol: x.sellVol, buyVal: x.buyVal, sellVal: x.sellVal, netVol: x.netVol, net: x.net })),
+        days: recs.map((x) => x.date), recs: recs.map((x) => ({ date: x.date, totalRoom: x.totalRoom, currentRoom: x.currentRoom })),
+      };
+    }
+
+    // Tỷ lệ sở hữu nước ngoài từng phiên → [{ date, own, limit }] % cũ → mới (cách tính, các bẫy của nguồn: js/foreign-own.js). recs lấy từ getLong.
+    // Số cổ phiếu từng thời kỳ = vốn hóa / giá đóng cửa chưa điều chỉnh của vài ngày trong mỗi đoạn room không đổi, hỏi gộp theo danh sách ngày.
+    async getOwnership(symbol, recs) {
+      const O = VST.foreignOwn, dates = O.samples(recs), shares = {}, cap = {}, px = {};
+      if (!dates.length) return [];
+      const ask = async (path, qs) => {
+        let err = null;
+        for (const base of this.vndUrls) { try { return ((await this._get(base.replace(/\/foreigns$/, path) + '?' + qs)) || {}).data || []; } catch (e) { err = e; } }
+        throw toDataError(err || new Error('network'));
+      };
+      const jobs = [], code = 'q=code:' + encodeURIComponent(symbol);
+      for (let i = 0; i < dates.length; i += 80) {
+        const d = dates.slice(i, i + 80).join(',');
+        jobs.push(ask('/ratios', code + '~ratioCode:MARKETCAP~reportDate:' + d + '&size=200&fields=reportDate,value').then((l) => l.forEach((o) => { cap[String(o.reportDate).slice(0, 10)] = +o.value; })));
+        jobs.push(ask('/stock_prices', code + '~date:' + d + '&size=200&fields=date,close').then((l) => l.forEach((o) => { px[String(o.date).slice(0, 10)] = +o.close; })));
+      }
+      await Promise.all(jobs);
+      dates.forEach((d) => { if (cap[d] > 0 && px[d] > 0) shares[d] = cap[d] / (px[d] * 1000); });
+      return O.build(recs, shares);
+    }
+
     // Kho vnstock-js thường ghi số của một phiên dưới ngày của phiên kế tiếp (vd. số 09/12 nằm ở ngày 10/12). Dùng mã
     // `symbol` để ghép: ngày kho có KL mua/bán trùng một ngày VNDirect → đúng ngày đó; ngày kho không khớp ngày nào → coi là
     // phiên giao dịch ngay trước nó (theo các ngày VNDirect có bản ghi). → { 'phiên cần lấp': ngày kho } cho các phiên trong holes.

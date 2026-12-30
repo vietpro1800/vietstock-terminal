@@ -1,0 +1,131 @@
+// Tỷ lệ sở hữu nước ngoài của một cổ phiếu theo từng phiên: hàm thuần, không DOM, không mạng; chạy được trong Node và trên máy chủ MCP.
+// Dùng ở đường % của thẻ Khối ngoại trong Tổng quan mã (vẽ: js/foreign-card.js) và công cụ MCP ho_so_ma mục khoi_ngoai. Lấy số: ForeignSource.getOwnership (js/data.js).
+//
+// Nguồn (VNDirect /v4/foreigns, từ 30/08/2018) chỉ cho room: totalRoom = số CP nước ngoài được nắm tối đa, currentRoom = số CP còn được mua. Nắm giữ = totalRoom − currentRoom.
+// Tỷ lệ = nắm giữ / số cổ phiếu CỦA LÚC ĐÓ (chia cho số cổ phiếu hôm nay thì sai mọi năm trước lần chia tách, phát hành). Số cổ phiếu lúc đó = vốn hóa / giá đóng cửa chưa điều chỉnh.
+// Hai số đổi lệch ngày: vốn hóa đổi từ ngày không hưởng quyền, room đổi sau đó vài tuần khi cổ phiếu mới về → mỗi đoạn totalRoom không đổi dùng đúng một số cổ phiếu, là số gặp nhiều nhất trong đoạn.
+// Số hỏng của nguồn đã gặp (đo 30/12/2026, đối chiếu FiinPro) và cách xử lý; ngày không chắc thì để trống, không đoán:
+//   totalRoom = 0, currentRoom > 0  lẻ tẻ ở HNX, UPCoM (29/12/2023, 31/12/2024…) → dùng totalRoom liền trước.
+//   totalRoom = 0, currentRoom < 0  mã không cho nước ngoài mua thêm (GVR, VEA…): nắm giữ = −currentRoom, nguồn chỉ ghi vài ngày. Cả hai bằng 0 → không có số.
+//   currentRoom = 0                  hết room thật (ACB, MWG) hoặc nguồn quên ghi (HPG 18/06/2021, VCR từ 16/09/2026) → chỉ tin khi phiên có số gần nhất đã dùng từ 97% room.
+//   currentRoom > totalRoom          totalRoom chưa cập nhật (VND 02–09/08/2021) → bỏ.
+//   totalRoom nhảy mà currentRoom đứng yên (GVR 9/2018: room 4 tỷ, còn lại vẫn số cũ) → bỏ tới khi hai số khớp lại.
+//   nhảy lên / xuống rồi về chỗ cũ trong 1–2 phiên (VIC 26/12/2019) → bỏ.
+//
+// held(recs)            recs: [{ date, totalRoom, currentRoom }] cũ → mới → [{ date, total, held (null = không có số) }]
+// samples(recs)         → các ngày cần hỏi vốn hóa và giá (vài ngày mỗi đoạn totalRoom)
+// build(recs, shares)   shares: { ngày: số cổ phiếu } → [{ date, own, limit }] theo %, chỉ ngày có số; limit = null khi nguồn ghi room bằng 0
+// at(list, from, to)    → dòng cuối cùng trong khoảng ngày (để đặt vào cột tuần, tháng, quý), không có thì null
+(function (root) {
+  const VST = root.VST = root.VST || {};
+  const FULL = 0.97, MAX_SAMPLES = 7;
+  const has = (v) => v != null && isFinite(v);
+
+  function held(recs) {
+    let lastT = 0;
+    const l = (recs || []).map(function (r) {
+      const t = +r.totalRoom, c = +r.currentRoom, o = { date: r.date, total: null, held: null, cur: null };
+      if (!has(r.totalRoom) || !has(r.currentRoom)) return o;
+      if (t > 0) { lastT = o.total = t; o.cur = c; if (c === 0) o.zero = true; else if (c <= t * 1.001) o.held = Math.max(0, t - c); return o; }
+      if (c > 0) { if (lastT && c <= lastT * 1.001) { o.total = lastT; o.cur = c; o.held = Math.max(0, lastT - c); } } // chỉ thiếu totalRoom ngày đó
+      else if (c < 0) { o.total = 0; o.held = -c; }
+      else o.total = 0;
+      return o;
+    });
+    mismatch(l); full(l); spikes(l);
+    return l.map((o) => ({ date: o.date, total: o.total, held: o.held }));
+  }
+
+  // totalRoom vừa đổi mà currentRoom gần như đứng yên, làm số nắm giữ và tỷ lệ dùng room cùng nhảy → chưa khớp nhau.
+  function mismatch(l) {
+    let ok = null;
+    l.forEach(function (o) {
+      if (!(o.total > 0) || !(o.cur > 0) || o.held == null) return;
+      if (ok && Math.abs(o.total - ok.total) > ok.total * 0.03) {
+        const dT = Math.abs(o.total - ok.total), used = o.held / o.total, was = ok.held / ok.total;
+        if (Math.abs(o.cur - ok.cur) < dT * 0.3 && Math.abs(used - was) > 0.05 && Math.abs(o.held - ok.held) > o.total * 0.05) { o.held = null; return; }
+      }
+      ok = { total: o.total, cur: o.cur, held: o.held };
+    });
+  }
+
+  // Các phiên currentRoom = 0: xem phiên có số gần nhất ở hai bên đã gần hết room chưa.
+  function full(l) {
+    const used = (o) => (o.total > 0 && o.held != null ? o.held / o.total : null);
+    for (let i = 0; i < l.length; i++) {
+      if (!l[i].zero) continue;
+      let j = i, a = i - 1, b;
+      while (j + 1 < l.length && (l[j + 1].zero || used(l[j + 1]) == null)) j++;
+      while (a >= 0 && used(l[a]) == null) a--;
+      b = j + 1;
+      const yes = (a >= 0 && used(l[a]) >= FULL) || (b < l.length && used(l[b]) >= FULL);
+      for (let k = i; k <= j; k++) if (l[k].zero) { if (yes) l[k].held = l[k].total; delete l[k].zero; }
+      i = j;
+    }
+  }
+
+  function spikes(l) {
+    const k = l.filter((o) => o.held != null);
+    for (let i = 1; i < k.length - 1; i++) {
+      const p = k[i - 1].held, tol = Math.max(k[i].total || 0, k[i].held);
+      if (Math.abs(k[i].held - p) <= tol * 0.015) continue;
+      for (let n = 1; n <= 2 && i + n < k.length; n++) {
+        if (Math.abs(k[i + n].held - p) <= tol * 0.004) { for (let q = 0; q < n; q++) k[i + q].held = null; k.splice(i, n); i--; break; }
+      }
+    }
+  }
+
+  // Đoạn liên tiếp có cùng totalRoom → [{ total, rows }].
+  function segments(l) {
+    const out = [];
+    l.forEach(function (o) {
+      if (o.held == null) return;
+      const s = out[out.length - 1];
+      if (s && s.total === o.total) s.rows.push(o); else out.push({ total: o.total, rows: [o] });
+    });
+    return out;
+  }
+
+  // Dày ở đầu đoạn: cuối đoạn hay rơi vào quãng đã qua ngày không hưởng quyền mà room chưa đổi.
+  function pickDays(s) {
+    const n = s.rows.length, at = [0, 0.05, 0.12, 0.2, 0.35, 0.5, 0.65].slice(0, MAX_SAMPLES);
+    return Array.from(new Set(at.map((x) => Math.min(n - 1, Math.floor(x * n))))).map((i) => s.rows[i].date);
+  }
+  function samples(recs) {
+    const out = {};
+    segments(held(recs)).forEach((s) => pickDays(s).forEach((d) => { out[d] = true; }));
+    return Object.keys(out).sort();
+  }
+
+  // Số cổ phiếu gặp nhiều nhất trong đoạn (sai khác dưới 0,3% coi là một), bằng nhau thì lấy số gặp trước.
+  function sharesOf(s, shares) {
+    const g = [];
+    pickDays(s).forEach(function (d) {
+      const v = shares[d];
+      if (!(v > 0)) return;
+      const x = g.find((y) => Math.abs(y.v / v - 1) < 0.003);
+      if (x) x.n++; else g.push({ v: v, n: 1 });
+    });
+    return g.length ? g.reduce((a, b) => (b.n > a.n ? b : a)).v : null;
+  }
+
+  function build(recs, shares) {
+    const out = [];
+    let prev = null;
+    segments(held(recs)).forEach(function (s) {
+      let n = sharesOf(s, shares || {}) || (prev && prev.total === s.total ? prev.n : null);
+      if (!n) return;
+      if (s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
+      prev = { total: s.total, n: n };
+      s.rows.forEach(function (o) { const own = o.held / n * 100; if (own <= 100.001) out.push({ date: o.date, own: own, limit: s.total > 0 ? s.total / n * 100 : null }); });
+    });
+    return out;
+  }
+
+  function at(list, from, to) {
+    for (let i = (list || []).length - 1; i >= 0; i--) { const d = list[i].date; if (d < from) return null; if (d <= to) return list[i]; }
+    return null;
+  }
+
+  VST.foreignOwn = { held: held, samples: samples, build: build, at: at };
+})(typeof window !== 'undefined' ? window : globalThis);
