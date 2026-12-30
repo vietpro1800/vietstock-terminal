@@ -71,9 +71,14 @@ const bul = () => ({
 test('thị trường: đổi đơn vị sang tỷ đồng và %, giá cuối là giá đang hiện', () => {
   const d = D.market(bul(), { fg: { prev: 21, week: null, month: 15 }, net20: -4.4e12 });
   assert.strictEqual(d.index.pct.toFixed(2), '0.18'); assert.strictEqual(d.value.today, 9000); assert.strictEqual(d.value.avg, 10000); assert.strictEqual(d.series[d.series.length - 1].c, 1574.46);
-  assert.deepStrictEqual(d.breadth, { up: 190, down: 200, flat: 360, ceil: 12, floor: 6 }); assert.strictEqual(d.sectors.length, 1);
+  assert.deepStrictEqual(d.breadth, { up: 100, down: 120, flat: 60, ceil: 3, floor: 2 }); assert.strictEqual(d.sectors.length, 1);
   assert.strictEqual(d.foreign.net, -200); assert.strictEqual(d.foreign.net20, -4400); assert.deepStrictEqual(d.fg, { value: 23, label: 'Sợ hãi tột độ', prev: 21, week: null, month: 15 }); assert.strictEqual(d.live, ''); assert.strictEqual(d.weekday, 'Thứ Tư');
   run('market', d);
+});
+test('độ rộng chỉ tính mã trong VN-Index, trang đầu không ghi số mã', () => {
+  const r = run('market', sample('market')), b = bul(); assert.ok(/Các mã trong VN-Index/.test(r.words)); assert.ok(!/mỗi chấm|1\.514 mã/.test(r.words + r.wide));
+  b.breadth.upcom = { up: 500, down: 1, flat: 0, ceil: 0, floor: 0 }; assert.strictEqual(D.market(b).breadth.up, 100);
+  b.breadth.hose = null; assert.strictEqual(D.market(b).breadth, null);
 });
 test('thị trường trong phiên: so thanh khoản cùng giờ, mới nhận giá ít mã thì không so', () => {
   const b = bul(); b.live = true;
