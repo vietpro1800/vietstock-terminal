@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi" class="fa-theme" data-theme-fixed data-page="chart-older">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Thử kéo đồ thị về nến cũ (giá thật) · ThảoChi Stock</title>
+  <script src="../js/theme.js"></script>
+  <script>document.write('<link rel="stylesheet" href="../css/style.css?t=' + Date.now() + '">');</script>
+  <style>.fa-main { height: 70vh; } #log { margin: 8px; font: 12px/1.5 monospace; white-space: pre-wrap; } </style>
+</head>
+<body class="dash fa">
+  <!-- Thử tải nến cũ (js/chart-history.js) trên trình duyệt thật bằng giá thật, không đăng nhập. Tự chạy các bước rồi ghi kết quả ở dưới.
+       ?s=HPG&tf=D (1 5 15 30 60 D W M) &type=heikin_ashi &w=390 (bề ngang điện thoại) &auto=0 (không tự chạy, để tự kéo) &fail=1 (lượt tải nến cũ đầu tiên lỗi mạng) &src=all (chỉ đo từng nguồn, không vẽ) -->
+  <main class="fa-layout" id="lay"><section class="fa-main panel"><div class="fa-body">
+    <div id="tools" class="fa-tools draw-tools"></div>
+    <div id="chart-grid" class="fa-grid" data-layout="1"><section class="fa-chart fa-cell"><div class="fa-head"><h2><span class="fa-c-sym"></span></h2><div class="legend fa-legend"></div></div>
+      <div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div></section></div>
+  </div></section></main>
+  <div id="log" role="log">đang chạy…</div>
+  <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
+  <script>
+    ['config', 'exchanges', 'universe', 'us-universe', 'assets', 'data', 'chart-history', 'indicators', 'chart-super', 'chart-studies', 'chart-drawings', 'chart-auto-tools', 'chart-auto', 'chart-auto-check', 'chart-settings', 'chart']
+      .forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), out = [], $ = (q) => document.querySelector(q);
+      const say = (t) => { out.push(t); $('#log').textContent = out.join('\n'); };
+      const ok = (c, t) => say((c ? 'ĐẠT  ' : 'HỎNG ') + t);
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const day = (ts) => new Date(ts + 7 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+      if (qs.get('w')) $('#lay').style.width = qs.get('w') + 'px';
+      const sym = (qs.get('s') || 'HPG').toUpperCase(), key = qs.get('tf') || 'D', tf = VST.config.timeframes[key];
+      const src = new VST.MarketRouter(new VST.VndirectSource(), new VST.WorldSource(VST.config.globalAssets)), hist = new VST.ChartHistory(src);
+      try {
+        if (qs.get('src')) { // đo từng nguồn: kéo tới tận cùng
+          for (const k of (qs.get('tfs') || '1,5,15,30,60,D,W,M').split(',')) {
+            const t0 = performance.now();
+            try {
+              let r = { bars: await hist.get(sym, VST.config.timeframes[k]), more: true }, n = 0; const n0 = r.bars.length, f0 = r.bars[0].time, t1 = performance.now();
+              while (r.more && n < 80) { r = await hist.older(sym, VST.config.timeframes[k], r.bars[0].time); n++; }
+              say([sym, k, 'mở', n0, 'nến từ', day(f0 * 1000), Math.round(t1 - t0) + 'ms', '| kéo', n, 'lượt →', r.bars.length, 'nến từ', day(r.bars[0].time * 1000), Math.round(performance.now() - t1) + 'ms', r.capped ? 'CHẠM TRẦN' : ''].join(' '));
+            } catch (e) { say(sym + ' ' + k + ' lỗi: ' + e.message); }
+          }
+          say('XONG'); return;
+        }
+        let fail = +qs.get('fail') || 0, asked = 0;
+        const v = window.__v = new VST.ChartView({ main: $('.fa-chart-main'), legend: $('.fa-legend'), tools: $('#tools') }, {
+          valueMarks: true, isActive: () => true, getBars: (s, t, since) => (since ? hist.since(s, t, since) : hist.get(s, t)),
+          getOlder: async (s, t, b) => { asked++; if (fail) { fail--; await wait(300); throw new Error('thử lỗi'); } return hist.older(s, t, b); },
+        });
+        const c = v.chart, dom = c.getDom('candle_pane', 'main');
+        v.setIndicators({ ma20: true, ma50: true, vol: true, rsi: true });
+        if (qs.get('type')) v.setChartType(qs.get('type'));
+        const base = await hist.get(sym, tf);
+        const t0 = performance.now();
+        v.setData(sym, base, tf);
+        $('.fa-c-sym').textContent = sym + ' ' + tf.label;
+        say(sym + ' ' + key + ': mở ' + base.length + ' nến từ ' + day(base[0].time * 1000) + ', vẽ ' + Math.round(performance.now() - t0) + 'ms');
+        if (qs.get('auto') === '0') return;
+        await wait(600);
+        ok(asked === 0, 'mở lên không tải nến cũ khi chưa kéo');
+        // Một đường xu hướng + kênh hồi quy trong đoạn đang có.
+        const list = () => c.getDataList(), n0 = list().length, A = list()[Math.floor(n0 * 0.1)], B = list()[Math.floor(n0 * 0.2)];
+        c.createOverlay([{ name: 'segment', groupId: 'thu', points: [{ timestamp: A.timestamp, value: A.close }, { timestamp: B.timestamp, value: B.close }] },
+          { name: 'vstRegression', groupId: 'thu', points: [{ timestamp: A.timestamp, value: A.close }, { timestamp: B.timestamp, value: B.close }] }]);
+        // Kéo chuột thật (sự kiện trên trang) từ trái sang phải; nến dưới con trỏ phải đi theo con trỏ cả lúc nến cũ ghép vào giữa chừng.
+        const ev = (t, type, x) => t.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y0, screenX: x, screenY: y0, button: 0, buttons: type === 'mouseup' ? 0 : 1, view: window }));
+        const rect = () => dom.getBoundingClientRect(); let y0 = 0;
+        const tsAt = (x) => { const p = c.convertFromPixel([{ x: x - rect().left }], { paneId: 'candle_pane' })[0]; const i = Math.round(p.dataIndex); return list()[i] ? list()[i].timestamp : null; };
+        let moved = 0, first0 = list()[0].timestamp, drags = 0;
+        const t1 = performance.now();
+        for (; drags < 400; drags++) {
+          const R = rect(), x0 = R.left + R.width * 0.15, x1 = R.left + R.width * 0.85; y0 = R.top + R.height * 0.4;
+          if (drags === 0) c.scrollToDataIndex(Math.min(n0 - 1, Math.ceil(R.width / c.getBarSpace().bar) + 5));
+          const target = document.elementFromPoint(x0, y0) || dom;
+          const grab = tsAt(x0); const f = list()[0].timestamp;
+          ev(target, 'mousedown', x0);
+          for (let k = 1; k <= 8; k++) { ev(document.documentElement, 'mousemove', x0 + (x1 - x0) * k / 8); await wait(k === 6 ? 60 : 16); }
+          const under = tsAt(x1);
+          if (grab != null && under != null) { const i = list().findIndex((b) => b.timestamp === grab), j = list().findIndex((b) => b.timestamp === under); if (i >= 0 && Math.abs(i - j) > 2 && list()[0].timestamp !== f) moved = Math.max(moved, Math.abs(i - j)); }
+          ev(document.documentElement, 'mouseup', x1);
+          await wait(20);
+          if ($('.cs-older') && $('.cs-older').classList.contains('is-err') && !$('.cs-older').hidden) { say('hiện: ' + $('.cs-older').textContent); $('.cs-older button').click(); await wait(1500); }
+          const o = v._older;
+          for (let q = 0; q < 200 && (o.busy || o.wait); q++) await wait(50);
+          if (!o.more && c.getVisibleRange().realFrom <= 0) break;
+        }
+        await wait(400);
+        const l = list();
+        ok(!v._older.more, 'kéo ' + (drags + 1) + ' lần tới tận cùng: ' + l.length + ' nến từ ' + day(l[0].timestamp) + ', ' + asked + ' lượt hỏi, ' + Math.round(performance.now() - t1) + 'ms kể cả thời gian kéo');
+        ok(l[0].timestamp < first0 || asked > 0, 'nến đầu trước khi kéo ' + day(first0));
+        ok(moved <= 2, 'nến dưới con trỏ đi theo tay lúc ghép nến cũ (lệch nhiều nhất ' + moved + ' nến)');
+        let bad = 0; for (let i = 1; i < l.length; i++) if (!(l[i].timestamp > l[i - 1].timestamp)) bad++;
+        ok(!bad, 'thời gian tăng dần, không lặp');
+        ok(v._raw.length === l.length || !!qs.get('type'), 'dữ liệu của trang khớp biểu đồ');
+        const seg = c.getOverlays({ groupId: 'thu' });
+        seg.forEach((o) => { const p = o.points[0], px = c.convertToPixel([{ timestamp: A.timestamp, value: A.close }], { paneId: 'candle_pane' })[0], i = l.findIndex((b) => b.timestamp === A.timestamp);
+          ok(p.timestamp === A.timestamp && (p.dataIndex == null || Math.abs(p.dataIndex - i) < 1) && Math.abs(px.x - c.convertToPixel([{ dataIndex: i }], { paneId: 'candle_pane' })[0].x) < 1, 'hình vẽ ' + o.name + ' neo đúng nến cũ (chỉ số ' + p.dataIndex + ' / ' + i + ')'); });
+        ok($('.cs-older') && !$('.cs-older').hidden, 'dòng ở góc: ' + ($('.cs-older') || {}).textContent);
+        const ma = c.getIndicators({})[0]; ok(ma && ma.result.length === l.length, 'chỉ báo tính đủ ' + (ma && ma.result.length) + ' nến');
+        // Làm mới 30 giây: giữ nến cũ, giữ chỗ đang xem.
+        const vr = JSON.stringify(c.getVisibleRange()); v.setData(sym, await hist.get(sym, tf), tf, true);
+        ok(list().length >= l.length && JSON.stringify(c.getVisibleRange()) === vr, 'tự làm mới giữ nến cũ và chỗ đang xem');
+        v.setChartType(v.chartType === 'heikin_ashi' ? 'candle_solid' : 'heikin_ashi'); await wait(300);
+        ok(list().length === l.length, 'đổi kiểu nến vẫn đủ ' + list().length + ' nến'); v.setChartType(qs.get('type') || 'candle_solid');
+        v.startReplay(); await wait(100); ok(v._replay && v._replay.full.length === l.length, 'phát lại nến có đủ chuỗi dài'); v.stopReplay(); await wait(100);
+        const r = v.goToTime(l[Math.floor(l.length / 3)].timestamp); ok(r === 'ok', 'Đi tới ngày ' + day(l[Math.floor(l.length / 3)].timestamp));
+        // Mở lại mã khi có hình vẽ cũ nằm ngoài đoạn mở nhanh: tự tải tới đó.
+        if (['D', 'W'].indexOf(key) >= 0) {
+          const h2 = new VST.ChartHistory(src); v.opts.getOlder = (s, t, b) => h2.older(s, t, b);
+          const b2 = await h2.get(sym, tf), k0 = 'vst.drawings.v1', keep = localStorage.getItem(k0);
+          const all = JSON.parse(keep || '{}'); all[sym] = [{ name: 'segment', points: [{ timestamp: l[50].timestamp, value: l[50].close }, { timestamp: l[l.length - 30].timestamp, value: l[l.length - 30].close }] }];
+          localStorage.setItem(k0, JSON.stringify(all));
+          v.setData('VNM', b2.slice(-200), tf); v.setData(sym, b2, tf); await wait(2500);
+          if (keep == null) localStorage.removeItem(k0); else localStorage.setItem(k0, keep);
+          ok(list()[0].timestamp <= l[50].timestamp && c.getVisibleRange().realTo >= list().length - 1, 'hình vẽ từ ' + day(l[50].timestamp) + ': tự tải tới ' + day(list()[0].timestamp) + ', vẫn đứng ở nến mới nhất');
+        }
+        say('XONG');
+      } catch (e) { say('LỖI TRANG THỬ: ' + (e && e.stack || e)); }
+    })();
+  </script>
+</body>
+</html>
