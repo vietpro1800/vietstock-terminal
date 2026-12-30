@@ -21,6 +21,14 @@ test('số trùng hàm của web: rủi ro, hạng RS, tác động chỉ số',
   const rs = await K.rs(F.NOW); eq(r.suc_manh_gia.hang_rs, rs.rows.find((x) => x.symbol === 'HPG').rs);
   const d = await K.lastDay(F.NOW), x = await K.impact(d); near(r.tac_dong.diem_vnindex, x.list.find((y) => y.symbol === 'HPG').points, 0.0006);
 });
+test('khối ngoại nhiều năm: % nước ngoài nắm và cột tổng khớp hàm của web; nguồn hỏng thì ghi thiếu', async () => {
+  const h = await K.src.foreign.getLong('HPG', F.NOW), own = await K.src.foreign.getOwnership('HPG', h.recs), z = own[own.length - 1], FF = VST.foreignFlow; ok(own.length > 100, 'own ' + own.length);
+  const r = (await call('ho_so_ma', { ma: 'HPG', muc: 'khoi_ngoai', khung: 'tat_ca' })).khoi_ngoai, l = r.lich_su, b = FF.buckets(h.rows, 'all');
+  near(r.nuoc_ngoai_nam.pct, z.own, 0.006); eq(r.nuoc_ngoai_nam.ngay, z.date); eq([l.moi_dong_la, l.dong.length, l.tu], ['một quý', b.length, h.rows[0].date]); near(l.rong_ty, FF.total(b).net / 1e9, 0.06); near(l.dong[l.dong.length - 1][7], z.own, 0.006);
+  ok(l.tung_nam.length >= 2); ok(l.cot.length === l.dong[0].length); eq(l.so_phien_khong_du_so, 0); ok(r.tung_phien.slice(-3).every((x) => x.nuoc_ngoai_nam_pct > 0), JSON.stringify(r.tung_phien.slice(-3)));
+  const d = (await call('ho_so_ma', { ma: 'HPG', muc: 'khoi_ngoai' })).khoi_ngoai; ok(!d.lich_su && /1n/.test(d.lich_su_dai) && d.nuoc_ngoai_nam);
+  net['MARKETCAP'] = false; const e = await call('ho_so_ma', { ma: 'VCB', muc: 'khoi_ngoai', khung: '1n' }); delete net['MARKETCAP']; ok(e.khoi_ngoai.lich_su && !e.khoi_ngoai.nuoc_ngoai_nam); ok(e.thieu.some((x) => /nước ngoài nắm/.test(x)), e.thieu.join());
+});
 test('mục lạ, mã ngoài Việt Nam: báo rõ, không trả số bừa', async () => {
   await rejects(call('ho_so_ma', { ma: 'HPG', muc: 'xyz' }), /Các mục/); await rejects(call('ho_so_ma', { ma: 'BTC', muc: 'lanh_dao' }), /chỉ có cho cổ phiếu Việt Nam/);
   const r = shape(await call('ho_so_ma', { ma: 'BTC' })); ok(r.tin_tuc);

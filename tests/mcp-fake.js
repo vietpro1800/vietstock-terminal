@@ -30,13 +30,15 @@ function finfo(u, q) {
   const row = (s, b, i, l) => ({ code: s, type: 'STOCK', date: b.d, floor: ((VST.universe.info[s] || {}).exchange || 'hose').toUpperCase(), basicPrice: i ? l[i - 1].c : b.o, ceilingPrice: +(b.c * 1.07).toFixed(2), floorPrice: +(b.c * 0.93).toFixed(2), open: b.o, high: b.h, low: b.l, close: b.c, adOpen: b.o, adHigh: b.h, adLow: b.l, adClose: b.c, nmVolume: b.v, nmValue: b.v * b.c * 1000, ptVolume: b.v / 10, ptValue: b.v * b.c * 100 });
   if (u.includes('/stock_prices')) {
     const fl = (/floor:(\w+)/.exec(u) || [])[1];
+    if (one && code && (/~date:([\d,-]+)/.exec(u) || [])[1]) { const ds = /~date:([\d,-]+)/.exec(u)[1].split(','); return { data: series(code).map((b, i, l) => (ds.includes(b.d) ? row(code, b, i, l) : null)).filter(Boolean), totalPages: 1 }; }
     if (one) { const i = DATES.indexOf(one); if (i < 0) return { data: [], totalPages: 1 }; const l = listed().filter((s) => !fl || (VST.universe.info[s].exchange || '').toUpperCase() === fl); return { data: l.map((s) => row(s, series(s)[i], i, series(s))), totalPages: 1 }; }
     return { data: code.split(',').flatMap((s) => series(s).map((b, i, l) => (ok(b.d) ? row(s, b, i, l) : null)).filter(Boolean)), totalPages: 1 };
   }
   if (u.includes('/vnmarket_prices')) return { data: code.split(',').flatMap((s) => (/^(VNINDEX|VN30|HNX|UPCOM)$/.test(s) ? series(s).filter((b) => ok(b.d)).map((b) => ({ code: s, date: b.d, open: b.o, high: b.h, low: b.l, close: b.c, nmVolume: b.v * 300, nmValue: b.v * 5e6 })) : [])), totalPages: 1 };
-  if (u.includes('/foreigns')) { const one2 = (/tradingDate:([\d-]{10})/.exec(u) || [])[1], mk = (s, b, i) => ({ code: s, floor: 'HOSE', type: 'STOCK', tradingDate: b.d, buyVol: 3e5, sellVol: 2e5 + (i % 5) * 1e5, buyVal: 9e9, sellVal: 6e9 + (i % 5) * 3e9, totalRoom: 49e7, currentRoom: 2e8 });
+  if (u.includes('/foreigns')) { const one2 = (/tradingDate:([\d-]{10})/.exec(u) || [])[1], mk = (s, b, i) => ({ code: s, floor: 'HOSE', type: 'STOCK', tradingDate: b.d, buyVol: 3e5, sellVol: 2e5 + (i % 5) * 1e5, buyVal: 9e9, sellVal: 6e9 + (i % 5) * 3e9, totalRoom: 49e7, currentRoom: 2e8 + 5e5 * Math.floor(i / 5) - 1e5 * ((i % 5) + 1) * (1 - (i % 5) / 2) });
     const l = code ? code.split(',') : listed().slice(0, 60); return { data: l.flatMap((s) => series(s).map((b, i) => ((one2 ? b.d === one2 : ok(b.d)) ? mk(s, b, i) : null)).filter(Boolean)).reverse(), totalPages: 1 }; }
   if (u.includes('/ratios')) {
+    if (u.includes('ratioCode:MARKETCAP')) return { data: series(code).filter((b) => u.includes(b.d)).map((b) => ({ reportDate: b.d, value: 1e9 * b.c * 1000 })), totalPages: 1 };
     const l = code ? code.split(',') : listed().slice(0, 900), its = Array.from(u.matchAll(/510(06|12)/g)).map((m) => '510' + m[1]);
     return { data: l.flatMap((s) => (its.length ? its : ['51006']).map((c) => ({ code: s, itemCode: c, value: c === '51006' ? 8 + (seedOf(s) % 12) : 1 + (seedOf(s) % 20) / 10, reportDate: LAST }))), totalPages: 1 };
   }
