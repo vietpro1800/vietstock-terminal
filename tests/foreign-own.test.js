@@ -48,6 +48,14 @@ const H = (l) => O.held(recs(l)).map((x) => x.held);
     eq(O.build(l, sh).map((x) => +x.own.toFixed(2)), rep(8, 29)); const m = recs(rep(4, [300, 10]).concat(rep(4, [490, 200])));
     m.forEach((x) => { sh[x.date] = 1000; }); eq(O.build(m, sh).map((x) => [+x.own.toFixed(6), x.limit]), rep(4, [29, 30]).concat(rep(4, [29, 49])));
   });
+  await test('trần quay lại mức cũ và đường liền ở hai đầu: vốn hóa của nguồn cộng sớm, lấy theo trần cũ; đổi trần thật thì giữ', () => {
+    const f = (mid, sh) => { const l = recs(rep(4, [1000, 670]).concat(rep(4, mid), rep(4, [1250, 860]))), m = {}; l.forEach((x, i) => { m[x.date] = i < 4 ? 1000 : i < 8 ? sh : 1250; }); return O.build(l, m).map((x) => +x.own.toFixed(1)); };
+    eq(f([1200, 806], 1400), rep(4, 33).concat(rep(4, 32.8), rep(4, 31.2))); // SSI 2–7/2026
+    eq(f([550, 180], 1120), rep(4, 33).concat(rep(4, 33), rep(4, 31.2))); // MSN 2021: trần 100% hạ xuống 49% một thời gian
+  });
+  await test('nhảy lên rồi rơi về sau một đợt chia tách: so theo phần room đã dùng, bỏ quãng giữa (SHB 8–10/2021)', () => {
+    const l = recs(rep(6, [527, 501]).concat(rep(6, [578, 116]), rep(6, [800, 712]))); eq(O.held(l.map((r) => Object.assign(r, { netVol: 1 }))).map((x) => x.held == null), rep(6, false).concat(rep(6, true), rep(6, false)));
+  });
   await test('at: số cuối cùng trong khoảng ngày, không có thì null', () => { const l = [{ date: '2024-01-02', own: 1 }, { date: '2024-01-05', own: 2 }]; eq([O.at(l, '2024-01-01', '2024-01-04').own, O.at(l, '2024-01-03', '2024-01-04'), O.at(l, '2024-01-03', '2024-02-01').own, O.at([], 'a', 'b')], [1, null, 2, null]); });
   await test('ForeignSource: một lệnh lịch sử, hai lệnh vốn hóa và giá theo danh sách ngày; phiên hôm nay chưa xong thì bỏ', async () => {
     const urls = [], src = new VST.ForeignSource({ vndUrl: 'https://api-finfo.vndirect.com.vn/v4/foreigns' });
