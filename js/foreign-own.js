@@ -15,7 +15,7 @@
 //   nhảy lên / xuống rồi về chỗ cũ trong 1–2 phiên (VIC 26/12/2019) → bỏ.
 //
 // Mẫu số là cổ phiếu niêm yết (gồm cả cổ phiếu quỹ) như cách tính room và như FiinPro; vốn hóa của nguồn trừ cổ phiếu quỹ nên tỷ lệ room ra 49,3%, 51,8%…:
-// khi nhỉnh hơn một mức quen thuộc (20, 30, 49, 100%) dưới 6% thì lấy đúng mức đó.
+// khi nhỉnh hơn một mức quen thuộc (20, 30, 49, 100%) dưới 8% thì lấy đúng mức đó.
 //
 // held(recs)            recs: [{ date, totalRoom, currentRoom, netVol (mua − bán, để nhận ra số đứng yên; không có thì bỏ qua bước này) }] cũ → mới → [{ date, total, held (null = không có số) }]
 // samples(recs)         → các ngày cần hỏi vốn hóa và giá (vài ngày mỗi đoạn totalRoom)
@@ -110,9 +110,9 @@
       p = i;
     }
     if (j.length && j[0].first && j[0].d < -0.3) for (let q = 0; q < j[0].i; q++) l[q].held = null;
-    for (let k = 1; k < j.length; k++) {
-      const a = j[k - 1], b = j[k];
-      if (a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d)) { for (let q = a.i; q < b.i; q++) l[q].held = null; k++; }
+    for (let k = 0; k < j.length; k++) {
+      const a = j[k], n = j.slice(k + 1, k + 4).findIndex((b) => a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d));
+      if (n >= 0) { for (let q = a.i; q < j[k + 1 + n].i; q++) l[q].held = null; k += 1 + n; }
     }
   }
 
@@ -158,12 +158,13 @@
   }
 
   function build(recs, shares) {
-    const out = [], g = segments(held(recs)), std = (s, n) => { const cap = s.total / n * 100, x = [20, 30, 49, 100].find((k) => cap > k * 1.0005 && cap < k * 1.06); return x ? s.total / x * 100 : n; };
+    const out = [], g = segments(held(recs)), std = (s, n) => { const cap = s.total / n * 100, x = [20, 30, 49, 100].find((k) => cap > k * 1.0005 && cap < k * 1.08); return x ? s.total / x * 100 : n; };
     // Đi từ mới về cũ: qua một lần chia tách thì suy số cổ phiếu từ đoạn sau, vì đoạn ngắn ngay trước đó có khi nằm trọn sau ngày không hưởng quyền (VNM 9/2018, ACB 8/2019).
     for (let i = g.length - 1; i >= 0; i--) {
       const s = g[i], t = g[i + 1], r = t && t.n ? split(s, t) : 0;
+      const tol = Math.min(0.06, 0.25 * (r - 1)); // quyền mua không ai cũng mua đủ nên số thật ít hơn vốn hóa của nguồn vài % (HCM 2/2024)
       let n = s.raw = sharesOf(s, shares || {});
-      if (r && (!n || Math.abs(n / t.n - 1) < 0.01 || (t.raw && Math.abs(n / t.raw - 1) < 0.01))) n = t.n / r; // chỉ sửa khi số lấy được đúng là số của đoạn sau; không thì đó là nới room kèm phát hành riêng (VPB 11/2023)
+      if (r && (!n || Math.abs(n / t.n - 1) < tol || (t.raw && Math.abs(n / t.raw - 1) < tol))) n = t.n / r; // chỉ sửa khi số lấy được đúng là số của đoạn sau; không thì đó là nới room kèm phát hành riêng (VPB 11/2023)
       if (n && s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
       s.n = n ? std(s, n) : null;
     }
