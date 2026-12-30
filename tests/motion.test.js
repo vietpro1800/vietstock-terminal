@@ -76,7 +76,7 @@ test('thị trường: đổi đơn vị sang tỷ đồng và %, giá cuối l�
   run('market', d);
 });
 test('độ rộng chỉ tính mã trong VN-Index, trang đầu không ghi số mã', () => {
-  const r = run('market', sample('market')), b = bul(); assert.ok(/Các mã trong VN-Index/.test(r.words)); assert.ok(!/mỗi chấm|1\.514 mã/.test(r.words + r.wide));
+  const r = run('market', sample('market')), b = bul(); assert.ok(/Các mã trong VN-Index/.test(r.words)); [r.words, r.wide].forEach((w) => assert.ok(/Thanh khoản thấp.*Tính cả hai sàn HSX và UPCoM.*Khối ngoại.*Tính cả hai sàn HSX và UPCoM/.test(w))); assert.ok(!/mỗi chấm|1\.514 mã/.test(r.words + r.wide));
   b.breadth.upcom = { up: 500, down: 1, flat: 0, ceil: 0, floor: 0 }; assert.strictEqual(D.market(b).breadth.up, 100);
   b.breadth.hose = null; assert.strictEqual(D.market(b).breadth, null);
 });

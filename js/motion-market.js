@@ -3,6 +3,7 @@
 (function (root) {
   const M = root.VST.motionNews, U = M._, { V: VW, inZone, W, H, CX, CY, C, E, cl, mix, on, sg, nf, sn, dm, dmy, tone, rgba, shade, glow, rr, poly, path, font, txt, num } = U;
 
+  const BOTH = 'Tính cả hai sàn HSX và UPCoM'; // thanh khoản và khối ngoại; độ rộng chỉ tính VN-Index
   M.market = function (d) {
     const B = d.breadth || { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }, NS = B.up + B.down + B.flat, N = Math.max(1500, NS); // N chấm, NS mã của VN-Index đã có giá; chấm dư chỉ để dựng hình, không có mặt ở cảnh độ rộng
     const when = d.live ? 'Tạm tính ' + d.live + ', ' + dm(d.date) : 'Phiên ' + dmy(d.date);
@@ -114,6 +115,7 @@
         const e = on(t, 0.7, 1.4) * (1 - on(t, out, out + 0.28)); inZone(x, 'stage', function () { x.globalAlpha = 1; glow(x, CX, 1090, 420, C.plate, 0.8 * e); });
         num(x, nf(d.value.today * on(t, 0.6, 2.2, E.out)), CX, 1130, { s: 190, max: 620, al: 'center', t: t, in: 0.6, out: out });
         txt(x, d.live ? 'tỷ đồng đến lúc này' : 'tỷ đồng khớp lệnh', CX, 1206, { s: 50, w: 600, al: 'center', t: t, in: 0.9, out: out });
+        txt(x, BOTH, CX, avg ? 1690 : 1606, { s: 42, w: 500, c: C.dim, al: 'center', t: t, in: avg ? 2.6 : 1.2, out: out });
         if (!avg) return;
         num(x, sn(k, 0, '%'), CX, 1530, { s: 150, c: k < 0 ? C.down : C.up, al: 'center', t: t, in: 2.2, out: out, pop: 1 });
         txt(x, d.live ? 'so với cùng giờ của 20 phiên trước' : 'so với trung bình 20 phiên', CX, 1606, { s: 48, w: 500, al: 'center', t: t, in: 2.4, out: out });
@@ -227,6 +229,7 @@
         if (!bal && Math.abs(fo.streak) > 1) txt(x, 'Phiên thứ ' + Math.abs(fo.streak) + ' liên tiếp ' + nm, CX, 1312, { s: 50, w: 600, z: 'foot', al: 'center', t: t, in: 1.7, out: out });
         [top.buy, top.sell].forEach(function (l, j) { l.slice(0, 3).forEach(function (r, i) { const px = j ? 610 : 110, a = 2.0 + i * 0.14 + j * 0.07, y = 1410 + i * 72; txt(x, r[0], px - (VW.wide ? 30 : 0), y, { s: 52, w: 800, z: 'foot', t: t, in: a, out: out }); num(x, sn(r[1], 0) + ' tỷ', px + 360, y, { s: 50, w: 700, max: 222, z: 'foot', c: C[tone(r[1])], al: 'right', t: t, in: a, out: out }); }); });
         if (fo.net20) txt(x, 'Cộng 20 phiên: ' + (fo.net20 > 0 ? 'mua' : 'bán') + ' ròng ' + nf(fo.net20) + ' tỷ', CX, 1690, { s: 46, w: 600, c: C.dim, al: 'center', t: t, in: 2.9, out: out });
+        txt(x, BOTH, CX, fo.net20 ? 1762 : 1690, { s: 42, w: 500, c: C.dim, al: 'center', t: t, in: 3.0, out: out });
       },
     };
 
