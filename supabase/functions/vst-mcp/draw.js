@@ -95,7 +95,7 @@
     return d;
   }
   async function candles(a, now) {
-    const n = a.so_nen == null || a.so_nen === '' ? null : K.count(a.so_nen, 130, MOST), all = a.tu_len_san === true, y = a.so_nam == null || a.so_nam === '' ? null : K.numOf(a.so_nam, null, 0.05, 60, 'so_nam'), today = K.vnNow(now).date, back = y && Math.round(y * 365.25);
+    const n = a.so_nen == null || a.so_nen === '' ? null : K.count(a.so_nen, 130, MOST), all = K.yes(a.tu_len_san), y = a.so_nam == null || a.so_nam === '' ? null : K.numOf(a.so_nam, null, 0.05, 60, 'so_nam'), today = K.vnNow(now).date, back = y && Math.round(y * 365.25);
     let start = edge(a.tu_ngay, false, 'tu_ngay'), end = edge(a.den_ngay, true, 'den_ngay'), tf = a.khung == null || a.khung === '' ? null : K.tfOf(a.khung), f = null, d;
     const range = all || y != null || start || end;
     if (all && start) throw bad('Chọn tu_len_san hoặc tu_ngay, không gửi cả hai.');

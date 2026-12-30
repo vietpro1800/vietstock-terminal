@@ -77,7 +77,7 @@ test('vẽ được nét neo ở nến cũ, giá thấp hơn nay nhiều lần; 
 });
 test('Phòng phân tích: mặc định giữ như trang web, hỏi cả lịch sử thì nối', async () => {
   let r = await call('phan_tich_ma', { ma: 'REE', muc: 'kenh_dai_han' }); eq([r.nen_tu, r.gia_cu], ['2013-01-02', undefined]); const a = r.kenh_dai_han.so_nam;
-  r = await call('phan_tich_ma', { ma: 'REE', muc: 'kenh_dai_han,mua_vu,ho_so_rui_ro', tu_len_san: true }); eq([r.nen_tu, r.gia_cu[0].ma, r.gia_cu[0].truoc_ngay, r.mua_vu.tinh_tu_nam], ['2000-07-28', 'REE', '2013-01-02', 2000]); ok(r.kenh_dai_han.so_nam > a + 10, r.kenh_dai_han.so_nam);
+  r = await call('phan_tich_ma', { ma: 'REE', muc: 'kenh_dai_han,mua_vu,ho_so_rui_ro', tu_len_san: 'true' }); eq([r.nen_tu, r.gia_cu[0].ma, r.gia_cu[0].truoc_ngay, r.mua_vu.tinh_tu_nam], ['2000-07-28', 'REE', '2013-01-02', 2000]); ok(r.kenh_dai_han.so_nam > a + 10, r.kenh_dai_han.so_nam);
   r = await call('phan_tich_ma', { ma: 'REE', muc: 'mua_vu', so_nam: 20, tru_chi_so: true }); ok(r.nen_tu.startsWith('2006-12') && r.gia_cu.map((x) => x.ma).join() === 'REE,VNINDEX', r.nen_tu + JSON.stringify(r.gia_cu));
   r = await call('phan_tich_nhieu_ma', { cong_cu: 'dua_tai_san', ma: 'REE,VNINDEX', so_nam: 20 }); ok(r.tu.startsWith('2006') || r.tu.startsWith('2007-01'), r.tu); eq(r.gia_cu.length, 2);
   r = await call('phan_tich_nhieu_ma', { cong_cu: 'dua_tai_san', ma: 'REE,VNINDEX' }); eq(r.gia_cu, undefined);

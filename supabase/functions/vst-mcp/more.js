@@ -404,6 +404,7 @@
     return { nhom: out, thieu: miss, luu_y: ['Hàng có kỳ "bình quân tháng" là giá trung bình của tháng đó, không phải giá hiện tại.', 'Liên hệ với cổ phiếu chỉ nêu giá bán hoặc chi phí đầu vào, không phải gợi ý mua bán.'], nguon: 'EIA và BLS qua FRED, World Bank Pink Sheet (CC BY 4.0), USDA, PAXG Binance; kho của web ThảoChi Stock' };
   }
 
+  const yes = function (v) { return v === true || String(v).trim().toLowerCase() === 'true'; }; // vài ứng dụng gửi true dạng chữ
   const obj = function (props, req) { return { type: 'object', additionalProperties: false, required: req, properties: props }; };
   M.kit.bars = bars; M.kit.dayOf = dayOf; M.kit.sec = sec; M.kit.rest = rest; M.kit.obj = obj; M.kit.closed = closed;
   M.build.study = readStudy; M.build.perShare = perShare; M.build.group = group;
@@ -430,5 +431,5 @@
       inputSchema: obj({ nhom: { type: 'string', enum: VST.commodity ? VST.commodity.GROUPS.map(function (g) { return g.label; }) : undefined, description: 'Bỏ trống: mọi nhóm' } }) },
   ]);
   M.tools.find(function (t) { return t.name === 'chi_bao_ky_thuat'; }).inputSchema.required = undefined;
-  Object.assign(K, { full: full, oldPart: oldPart, noOld: noOld, json: json, IQ: IQ, IQ_UA: UA, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
+  Object.assign(K, { yes: yes, full: full, oldPart: oldPart, noOld: noOld, json: json, IQ: IQ, IQ_UA: UA, obj: obj, bars: bars, group: group, tfOf: tfOf, TF: TF, readStudy: readStudy, drawOnly: NOT_HERE, dayOf: dayOf, anyCode: anyCode, worldOf: worldOf, worldLive: worldLive, unitOf: unitOf, feed: FEED, need: need, running: running, closes: closes, store: store, valuation: valuation, funds: funds, index: INDEXES, isIndex: function (s) { return !!INDEXES[s] || FUT.test(s); }, nameOf: function (s) { return INDEXES[s] || s; } });
 })(typeof window !== 'undefined' ? window : globalThis);

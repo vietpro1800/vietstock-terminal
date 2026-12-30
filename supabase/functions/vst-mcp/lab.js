@@ -19,7 +19,7 @@
   const from = function (years, now) { return years ? K.addDays(K.vnNow(now).date, -Math.round(years * 365.25)) : HISTORY; };
   const bars = function (s, years, now) { return K.need(K.bars(s, HISTORY, now), s).then(function (l) { const f = K.sec(from(years, now)); return years ? l.filter(function (b) { return b.time >= f; }) : l; }); };
   // Hỏi rõ số năm (so_nam) hoặc tu_len_san = true mà VNDirect không đủ dài thì nối nến cũ như Đồ thị kỹ thuật (K.full). Không hỏi gì thì giữ đúng đoạn trang web đang tính.
-  const wantOf = function (a, now) { return a && a.tu_len_san === true ? '1900-01-01' : a && a.so_nam != null && +a.so_nam > 0 ? from(+a.so_nam, now) : null; };
+  const wantOf = function (a, now) { return a && K.yes(a.tu_len_san) ? '1900-01-01' : a && a.so_nam != null && +a.so_nam > 0 ? from(+a.so_nam, now) : null; };
   // → nến; phần giá cũ và phần không nối được ghi vào a.ghi (mảng { ma, gia_cu }) và miss.
   async function longer(s, l, a, now, miss) {
     const want = K.worldOf(s) || FUT.test(s) ? null : wantOf(a, now); if (!want || want >= K.dayOf(l[0].time)) return l;
@@ -175,7 +175,7 @@
   };
   async function one(a, now) {
     const s = K.anyCode(a.ma), mk = marketOf(s), names = Object.keys(ONE), ask = K.choose(a.muc, names, ['kham_nhanh']), miss = []; if (ask.length > 6) throw bad('Mỗi lượt hỏi tối đa 6 mục.');
-    a = Object.assign({}, a, { ghi: [] }); const all = a.tu_len_san === true, l = await longer(s, await bars(s, 0, now), a, now, miss), yrs = Math.min(30, Math.ceil((now / 1000 - l[0].time) / 86400 / 365.25)), c = { s: s, mk: mk, d: def(mk), now: now, bars: l, today: Math.floor((now / 1000 + 25200) / 86400), px: px(s), valuation: function () { return valueData(s, now, l); } };
+    a = Object.assign({}, a, { ghi: [] }); const all = K.yes(a.tu_len_san), l = await longer(s, await bars(s, 0, now), a, now, miss), yrs = Math.min(30, Math.ceil((now / 1000 - l[0].time) / 86400 / 365.25)), c = { s: s, mk: mk, d: def(mk), now: now, bars: l, today: Math.floor((now / 1000 + 25200) / 86400), px: px(s), valuation: function () { return valueData(s, now, l); } };
     const out = await K.parts(ask.map(function (k) { return [k, ONE[k][0], async function () { return ONE[k][1](c, all && a.so_nam == null && (k === 'mua_vu' || k === 'ho_so_rui_ro') ? Object.assign({}, a, { so_nam: yrs }) : a, miss); }]; }), miss);
     return Object.assign({ ma: s, ten: name(s), don_vi_gia: unit(s), nen_tu: K.dayOf(l[0].time), nen_cuoi: lastDay(l), gia_cu: a.ghi.length ? a.ghi : undefined }, out, { cac_muc_khac: names.filter(function (x) { return ask.indexOf(x) < 0; }), thieu: miss, luu_y: ['Số thống kê quá khứ, chỉ mô tả, không phải khuyến nghị.'], nguon: (K.worldOf(s) ? K.feed[s] || '' : 'VNDirect') + '; cách tính của Phòng phân tích, web ThảoChi Stock' });
   }
