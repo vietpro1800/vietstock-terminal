@@ -10,9 +10,13 @@
 //   currentRoom = 0                  hết room thật (ACB, MWG) hoặc nguồn quên ghi (HPG 18/06/2021, VCR từ 16/09/2026) → chỉ tin khi phiên có số gần nhất đã dùng từ 97% room.
 //   currentRoom > totalRoom          totalRoom chưa cập nhật (VND 02–09/08/2021) → bỏ.
 //   totalRoom nhảy mà currentRoom đứng yên (GVR 9/2018: room 4 tỷ, còn lại vẫn số cũ) → bỏ tới khi hai số khớp lại.
+//   đứng yên trong lúc khối ngoại vẫn mua bán (BSR 19/12/2018 – 19/06/2023 ghi mãi 41%) → bỏ cả quãng đứng yên, trừ mã đang hết room.
 //   nhảy lên / xuống rồi về chỗ cũ trong 1–2 phiên (VIC 26/12/2019) → bỏ.
 //
-// held(recs)            recs: [{ date, totalRoom, currentRoom }] cũ → mới → [{ date, total, held (null = không có số) }]
+// Mẫu số là cổ phiếu niêm yết (gồm cả cổ phiếu quỹ) như cách tính room và như FiinPro; vốn hóa của nguồn trừ cổ phiếu quỹ nên tỷ lệ room ra 49,3%, 51,8%…:
+// khi nhỉnh hơn một mức quen thuộc (20, 30, 49, 100%) dưới 6% thì lấy đúng mức đó.
+//
+// held(recs)            recs: [{ date, totalRoom, currentRoom, netVol (mua − bán, để nhận ra số đứng yên; không có thì bỏ qua bước này) }] cũ → mới → [{ date, total, held (null = không có số) }]
 // samples(recs)         → các ngày cần hỏi vốn hóa và giá (vài ngày mỗi đoạn totalRoom)
 // build(recs, shares)   shares: { ngày: số cổ phiếu } → [{ date, own, limit }] theo %, chỉ ngày có số; limit = null khi nguồn ghi room bằng 0
 // at(list, from, to)    → dòng cuối cùng trong khoảng ngày (để đặt vào cột tuần, tháng, quý), không có thì null
@@ -32,7 +36,7 @@
       else o.total = 0;
       return o;
     });
-    mismatch(l); full(l); spikes(l);
+    mismatch(l); full(l); frozen(l, recs); spikes(l);
     return l.map((o) => ({ date: o.date, total: o.total, held: o.held }));
   }
 
@@ -61,6 +65,17 @@
       const yes = (a >= 0 && used(l[a]) >= FULL) || (b < l.length && used(l[b]) >= FULL);
       for (let k = i; k <= j; k++) if (l[k].zero) { if (yes) l[k].held = l[k].total; delete l[k].zero; }
       i = j;
+    }
+  }
+
+  // Khối ngoại mua khác bán ở ít nhất 5 phiên mà số nắm giữ không nhúc nhích: nguồn ngừng cập nhật.
+  function frozen(l, recs) {
+    for (let i = 0; i < l.length; i++) {
+      if (l[i].held == null) continue;
+      let j = i, last = i, n = 0;
+      while (j + 1 < l.length && (l[j + 1].held == null || (l[j + 1].held === l[i].held && l[j + 1].total === l[i].total))) { j++; if (l[j].held != null) { last = j; if (+recs[j].netVol) n++; } }
+      if (n >= 5 && !(l[i].total > 0 && l[i].held / l[i].total >= FULL)) for (let k = i; k <= last; k++) l[k].held = null;
+      i = last;
     }
   }
 
@@ -116,6 +131,8 @@
       let n = sharesOf(s, shares || {}) || (prev && prev.total === s.total ? prev.n : null);
       if (!n) return;
       if (s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
+      const cap = s.total / n * 100, std = [20, 30, 49, 100].find((x) => cap > x * 1.0005 && cap < x * 1.06);
+      if (std) n = s.total / std * 100;
       prev = { total: s.total, n: n };
       s.rows.forEach(function (o) { const own = o.held / n * 100; if (own <= 100.001) out.push({ date: o.date, own: own, limit: s.total > 0 ? s.total / n * 100 : null }); });
     });
