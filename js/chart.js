@@ -3153,8 +3153,10 @@ window.VST = window.VST || {};
         }
         const sc = this._scale || 'normal';
         if (sc === 'logarithm') {
-          const lg = (v) => (v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
+          // Lúc chưa có nến thư viện hỏi khoảng 0 – 10: log của 0 là âm vô cực, thư viện vẽ hỏng và kẹt luôn dù nến về sau, nên coi như 0.
+          const lg = (v) => (v === 0 ? 0 : v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
           const rf = lg(d.from), rt = lg(d.to);
+          if (!isFinite(rf) || !isFinite(rt)) return d;
           return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: d.from, displayTo: d.to, displayRange: d.range };
         }
         if (sc === 'indexed') { // chỉ số hóa về 100: giá / đóng cửa nến đầu vùng xem × 100
