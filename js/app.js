@@ -91,6 +91,9 @@ VST.auth.guard().then(function (ctx) {
   const derivatives = {};
   cfg.derivatives.contracts.forEach(function (c) { derivatives[c.symbol] = c; });
 
+  // Chỉ báo, kiểu biểu đồ, thang giá, giao diện theo tài khoản (js/chart-prefs.js): gọi trước khi đọc cài đặt đã lưu, vì trình duyệt này có thể vừa đổi tài khoản.
+  const CP = VST.chartPrefs || null;
+  if (CP) CP.begin(ctx.user && ctx.user.id);
   const prefs = loadPrefs();
   // Cho phép mở thẳng một mã: dashboard.html?symbol=HPG (ví dụ từ trang RRG, Bảng giá).
   const urlParams = new URLSearchParams(location.search);
@@ -244,6 +247,12 @@ VST.auth.guard().then(function (ctx) {
   });
   renderActive();
   selectSymbol(cur().symbol);
+  if (CP && hasCharts) CP.start({
+    cells: function () { return state.cells; }, apply: applyAccount, defaults: VST.chartStudies.fromLegacy(cfg.defaultIndicators),
+    desktop: CP.isDesktop({ ua: navigator.userAgent, touch: navigator.maxTouchPoints || 0, fine: !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches), app: !!(VST.http && VST.http.inApp && VST.http.inApp()) }),
+    busy: function () { return !!document.querySelector('dialog[open]') || rt.some(function (r) { return r && r.view && r.view.isReplaying(); }); },
+    notice: shellToast,
+  });
   // Khung ứng dụng (js/shell.js) gọi để đổi mã khi đã mở sẵn dashboard, không tải lại trang.
   VST.dashboard = {
     // tab: mở luôn khung bên phải này ('analysis', 'news'…), ví dụ từ ô tìm nhanh.
@@ -407,8 +416,10 @@ VST.auth.guard().then(function (ctx) {
       try { cur0 = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { cur0 = {}; }
       LAYOUT_FIELDS.forEach((k) => { delete cur0[k]; });
       try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.assign(cur0, prefs))); } catch (e) { /* bỏ qua */ }
+      if (CP) CP.touch(Array.isArray(prefs.cells) && prefs.cells.length ? prefs.cells : [prefs]);
       location.reload();
     };
+    const dayText = function (ms) { const d = new Date(ms + 7 * 3600000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2); };
     let menu = null;
     const close = function () { if (menu) menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
     const render = function () {
@@ -417,7 +428,8 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" role="menuitem" data-lay="save">Lưu bố cục hiện tại…</button>' +
         (named.length ? '<hr class="chart-pmenu-sep">' + named.map((x, i) => '<div class="lay-row"><button type="button" role="menuitem" data-lay="open" data-i="' + i + '">' + esc(x.name) +
           '</button><button type="button" class="lay-del" data-lay="del" data-i="' + i + '" aria-label="Xóa bố cục ' + esc(x.name) + '" title="Xóa">✕</button></div>').join('') : '') +
-        (prev ? '<hr class="chart-pmenu-sep"><button type="button" role="menuitem" data-lay="prev">Quay lại bố cục trước</button>' : '');
+        (prev ? '<hr class="chart-pmenu-sep"><button type="button" role="menuitem" data-lay="prev">Quay lại bố cục trước</button>' : '') +
+        (CP && CP.backup() ? '<hr class="chart-pmenu-sep"><button type="button" role="menuitem" data-lay="mine">Dùng lại chỉ báo cũ của máy này (' + dayText(CP.backup().at) + ')</button>' : '');
       menu._named = named;
     };
     btn.addEventListener('click', function (e) {
@@ -448,6 +460,9 @@ VST.auth.guard().then(function (ctx) {
             if (!window.confirm('Xóa bố cục "' + x.name + '"?')) return;
             write(read().filter((y) => y.name !== x.name));
             render();
+          } else if (act === 'mine') {
+            close();
+            if (window.confirm('Dùng lại bộ chỉ báo và giao diện cũ của máy này? Các máy khác cùng tài khoản cũng đổi theo. Bộ đang dùng được cất vào chỗ đó, đổi lại được.') && CP.restore()) shellToast('Đã dùng lại chỉ báo cũ của máy này.');
           } else if (act === 'prev') { const pv = read().find((y) => y.name === ''); close(); if (pv) apply(pv.prefs); }
         });
       }
@@ -819,7 +834,39 @@ VST.auth.guard().then(function (ctx) {
   function newCell() {
     const used = state.cells.map((c) => c.symbol);
     const sym = CELL_SYMBOLS.find((s) => used.indexOf(s) < 0) || cfg.defaultSymbol;
-    return cleanCell({ symbol: sym, tfKey: cfg.defaultTimeframe });
+    // Ô thứ n đã có chỉ báo theo tài khoản (đặt ở máy khác) thì dùng luôn.
+    return cleanCell(Object.assign({ symbol: sym, tfKey: cfg.defaultTimeframe }, CP ? CP.cell(state.cells.length) : null));
+  }
+
+  // Báo ngắn trong khung ứng dụng; mở ngoài khung thì dùng dải thông báo của trang.
+  function shellToast(m) {
+    let sh = null;
+    try { sh = window.top.VST && window.top.VST.shell; } catch (e) { sh = null; }
+    if (sh && sh.toast) sh.toast(m); else showNotice(m);
+  }
+
+  // Bản theo tài khoản vừa đổi ở máy khác (js/chart-prefs.js gọi): parts = { c0…c3: { studies, chartType, scale, look }, tpl, look }.
+  // Mã, khung thời gian, cách chia ô của máy này giữ nguyên. Không thành bước hoàn tác, để Ctrl+Z không gọi lại bản cũ rồi đẩy lên.
+  function applyAccount(parts) {
+    const lk = VST.chartLook;
+    state.cells.forEach(function (c, i) {
+      const p = parts['c' + i], v = rt[i] && rt[i].view;
+      if (p) {
+        const n = cleanCell(Object.assign({}, c, p));
+        const sameLook = JSON.stringify(n.look) === JSON.stringify(c.look);
+        c.studies = n.studies; c.chartType = n.chartType; c.scale = n.scale; c.look = n.look;
+        if (v) {
+          v.replaceStudies(c.studies);
+          if (v.chartType !== c.chartType) v.setChartType(c.chartType);
+          v.setScale(c.scale);
+          if (jarvisOn && i === state.active) VST.jarvis.symbolChanged(); // máy chủ của Jarvis cần biết chỉ báo nào đang bật
+        }
+        if (v && lk && !sameLook) v.previewLook(c.look || lk.loadDefault() || lk.DEFAULTS);
+      }
+      if (v && lk && !p && 'look' in parts && !c.look) v.previewLook(lk.loadDefault() || lk.DEFAULTS);
+    });
+    renderActive();
+    savePrefs();
   }
 
   // Tạo / gỡ ô theo bố cục hiện tại. Ô ngoài bố cục bị gỡ biểu đồ nhưng giữ cấu hình (mở lại vẫn như cũ).
@@ -2155,7 +2202,7 @@ VST.auth.guard().then(function (ctx) {
     $('status-text').textContent = text;
   }
 
-  // ---------- Lưu tùy chọn (chỉ trên trình duyệt này) ----------
+  // ---------- Lưu tùy chọn (trên trình duyệt này; chỉ báo, kiểu biểu đồ, thang giá, giao diện còn theo tài khoản: js/chart-prefs.js) ----------
 
   function loadPrefs() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
@@ -2173,5 +2220,6 @@ VST.auth.guard().then(function (ctx) {
         legendNarrow: state.legendNarrow || undefined,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
+    if (CP) CP.touch(); // chỉ báo, giao diện vừa đổi thì gửi lên tài khoản
   }
 });

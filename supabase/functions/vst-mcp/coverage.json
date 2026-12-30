@@ -503,7 +503,7 @@
    "live-watch",
    "shell-alerts",
    "shell-picks",
-   "chart-sync"
+   "chart-sync", "chart-prefs"
   ],
   "lời bình luận của người dùng": [
    "chat"

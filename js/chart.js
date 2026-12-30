@@ -3739,6 +3739,25 @@ window.VST = window.VST || {};
       this._renderTools();
     }
 
+    // Thay chỉ báo của người dùng bằng bản theo tài khoản (js/chart-prefs.js, sửa ở máy khác). Chỉ báo Jarvis tính lại chỗ như thường.
+    // Mọi bước hoàn tác cũ mang chỉ báo mới: Ctrl+Z một nét vẽ không gọi lại bộ chỉ báo cũ.
+    replaceStudies(list) {
+      this.setStudies((list || []).filter((x) => !/^jv_/.test(x.uid)));
+      this._syncJarvisStudies();
+      const h = this._history;
+      if (h && h.stack.length) {
+        const s = this.getStudies(), stack = [];
+        let index = 0;
+        h.stack.forEach((json, i) => {
+          const e = JSON.parse(json), next = JSON.stringify({ d: Array.isArray(e) ? e : e.d || [], s: s });
+          if (stack[stack.length - 1] !== next) stack.push(next);
+          if (i === h.index) index = stack.length - 1;
+        });
+        this._history = { stack: stack, index: index };
+      }
+      this._renderTools();
+    }
+
     addStudy(id, on) {
       if (this.studies.length >= MAX_STUDIES) return null; // nơi gọi báo "Tối đa …" ngay trên nút (không dùng hộp thoại chặn trang)
       const x = S.create(id, this.studies);
@@ -3871,6 +3890,7 @@ window.VST = window.VST || {};
 
     _storeTemplates(list) {
       try { localStorage.setItem(S.templates.KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+      if (VST.chartPrefs) VST.chartPrefs.touch(); // mẫu chỉ báo theo tài khoản
     }
 
     _saveTemplate() {

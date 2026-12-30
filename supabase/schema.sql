@@ -2272,3 +2272,60 @@ $$;
 
 revoke execute on function public.prefs_put(text, text, jsonb) from public, anon;
 grant execute on function public.prefs_put(text, text, jsonb) to authenticated;
+
+-- 22. Chỉ báo và giao diện Đồ thị kỹ thuật theo tài khoản (dashboard.html, js/chart-prefs.js) --
+-- Mỗi tài khoản một dòng: { v, parts: { c0…c3 (chỉ báo, kiểu biểu đồ, thang giá, cài đặt của từng ô), tpl (mẫu chỉ báo), look (giao diện mặc định) }, at: { phần: ms sửa gần nhất } }.
+-- Chỉ đọc / ghi dòng của mình, tối đa 300 KB. updated_at do máy chủ đặt: máy khách ghi có điều kiện updated_at khớp bản mình đang giữ, lệch thì tải lại rồi mới ghi.
+create table if not exists public.chart_prefs (
+  user_id     uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  data        jsonb not null check (jsonb_typeof(data) = 'object' and jsonb_typeof(data -> 'parts') = 'object' and pg_column_size(data) <= 300000),
+  updated_at  timestamptz not null default now()
+);
+
+comment on table public.chart_prefs is 'Chỉ báo, mẫu chỉ báo và giao diện Đồ thị kỹ thuật của từng người dùng, dùng chung mọi máy.';
+
+create or replace function public.prepare_chart_prefs()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := coalesce((select auth.uid()), new.user_id);
+  else
+    new.user_id := old.user_id;
+  end if;
+  new.updated_at := clock_timestamp();
+  return new;
+end;
+$$;
+
+revoke execute on function public.prepare_chart_prefs() from public, anon, authenticated;
+
+drop trigger if exists chart_prefs_prepare on public.chart_prefs;
+create trigger chart_prefs_prepare
+  before insert or update on public.chart_prefs
+  for each row execute function public.prepare_chart_prefs();
+
+alter table public.chart_prefs enable row level security;
+
+revoke all on public.chart_prefs from anon, authenticated;
+grant select on public.chart_prefs to authenticated;
+grant insert (data), update (data) on public.chart_prefs to authenticated;
+
+drop policy if exists "Đọc cài đặt đồ thị của mình" on public.chart_prefs;
+create policy "Đọc cài đặt đồ thị của mình"
+  on public.chart_prefs for select to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Tạo cài đặt đồ thị của mình" on public.chart_prefs;
+create policy "Tạo cài đặt đồ thị của mình"
+  on public.chart_prefs for insert to authenticated
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Sửa cài đặt đồ thị của mình" on public.chart_prefs;
+create policy "Sửa cài đặt đồ thị của mình"
+  on public.chart_prefs for update to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
