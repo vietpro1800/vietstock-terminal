@@ -41,6 +41,7 @@ import '../../../js/news.js';
 import '../../../js/rs-rating.js';
 import '../../../js/turnover.js';
 import '../../../js/foreign-flow.js';
+import '../../../js/foreign-own.js';
 import '../../../js/impact.js';
 import '../../../js/snowflake.js';
 import '../../../js/strategy-facts.js';
