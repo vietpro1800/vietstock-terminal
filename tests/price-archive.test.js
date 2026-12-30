@@ -1,4 +1,4 @@
-// Kiểm thử nút tải giá từ ngày lên sàn (js/price-archive.js, PriceArchiveSource trong js/data.js), nguồn và kho giả: node tests/price-archive.test.js
+// Kiểm thử nút tải giá từ ngày lên sàn (js/price-archive.js, PriceArchiveSource cùng file), nguồn và kho giả: node tests/price-archive.test.js
 const path = require('path'), assert = require('assert'), fs = require('fs'), os = require('os'), cp = require('child_process'), root = path.join(__dirname, '..'), eq = assert.deepStrictEqual, ok = assert.ok;
 const G = globalThis; G.window = G; G.localStorage = { getItem: () => null, setItem() {} };
 ['config', 'exchanges', 'data', 'chart-history', 'price-archive'].forEach((f) => require(path.join(root, 'js', f + '.js')));

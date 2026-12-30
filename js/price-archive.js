@@ -20,6 +20,63 @@
   const num = (v) => (v > 0 ? String(+(+v).toPrecision(7)) : v === 0 ? '0' : '');
   const EX = { HOSE: 'HOSE', HNX: 'HNX', UPCOM: 'UPCoM' };
 
+  // ---------- Nguồn ----------
+  // Để ở đây chứ không ở data.js vì data.js nằm trong bộ tệp ghim của máy chủ vst-mcp; gọi mạng vẫn qua VST.http của data.js.
+  // Danh sách mọi mã từng có trên ba sàn (cả mã đã hủy niêm yết) và giá ngày từng nhóm nhỏ của VNDirect (finfo: có cả mã đã hủy, có thêm giá chưa điều chỉnh).
+  // Phần trước 2013 và chỉ số: DeepHistorySource, VndirectSource như Đồ thị kỹ thuật.
+  class PriceArchiveSource {
+    constructor(opts) {
+      opts = opts || {}; this.fetchJson = opts.fetchJson || VST.http.fetchJson;
+      this.vnd = opts.vnd || new VST.VndirectSource(); this.deep = opts.deep || new VST.DeepHistorySource();
+      this.hosts = opts.hosts || ['https://api-finfo.vndirect.com.vn', 'https://finfo-api.vndirect.com.vn'];
+    }
+    // Tên miền thứ nhất lỗi đường truyền thì thử tên miền thứ hai; nguồn từ chối (4xx) thì báo lỗi luôn, không hỏi vòng.
+    async _get(path) {
+      let err = null;
+      for (const h of this.hosts) {
+        try { return await this.fetchJson(h + path); } catch (e) { err = e; if (e && e.kind === 'http' && e.status < 500) break; }
+      }
+      throw err;
+    }
+    // → [{ s: mã, name, ex: sàn (HOSE | HNX | UPCOM), type: STOCK | ETF, off: ngày hủy niêm yết hoặc null }]
+    async list() {
+      const f = '&fields=code,type,floor,status,shortName,companyName,delistedDate&size=4000&q=type:';
+      const a = await this._get('/v4/stocks?' + f.slice(1) + 'STOCK'), b = await this._get('/v4/stocks?' + f.slice(1) + 'ETF');
+      return PriceArchiveSource.parseList((a.data || []).concat(b.data || []));
+    }
+    // Giá ngày từ 2013 của vài mã → { MÃ: [{ time, open, high, low, close (điều chỉnh), volume, raw: đóng cửa chưa điều chỉnh }] }; thiếu dòng thì báo lỗi.
+    async rows(list) {
+      const size = list.length * 4500;
+      const j = await this._get('/v4/stock_prices?sort=date:asc&size=' + size + '&fields=code,date,adOpen,adHigh,adLow,adClose,close,nmVolume&q=code:' + list.join(',') + '~date:gte:2000-01-01');
+      if (!j || !Array.isArray(j.data) || (j.totalElements || 0) > j.data.length) { const e = new Error('Trả thiếu dòng'); e.kind = 'parse'; throw e; }
+      return PriceArchiveSource.parseRows(j.data);
+    }
+    index(symbol) { return this.vnd.getHistoryRange(symbol, 0, Date.now() / 1000 + 86400); }
+    old(symbol, to) { return this.deep.getDaily(symbol, to); }
+
+    static parseList(rows) {
+      const by = {};
+      rows.forEach(function (o) {
+        const s = String((o && o.code) || '').trim().toUpperCase(), ex = String(o.floor || '').toUpperCase();
+        if (!/^[A-Z0-9]{3,10}$/.test(s) || ['HOSE', 'HNX', 'UPCOM'].indexOf(ex) < 0 || (o.type === 'STOCK' && s.length !== 3)) return;
+        const off = o.status === 'delisted' ? o.delistedDate || '?' : null, had = by[s];
+        if (had && (!had.off || (off && off <= had.off))) return; // một mã có thể có dòng hủy (chuyển sàn) bên cạnh dòng đang giao dịch
+        by[s] = { s: s, name: String(o.shortName || o.companyName || '').trim(), ex: ex, type: o.type, off: off };
+      });
+      return Object.keys(by).sort().map((s) => by[s]);
+    }
+    static parseRows(rows) {
+      const by = {};
+      rows.forEach(function (o) {
+        const b = { time: Date.parse(o.date + 'T00:00:00Z') / 1000, open: +o.adOpen, high: +o.adHigh, low: +o.adLow, close: +o.adClose, volume: +o.nmVolume || 0, raw: +o.close || 0 };
+        if (b.time > 0 && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0) (by[o.code] = by[o.code] || []).push(b);
+      });
+      Object.keys(by).forEach(function (s) { const l = by[s].sort((a, b) => a.time - b.time).filter((b, i, a) => i === a.length - 1 || a[i + 1].time !== b.time); by[s] = VST.exchanges ? VST.exchanges.cleanBars(s, l) : l; });
+      return by;
+    }
+  }
+  VST.PriceArchiveSource = PriceArchiveSource;
+
   // ---------- Thuần: ghép một mã ----------
   // item: { s, type, off, ex, name }; main: nến VNDirect (hoặc []), old: nến gốc VPS (hoặc []); end: ngày cuối lấy (số ngày từ 1970).
   // → { rows: [mảng theo HEAD], info: { n, from, to, join: ngày đầu của VNDirect, nv: số phiên nguồn VPS, ratio, est, why, lack } }
