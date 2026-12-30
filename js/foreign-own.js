@@ -104,14 +104,15 @@
         if (Math.abs(d) > T * 0.06) {
           let f = 0; big++;
           for (let k = Math.max(0, p - 5); k <= Math.min(l.length - 1, i + 5); k++) f += +recs[k].netVol || 0;
-          if (Math.abs(d - f) > Math.abs(d) * 0.7) j.push({ i: i, d: d / T, first: big === 1 && T === l[p].total });
+          const rest = l[i].held / T - l[p].held / l[p].total - f / T; // phần tỷ lệ dùng room đổi mà mua bán không giải thích
+          if ((d - f) * d > 0 && Math.abs(d - f) > Math.abs(d) * 0.55) j.push({ i: i, d: d / T, rest: rest, first: big === 1 && T === l[p].total && Math.abs(d - f) > Math.abs(d) * 0.7 });
         }
       }
       p = i;
     }
     if (j.length && j[0].first && j[0].d < -0.3) for (let q = 0; q < j[0].i; q++) l[q].held = null;
     for (let k = 0; k < j.length; k++) {
-      const a = j[k], n = j.slice(k + 1, k + 4).findIndex((b) => a.d * b.d < 0 && Math.abs(a.d + b.d) < 0.15 * Math.abs(a.d));
+      const a = j[k], n = j.slice(k + 1, k + 4).findIndex((b) => a.rest * b.rest < 0 && Math.abs(a.rest + b.rest) < 0.15 * Math.abs(a.rest));
       if (n >= 0) { for (let q = a.i; q < j[k + 1 + n].i; q++) l[q].held = null; k += 1 + n; }
     }
   }
@@ -157,6 +158,23 @@
     return rT > 1.01 && Math.abs(rH / rT - 1) < 0.25 * (rT - 1) ? rT : 0; // room giảm (VPB hạ mức trần 5/2021) thì không phải chia tách
   }
 
+  // Mức trần (% cổ phiếu) đổi rồi trở lại đúng mức cũ, và lấy mức cũ thì đường liền hẳn ở cả hai đầu: trần không đổi, chỉ là vốn hóa của nguồn cộng sớm
+  // số cổ phiếu chưa về (SSI 2–7/2026, HCM 1–6/2024) → số cổ phiếu = room / mức trần cũ.
+  function sameCap(g) {
+    const cap = (s) => (s && s.n && s.total > 0 ? s.total / s.n : 0), near = (a, b, e) => a > 0 && b > 0 && Math.abs(a / b - 1) < e;
+    for (let i = 1; i < g.length - 1; i++) {
+      const p = g[i - 1], x = cap(p);
+      if (!x || !cap(g[i]) || near(cap(g[i]), x, 0.02)) continue;
+      let j = i;
+      while (j + 1 < g.length && j - i < 3 && cap(g[j + 1]) && !near(cap(g[j + 1]), x, 0.005)) j++;
+      const z = g[j + 1];
+      if (!z || !near(cap(z), x, 0.005)) continue;
+      const a = p.rows[p.rows.length - 1].held / p.n, b = z.rows[0].held / z.n, h = g[i].rows[0].held, k = g[j].rows[g[j].rows.length - 1].held;
+      const was = Math.abs(h / g[i].n - a) + Math.abs(k / g[j].n - b), now = Math.abs(h / g[i].total * x - a) + Math.abs(k / g[j].total * x - b);
+      if (now < was * 0.5) { for (let q = i; q <= j; q++) g[q].n = g[q].total / x; i = j; }
+    }
+  }
+
   function build(recs, shares) {
     const out = [], g = segments(held(recs)), std = (s, n) => { const cap = s.total / n * 100, x = [20, 30, 49, 100].find((k) => cap > k * 1.0005 && cap < k * 1.08); return x ? s.total / x * 100 : n; };
     // Đi từ mới về cũ: qua một lần chia tách thì suy số cổ phiếu từ đoạn sau, vì đoạn ngắn ngay trước đó có khi nằm trọn sau ngày không hưởng quyền (VNM 9/2018, ACB 8/2019).
@@ -168,6 +186,7 @@
       if (n && s.total > n) n = s.total; // room không thể quá 100% số cổ phiếu: vốn hóa của nguồn chưa cập nhật
       s.n = n ? std(s, n) : null;
     }
+    sameCap(g);
     g.forEach(function (s, i) {
       const n = s.n || (i && g[i - 1].total === s.total ? g[i - 1].n : null);
       if (!n) return;
