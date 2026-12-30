@@ -25,6 +25,7 @@ window.VST = window.VST || {};
     return VST.motionPlayer.open(Object.assign({ audio: audio }, o));
   };
   VST.openMotion.base = '';
+  VST.openMotion.load = load; // tệp chỉ cần khi xuất MP4
   // Gắn vào nút: đang nạp thì khóa nút, lỗi thì báo bằng say(câu).
   VST.openMotion.bind = function (btn, make, say) {
     if (!btn) return;

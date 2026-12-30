@@ -175,10 +175,10 @@ VST.auth.guard().then(function (ctx) {
     VST.openMotion.bind($('ov-motion'), () => ({ kind: 'market', name: 'thị trường', collect: async function () {
       const full = (d) => d && d.breadth && d.value.avg20 && d.impact && d.foreign && (d.foreign.top || d.live), wait = () => new Promise((ok) => setTimeout(ok, 250));
       let d = null;
-      for (let i = 0; i < 48; i++) { d = bulletinData(); if (full(d) && (d.fg || i > 12)) break; await wait(); }
+      for (let i = 0; i < 48; i++) { d = bulletinData(); if (full(d) && (d.fg || i > 12) && (fgCard.index || i > 24)) break; await wait(); }
       if (!d) throw new Error('Số liệu phiên chưa tải xong. Chờ một chút rồi bấm lại.');
       const at = (k) => { const v = d.fg && VST.fearGreed.at(fgCard.res, k); return v ? v.value : null; }, f = state.fRows && ov.foreign(state.fRows);
-      return VST.motionData.market(d, { now: Date.now(), share: share(), fg: { prev: at(1), week: at(5), month: at(21) }, net20: f && state.fRows.filter((r) => !r.missing).length >= 20 ? f.sum20 : null, approx: !(state.board && state.board.sameDay) });
+      return VST.motionData.market(d, { now: Date.now(), share: share(), fg: { prev: at(1), week: at(5), month: at(21) }, net20: f && state.fRows.filter((r) => !r.missing).length >= 20 ? f.sum20 : null, approx: !(state.board && state.board.sameDay), long: fgCard.index }); // nến thẻ chỉ số chỉ ~80 phiên, MA200 cần nến dài của thẻ Sợ hãi & Tham lam
     } }), say);
     VST.openMotion.bind($('ov-s-motion'), () => (state.symbol ? { kind: 'symbol', name: state.symbol, collect: async function () {
       const r = await symView.motionData(), last = ov.dateKey(r.bars[r.bars.length - 1].time), row = !r.live && state.board && state.board.session === last && state.board.sameDay ? boardRows().find((x) => x.symbol === r.symbol) : null;

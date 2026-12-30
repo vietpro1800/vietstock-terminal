@@ -34,7 +34,7 @@
       over: function (x, t, P, a) {
         // tên các ngành lớn lúc nhìn toàn cảnh
         const k0 = on(t, 0.5, 0.9) * (1 - on(t, 1.35, 1.7)) * a;
-        if (k0 > 0) { const put = []; G.slice(0, 9).forEach(function (g) { const p = P(g.x, g.y, 0); x.globalAlpha = k0; x.textAlign = 'center'; font(x, 34, 700); const w = x.measureText(g.s.name).width; if (p.x - w / 2 < 30 || p.x + w / 2 > W - 30 || put.some((q) => Math.abs(q[0] - p.x) < (q[2] + w) / 2 + 34 && Math.abs(q[1] - p.y) < 66)) return; put.push([p.x, p.y, w]); rr(x, p.x - w / 2 - 14, p.y - 28, w + 28, 46, 14); x.fillStyle = 'rgba(2,6,12,0.72)'; x.fill(); x.fillStyle = C.text; x.fillText(g.s.name, p.x, p.y + 8); x.globalAlpha = 1; }); }
+        if (k0 > 0) { const put = []; G.slice(0, 9).forEach(function (g) { const p = P(g.x, g.y, 0); x.globalAlpha = k0; x.textAlign = 'center'; font(x, 34, 700); const w = x.measureText(g.s.name).width; if (p.x - w / 2 < 30 || p.x + w / 2 > W - 30 || put.some((q) => Math.abs(q[0] - p.x) < (q[2] + w) / 2 + 34 && Math.abs(q[1] - p.y) < 66)) return; put.push([p.x, p.y, w]); rr(x, p.x - w / 2 - 14, p.y - 28, w + 28, 46, 14); x.fillStyle = rgba(C.plate, 0.72); x.fill(); x.fillStyle = C.text; x.fillText(g.s.name, p.x, p.y + 8); x.globalAlpha = 1; }); }
         const p = P(tgt[0], tgt[1], 0), z = on(t, 3.2, 3.5) * a;
         if (z > 0) {
           const R = 4.4 * p.s * 1.05, col = C[up];
@@ -79,7 +79,7 @@
       text: function (x, t) {
         const out = this.len - 0.3, i = Math.round(headAt(t)), fin = t > 3.8;
         txt(x, d.symbol, 80, 300, { s: 60, w: 800, c: C.soft, t: t, in: 0.35, out: out }); num(x, dm(d.bars[i].d), W - 80, 300, { s: 50, w: 600, c: C.dim, al: 'right', t: t, in: 0.5, out: out });
-        const nw = num(x, nf(d.bars[i].c), 76, 470, { s: 176, max: 760, t: t, in: 0.5, out: out, c: fin ? C[up] : C.text }); txt(x, 'đồng', 76 + nw + 24, 470, { s: 60, w: 600, c: C.dim, t: t, in: 0.7, out: out });
+        const nw = num(x, nf(d.bars[i].c), 76, 470, { s: 176, max: 760, t: t, in: 0.5, out: out, c: fin ? C[up] : null }); txt(x, 'đồng', 76 + nw + 24, 470, { s: 60, w: 600, c: C.dim, t: t, in: 0.7, out: out });
         txt(x, (d.chg ? sn(d.chg) + ' đồng (' + sn(d.pct, 2) + '%)' : 'Đứng giá') + (d.limit === 'ceil' ? ', giá trần' : d.limit === 'floor' ? ', giá sàn' : ''), 80, 562, { s: 64, w: 700, max: 920, c: C[up], t: t, in: 3.85, out: out });
         if (d.high > d.low) txt(x, 'Trong phiên: ' + nf(d.low) + ' đến ' + nf(d.high), 80, 636, { s: 46, w: 500, t: t, in: 4.2, out: out });
       },
@@ -90,11 +90,11 @@
     const avg = L.slice(0, -1).reduce((a, b) => a + b.v, 0) / Math.max(1, m2 - 1) * share, ratio = avg > 0 ? last.v / avg : 0, dv = V2.reduce((a, v) => a + v, 0) / N, hh = Math.min(13.4, 640 / (most(v2) / 3));
     const cx2 = (c) => 440 - (m2 - 1 - c) * 44, y2 = 540, yAvg = y2 - avg / dv / 3 * hh, rise = (c, t) => E.out(sg(t, 0.4 + c * 0.045, 1.2 + c * 0.045)), pre = (m2 - 1) + ' phiên trước' + (share < 1 ? ', cùng giờ' : '');
     const s2 = m2 < 6 || !(avg > 0) || !(last.v > 0) ? null : {
-      id: 'volume', len: 4.6, land: { stage: [0.98, 1390, 560, CX, 1190] }, mood: '#0e7490',
+      id: 'volume', len: 4.6, land: { stage: [0.98, 1390, 560, CX, 1190] }, mood: C.mValue,
       cam: (t) => ({ yaw: mix(0.42, -0.1, on(t, 0, 3.6, E.ss)), pitch: 0.06, zoom: mix(1.02, 0.98, on(t, 0, 4.6, E.ss)) }),
       dot: function (i, t, o, r) { const c = findIn(v2, i), k = i - v2[c], l = c === m2 - 1; o.x = cx2(c) + (k % 3 - 1) * 10.5; o.y = y2 - Math.floor(k / 3) * hh * rise(c, t); o.z = ((k * 7) % 3 - 1) * 10; o.r = l ? 5.4 : 4.6; o.c = l ? up : 'accent'; o.a = l ? 1 : 0.72; o.d = c / m2; },
-      scene: function (x, t, P, a) { const k = on(t, 1.4, 2.1), y = yAvg; if (k > 0) { const A = P(-470, y, 0), B = P(470, y, 0); x.setLineDash([14, 12]); path(x, [A, { x: mix(A.x, B.x, k), y: mix(A.y, B.y, k) }], '#eef2f8', 3, 0.75 * a); x.setLineDash([]); } const q = P(cx2(m2 - 1), y2 - 320, 0); x.globalCompositeOperation = 'lighter'; glow(x, q.x, q.y, 360, C[up], 0.35 * a * on(t, 1.4, 2)); x.globalCompositeOperation = 'source-over'; },
-      over: function (x, t, P, a) { const k = on(t, 1.7, 2.2) * a, y = yAvg, p = P(-452, y, 0); x.globalAlpha = k; font(x, 40, 600); x.textAlign = 'left'; const s = 'Trung bình ' + pre + ': ' + vol(avg), w = x.measureText(s).width; rr(x, p.x - 6, p.y - 84, w + 36, 62, 16); x.fillStyle = 'rgba(2,6,12,0.86)'; x.fill(); x.fillStyle = C.text; x.fillText(s, p.x + 12, p.y - 40); x.globalAlpha = 1; },
+      scene: function (x, t, P, a) { const k = on(t, 1.4, 2.1), y = yAvg; if (k > 0) { const A = P(-470, y, 0), B = P(470, y, 0); x.setLineDash([14, 12]); path(x, [A, { x: mix(A.x, B.x, k), y: mix(A.y, B.y, k) }], C.line, 3, 0.75 * a); x.setLineDash([]); } const q = P(cx2(m2 - 1), y2 - 320, 0); x.globalCompositeOperation = 'lighter'; glow(x, q.x, q.y, 360, C[up], 0.35 * a * on(t, 1.4, 2)); x.globalCompositeOperation = 'source-over'; },
+      over: function (x, t, P, a) { const k = on(t, 1.7, 2.2) * a, y = yAvg, p = P(-452, y, 0); x.globalAlpha = k; font(x, 40, 600); x.textAlign = 'left'; const s = 'Trung bình ' + pre + ': ' + vol(avg), w = x.measureText(s).width; rr(x, p.x - 6, p.y - 84, w + 36, 62, 16); x.fillStyle = rgba(C.plate, 0.86); x.fill(); x.fillStyle = C.text; x.fillText(s, p.x + 12, p.y - 40); x.globalAlpha = 1; },
       text: function (x, t) {
         const out = this.len - 0.3;
         txt(x, ratio >= 1.5 ? 'Khối lượng tăng vọt' : ratio >= 1.15 ? 'Khối lượng tăng' : ratio > 0.85 ? 'Khối lượng quanh trung bình' : 'Khối lượng thấp', 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: out, max: 920 });
@@ -117,7 +117,7 @@
       dot: function (i, t, o, r) { const c = findIn(gap3, i), m = gap3[c + 1] - gap3[c], k = i - gap3[c], s = cl((h3(t) - c) / 1.5 + 1), q = (k + 0.5) / m, z = pa[c] >= pb[c]; o.x = x3(c) + (r[0] - 0.5) * 30; o.y = mix(y3(pb[c]), y3(pa[c]), q); o.z = (r[1] - 0.5) * 60 + (1 - s) * 500 * (r[2] - 0.3); o.r = 4; o.c = z ? 'up' : 'down'; o.a = s * mix(0.18, 0.75, q); o.d = c / n3; },
       scene: function (x, t, P, a) {
         const h = h3(t), f = Math.floor(h), z = h - f;
-        [[pb, '#ff8a8a', C[tone(pb[n3 - 1])]], [pa, '#d9ffe6', C[tone(pa[n3 - 1])]]].forEach(function (l) { const pts = []; for (let i = 0; i <= f; i++) pts.push(P(x3(i), y3(l[0][i]), 0)); if (f < n3 - 1) pts.push(P(x3(h), y3(mix(l[0][f], l[0][f + 1], z)), 0)); const e = pts[pts.length - 1]; x.globalCompositeOperation = 'lighter'; path(x, pts, l[2], 26, 0.25 * a); glow(x, e.x, e.y, 130, l[2], 0.7 * a); x.globalCompositeOperation = 'source-over'; path(x, pts, l[1], 7, a); x.beginPath(); x.arc(e.x, e.y, 13, 0, 7); x.fillStyle = rgba('#ffffff', a); x.fill(); });
+        [[pb, U.tint(C[tone(pb[n3 - 1])], 0.45), C[tone(pb[n3 - 1])]], [pa, U.tint(C[tone(pa[n3 - 1])], 0.8), C[tone(pa[n3 - 1])]]].forEach(function (l) { const pts = []; for (let i = 0; i <= f; i++) pts.push(P(x3(i), y3(l[0][i]), 0)); if (f < n3 - 1) pts.push(P(x3(h), y3(mix(l[0][f], l[0][f + 1], z)), 0)); const e = pts[pts.length - 1]; x.globalCompositeOperation = 'lighter'; path(x, pts, l[2], 26, 0.25 * a); glow(x, e.x, e.y, 130, l[2], 0.7 * a); x.globalCompositeOperation = 'source-over'; path(x, pts, l[1], 7, a); x.beginPath(); x.arc(e.x, e.y, 13, 0, 7); x.fillStyle = rgba(C.white, a); x.fill(); });
       },
       over: function (x, t, P, a) {
         const h = h3(t), f = Math.floor(h), z = h - f, l = [[pa, d.symbol], [pb, 'VN-Index']].map(function (l) { const v = f < n3 - 1 ? mix(l[0][f], l[0][f + 1], z) : l[0][n3 - 1], p = P(x3(h), y3(v), 0); return { v: v, n: l[1], x: p.x + 34, y: p.y }; });
@@ -135,11 +135,11 @@
     const fo = d.foreign || {}, days = (fo.days || []).slice(-20), n4 = days.length, can4 = n4 >= 5 && days.some((v) => v), v4 = split(can4 ? days : [1]), sc = Math.min(8.2, 400 / (most(v4) / 4)), x4 = (c) => 437 - (n4 - 1 - c) * 46;
     const run = Math.min(n4, Math.abs(fo.streak || 0)), nm = fo.net > 0 ? 'mua ròng' : fo.net < 0 ? 'bán ròng' : 'không mua bán ròng';
     const s4 = !can4 ? null : {
-      id: 'foreign', len: 5.2, land: { stage: [0.96, 1390, 560, CX, 1190] }, mood: fo.net > 0 ? '#166534' : '#7f1d1d',
+      id: 'foreign', len: 5.2, land: { stage: [0.96, 1390, 560, CX, 1190] }, mood: fo.net > 0 ? C.mBuy : C.mSell,
       cam: (t) => ({ yaw: mix(-0.42, 0.12, on(t, 0, 4.4, E.ss)), pitch: 0.05, y: 0 }),
       dot: function (i, t, o, r) { const c = findIn(v4, i), k = i - v4[c], u = days[c] > 0, e = E.out(sg(t, 0.4 + c * 0.05, 1.3 + c * 0.05)), hot = c >= n4 - run; o.x = x4(c) + (k % 4 - 1.5) * 8.4; o.y = 230 + (u ? -1 : 1) * (12 + Math.floor(k / 4) * sc * e); o.z = ((k * 5) % 4 - 1.5) * 9; o.r = 3.7; o.c = u ? 'up' : 'down'; o.a = hot ? 1 : mix(0.8, 0.42, on(t, 1.8, 2.4)); o.d = c / n4; },
       scene: function (x, t, P, a) { const p = P(x4(n4 - run / 2), 130, 0); x.globalCompositeOperation = 'lighter'; glow(x, p.x, p.y, 380, C[tone(fo.net)], 0.28 * a * on(t, 1.8, 2.5)); x.globalCompositeOperation = 'source-over'; },
-      over: function (x, t, P, a) { if (run < 2) return; const k = on(t, 1.9, 2.5), y = 450, l = P(x4(n4 - run) - 18, y, 0), r = P(x4(n4 - 1) + 18, y, 0), m = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }; path(x, [{ x: mix(m.x, l.x, k), y: mix(m.y, l.y, k) }, { x: mix(m.x, r.x, k), y: mix(m.y, r.y, k) }], C[tone(fo.net)], 5, k * a); x.globalAlpha = k * a; font(x, 48, 700); x.textAlign = 'center'; const s = run + ' phiên liên tiếp', w = x.measureText(s).width, sx = Math.min(m.x, W - 54 - w / 2); rr(x, sx - w / 2 - 16, m.y + 18, w + 32, 64, 16); x.fillStyle = 'rgba(2,6,12,0.8)'; x.fill(); x.fillStyle = C.text; x.fillText(s, sx, m.y + 64); x.globalAlpha = 1; },
+      over: function (x, t, P, a) { if (run < 2) return; const k = on(t, 1.9, 2.5), y = 450, l = P(x4(n4 - run) - 18, y, 0), r = P(x4(n4 - 1) + 18, y, 0), m = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }; path(x, [{ x: mix(m.x, l.x, k), y: mix(m.y, l.y, k) }, { x: mix(m.x, r.x, k), y: mix(m.y, r.y, k) }], C[tone(fo.net)], 5, k * a); x.globalAlpha = k * a; font(x, 48, 700); x.textAlign = 'center'; const s = run + ' phiên liên tiếp', w = x.measureText(s).width, sx = Math.min(m.x, W - 54 - w / 2); rr(x, sx - w / 2 - 16, m.y + 18, w + 32, 64, 16); x.fillStyle = rgba(C.plate, 0.8); x.fill(); x.fillStyle = C.text; x.fillText(s, sx, m.y + 64); x.globalAlpha = 1; },
       text: function (x, t) {
         const out = this.len - 0.3;
         txt(x, 'Khối ngoại ' + nm, 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: out, max: 920 }); num(x, fo.net ? ty(fo.net * Math.max(1e-6, on(t, 0.8, 2.0)), true) : '0 đồng', 80, 490, { s: 150, max: 900, c: C[tone(fo.net)], t: t, in: 0.7, out: out }); txt(x, (d.live ? 'tạm tính, ' : '') + 'phiên ' + dm(d.date), 84, 566, { s: 48, w: 500, t: t, in: 1.0, out: out });
@@ -148,10 +148,10 @@
     };
 
     // 5. Cơ bản: bốn vòng chấm
-    const fu = d.fund || {}, K = [fu.pe != null && ['P/E', nf(fu.pe, 1), 'lần', 'accent'], fu.pb != null && ['P/B', nf(fu.pb, 1), 'lần', 'ceil'], fu.roe != null && ['ROE', (fu.roe < 0 ? '−' : '') + nf(fu.roe, 1) + '%', fu.roeMed != null ? 'ngành: ' + (fu.roeMed < 0 ? '−' : '') + nf(fu.roeMed, 1) + '%' : '', fu.roe < 0 ? 'down' : 'up'], fu.div > 0 && ['Cổ tức', nf(fu.div, 1) + '%', 'trên thị giá', 'ref']].filter(Boolean), q5 = Math.ceil(N / Math.max(1, K.length));
+    const fu = d.fund || {}, K = [fu.pe != null && ['P/E', nf(fu.pe, 1), 'lần', 'ring'], fu.pb != null && ['P/B', nf(fu.pb, 1), 'lần', 'ring'], fu.roe != null && ['ROE', (fu.roe < 0 ? '−' : '') + nf(fu.roe, 1) + '%', fu.roeMed != null ? 'ngành: ' + (fu.roeMed < 0 ? '−' : '') + nf(fu.roeMed, 1) + '%' : '', fu.roe < 0 ? 'down' : 'ring'], fu.div > 0 && ['Cổ tức', nf(fu.div, 1) + '%', 'trên thị giá', 'ring']].filter(Boolean), q5 = Math.ceil(N / Math.max(1, K.length));
     const c5 = (k) => (K.length === 2 ? [k ? 235 : -235, -20] : K.length === 3 && k === 2 ? [0, 240] : [k % 2 ? 235 : -235, k < 2 ? -270 : 240]);
     const s5 = K.length < 2 ? null : {
-      id: 'fund', len: 4.9, land: { stage: [0.95, 1390, 556, CX, 1000] }, mood: '#312e81',
+      id: 'fund', len: 4.9, land: { stage: [0.95, 1390, 556, CX, 1000] }, mood: C.mFund,
       cam: (t) => ({ zoom: mix(0.95, 1.01, on(t, 0, 5, E.ss)), yaw: 0.06 * Math.sin(t * 0.9), sy: 1010 }),
       dot: function (i, t, o, r) { const k = Math.floor(i / q5), c = c5(k), u = (i % q5) / q5 * Math.PI * 2 + t * 0.35, v = i * 2.4 + t * 1.6, tilt = 0.95 * Math.exp(-t * 1.1) + 0.12 * Math.sin(t * 1.4 + k), R = 176 + Math.cos(v) * 17, X = Math.cos(u) * R, Y = Math.sin(u) * R, Zz = Math.sin(v) * 17; o.x = c[0] + X; o.y = c[1] + Y * Math.cos(tilt) - Zz * Math.sin(tilt); o.z = Y * Math.sin(tilt) + Zz * Math.cos(tilt); o.r = 4.4; o.c = K[k][3]; o.a = o.z > 60 ? 0.4 : 0.9; o.d = k * 0.25; },
       text: function (x, t) {
@@ -162,7 +162,7 @@
       },
     };
     const s6 = d.fg ? U.gauge(d.fg, N, 'Sợ hãi & Tham lam của ' + d.symbol, 'So với lịch sử của chính ' + d.symbol + ', thang 0 đến 100') : null;
-    const s7 = U.outro(N, 'Bản tin ' + d.symbol + ' tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : '') + dmy(d.date), 'Số liệu tự động từ ThảoChi Stock, chỉ để tham khảo.');
-    return U.film({ dots: N, seed: 23, right: when }, [s0, s1, s2, s3, s4, s5, s6, s7].filter(Boolean));
+    const s7 = U.outro(N, 'Bản tin ' + d.symbol + ' tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : '') + dmy(d.date), 'Tạo tự động từ số liệu thị trường, chỉ để tham khảo.');
+    return U.film({ dots: N, seed: 23, right: when, air: d.pct }, [s0, s1, U.maScene(d.ma, N, d.chg), s2, s3, s4, s5, s6, s7].filter(Boolean));
   };
 })(typeof window === 'undefined' ? globalThis : window);
