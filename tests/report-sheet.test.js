@@ -49,6 +49,28 @@ const src = (more) => Object.assign({ load: async () => ({ bars: bars, index: nu
     assert.strictEqual(p.$('pr-report-body').querySelector('[contenteditable]').textContent, old);
     assert.ok(p.$('pr-report-reset').disabled);
   });
+  await test('Xuất Word: thư viện tải trượt thì tự thử lại, trượt hẳn mới báo lỗi và lần sau nạp lại', async () => {
+    const p = page({ techOnly: true }), said = [], built = [], realTimer = globalThis.setTimeout, build = VST.reportDocx.build, log = console.error;
+    let miss = 2, loads = 0;
+    const add = document.head.appendChild;
+    document.head.appendChild = function (el) {
+      const r = add.call(this, el);
+      if (/docx@/.test(el.src || '')) { loads++; Promise.resolve().then(() => { if (miss-- > 0) el.onerror(); else { globalThis.docx = { Document: function () {} }; el.onload(); } }); }
+      return r;
+    };
+    globalThis.setTimeout = (f, ms) => realTimer(f, Math.min(ms, 1));
+    globalThis.alert = (x) => said.push(x); console.error = () => {};
+    VST.reportDocx.build = async () => { built.push(1); throw new Error('dừng ở đây'); }; // chỉ thử phần nạp thư viện
+    const click = async () => { p.$('pr-report-docx').click(); for (let i = 0; i < 40 && p.$('pr-report-docx').disabled; i++) await new Promise((ok) => realTimer(ok, 5)); };
+    try {
+      await p.sheet.openIndex(IX, src());
+      miss = 99; await click();
+      assert.deepStrictEqual([loads, built.length, said.length], [3, 0, 1]); assert.ok(/Không tải được thư viện/.test(said[0]));
+      miss = 2; await click();
+      assert.deepStrictEqual([loads, built.length], [6, 1]);
+      assert.ok(!p.$('pr-report-docx').disabled && p.$('pr-report-docx').textContent === 'Xuất Word');
+    } finally { globalThis.setTimeout = realTimer; VST.reportDocx.build = build; console.error = log; delete globalThis.docx; delete globalThis.alert; }
+  });
   await test('đóng bằng nút và phím Esc; Esc không lan sang lớp phủ nằm dưới', async () => {
     const p = page();
     assert.ok(!p.$('pr-report-kind').hidden);
