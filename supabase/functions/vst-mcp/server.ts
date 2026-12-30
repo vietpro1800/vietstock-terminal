@@ -33,7 +33,7 @@ M.host = {
   rest: async (path: string) => { if (!TABLES.test(path)) throw new Error('bảng lạ'); return (await read('/rest/v1/' + path)).json(); },
   list: async (bucket: string, prefix: string) => { if (bucket !== 'powerrank') throw new Error('bucket lạ'); return ((await (await read('/storage/v1/object/list/' + bucket, { method: 'POST', body: JSON.stringify({ prefix, limit: 100 }), headers: { 'Content-Type': 'application/json' } })).json()) as { name: string }[]).map((x) => x.name); },
   file: async (bucket: string, name: string) => { if (bucket !== 'powerrank' || !/^(shared\/[\w.-]+|snowflake\.json)$/.test(name)) throw new Error('file lạ'); return (await read('/storage/v1/object/' + bucket + '/' + name)).arrayBuffer(); },
-  rpc: async (name: string, body: unknown) => { if (!/^jarvis_(read|draw|drop|notes?)$/.test(name)) throw new Error('hàm lạ'); return (await read('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })).json(); },
+  rpc: async (name: string, body: unknown) => { if (!/^(jarvis_(read|draw|drop|notes?)|foreign_history)$/.test(name)) throw new Error('hàm lạ'); return (await read('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })).json(); },
   // Hồ sơ công ty Mỹ nộp cho SEC (sec.ts). Địa chỉ liên hệ SEC đòi khai nằm ở secret SEC_CONTACT, không ghi ra đâu cả.
   sec: (globalThis as any).VST.mcpSec && (globalThis as any).VST.mcpSec(Deno.env.get('SEC_CONTACT') || ''),
   // Chữ ký cho mã xác nhận xóa nét: chỉ máy chủ tạo và kiểm được.

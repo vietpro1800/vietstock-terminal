@@ -215,25 +215,42 @@
     routes[VND + '?q=type:STOCK~tradingDate:2026-11-25'] = { totalPages: 1, data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 1, sellVol: 0, buyVal: 5e6, sellVal: 0 }] };
     const now = Date.UTC(2026, 11, 12, 3, 0);
     await new VST.ForeignSource({ retryMs: 1 }).getMarket(20, ['2026-11-25'], now);
-    ok(/2026-11-25/.test(mem['vst.foreign.market.v2'] || ''), 'đã lưu');
+    ok(/2026-11-25/.test(mem['vst.foreign.market.v3'] || ''), 'đã lưu');
     routes = {};
     const r = await new VST.ForeignSource({ retryMs: 1 }).getMarket(20, ['2026-11-25'], now);
     eq(r.rows.length, 1); eq(r.rows[0].buyVal, 5e6);
     delete globalThis.localStorage;
   });
 
-  await test('getMarket: dùng dòng tổng cổ phiếu 3 sàn (một lệnh), không cộng dòng chỉ số / phái sinh', async function () {
+  await test('getMarket: dùng dòng tổng từng sàn (một lệnh), tách HOSE / HNX / UPCoM; phiên chưa có dòng tổng thì cộng cổ phiếu, không cộng chỉ số / phái sinh', async function () {
     routes = {};
-    const row = (code, date, b, sl, type) => ({ code: code, type: type || 'SECURITIES', tradingDate: date, buyVol: b, sellVol: sl, buyVal: b * 1e4, sellVal: sl * 1e4 });
-    routes[VND + '?q=code:STOCK_HOSE,STOCK_HNX,STOCK_UPCOM~tradingDate:gte:2026-12-21'] = { data: [
-      row('STOCK_HOSE', '2026-12-22', 100, 40), row('STOCK_HNX', '2026-12-22', 5, 6), row('STOCK_UPCOM', '2026-12-22', 1, 0),
-      row('VNINDEX', '2026-12-22', 999, 0, 'INDEX')] };
+    const row = (code, date, b, sl, type, floor) => ({ code: code, type: type || 'SECURITIES', floor: floor, tradingDate: date, buyVol: b, sellVol: sl, buyVal: b * 1e4, sellVal: sl * 1e4 });
+    routes[VND + '?q=code:VNINDEX,HNX,UPCOM~tradingDate:gte:2026-12-21'] = { data: [
+      row('VNINDEX', '2026-12-22', 100, 40), row('HNX', '2026-12-22', 5, 6), row('UPCOM', '2026-12-22', 1, 0),
+      row('STOCK_HOSE', '2026-12-22', 999, 0), row('VN30', '2026-12-22', 999, 0, 'INDEX')] };
     routes[VND + '?q=type:STOCK~tradingDate:2026-12-21'] = { totalPages: 1, data: [
-      row('HPG', '2026-12-21', 10, 30, 'STOCK'), row('VN30', '2026-12-21', 500, 1, 'INDEX'), row('41I1H1000', '2026-12-21', 500, 1, 'FU')] };
+      row('HPG', '2026-12-21', 10, 30, 'STOCK', 'HOSE'), row('BSR', '2026-12-21', 2, 1, 'STOCK', 'UPCOM'), row('VN30', '2026-12-21', 500, 1, 'INDEX'), row('41I1H1000', '2026-12-21', 500, 1, 'FU')] };
     const r = await new VST.ForeignSource({ storeKey: null, retryMs: 1 }).getMarket(20, ['2026-12-21', '2026-12-22'], Date.UTC(2026, 11, 22, 17, 0));
     eq(r.rows.map(key).join(), '2026-12-21,2026-12-22');
-    eq(r.rows[0].netVol, -20); eq(r.rows[1].buyVol, 106); eq(r.rows[1].net, 60 * 1e4);
+    eq(r.rows[0].netVol, -19); eq(r.rows[1].buyVol, 106); eq(r.rows[1].net, 60 * 1e4);
+    eq(JSON.stringify(r.rows[0].ex), JSON.stringify({ HOSE: [1e5, 3e5], UPCOM: [2e4, 1e4] })); eq(JSON.stringify(r.rows[1].ex), JSON.stringify({ HOSE: [1e6, 4e5], HNX: [5e4, 6e4], UPCOM: [1e4, 0] }));
     ok(VST.ForeignSource.isStock({ code: 'HPG' }) && !VST.ForeignSource.isStock({ code: 'STOCK_HOSE' }) && !VST.ForeignSource.isStock({ code: 'VN30F1M', type: 'FU' }), 'isStock');
+  });
+
+  await test('ForeignHistorySource: lần đầu lấy cả bảng, lần sau chỉ xin phần mới; máy chủ lỗi thì dùng bản cũ', async function () {
+    const store = {}, kv = { get: async (k) => store[k], set: async (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); } }, asked = [];
+    const old = globalThis.fetch; let reply = { at: '2026-12-29T09:05:00+00:00', rows: [['2026-12-28', 10, 5, null, null, 1, 2, 'f-f'], ['2026-12-29', 20, 5, null, null, 1, 2, 'v-v']] };
+    globalThis.fetch = async function (u, o) { asked.push([u, o.headers]); if (!reply) throw new TypeError('mạng'); return { ok: true, status: 200, json: async () => reply }; };
+    const mk = () => new VST.ForeignHistorySource({ url: 'https://sb/rest/v1/rpc/foreign_history', apikey: 'pk', token: async () => 'T', kv: kv }), T0 = Date.UTC(2026, 11, 29, 10);
+    try {
+      let r = await mk().load(T0); eq(r.rows.length, 2); eq(asked[0][0], 'https://sb/rest/v1/rpc/foreign_history'); eq(asked[0][1].Authorization, 'Bearer T');
+      reply = { at: '2026-12-30T09:05:00+00:00', rows: [['2026-12-29', 21, 5, null, null, 1, 2, 'v-v'], ['2026-12-30', 7, 9, null, null, 1, 2, 'v-v']] };
+      r = await mk().load(T0 + 86400000); eq(r.rows.map((x) => x[0] + ':' + x[1]).join(), '2026-12-28:10,2026-12-29:21,2026-12-30:7'); ok(asked[1][0].endsWith('?p_after=' + encodeURIComponent('2026-12-29T08:55:00.000Z')), asked[1][0]);
+      reply = { at: null, rows: [] }; r = await mk().load(T0 + 86400000); eq(r.rows.length, 3); eq(store['foreign.hist.v1'].at, '2026-12-30T09:05:00+00:00');
+      reply = null; r = await mk().load(T0 + 86400000); ok(r.stale && r.rows.length === 3, 'bản cũ');
+      reply = { at: null, rows: [] }; delete store['foreign.hist.v1']; let e = null; try { await mk().load(T0); } catch (x) { e = x; } ok(e, 'bảng còn trống → báo lỗi để thẻ quay về 20 phiên');
+      e = null; try { await new VST.ForeignHistorySource({ url: 'https://sb/x', token: async () => null, kv: kv }).load(T0); } catch (x) { e = x; } ok(e, 'chưa đăng nhập');
+    } finally { globalThis.fetch = old; }
   });
 
   await test('vnToday: trước 15:30 giờ VN chưa hết phiên', function () {

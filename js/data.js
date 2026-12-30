@@ -1282,7 +1282,15 @@ window.VST = window.VST || {};
   //   chép trùng → chỉ dùng khi VNDirect lỗi, hoặc để lấp phiên VNDirect toàn 0 sau khi dời đúng ngày (fillFromStore).
   // getHistory(symbol, sessions) → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, src? }] }
   //   (cũ → mới, tối đa `sessions` phiên). Mọi nguồn lỗi → DataError.
-  const STOCK_TOTALS = ['STOCK_HOSE', 'STOCK_HNX', 'STOCK_UPCOM']; // dòng tổng cổ phiếu từng sàn trong bảng foreigns của VNDirect
+  // Dòng tổng cả sàn trong bảng foreigns của VNDirect (mọi mã, gồm cả quỹ ETF, chứng quyền; khớp lệnh + thỏa thuận), cùng cách tính với file FiinProX nên nối liền được
+  // với lịch sử dài trên máy chủ (ForeignHistorySource). VNINDEX = cả sàn HOSE.
+  const BOARD_TOTALS = { VNINDEX: 'HOSE', HNX: 'HNX', UPCOM: 'UPCOM' };
+  const boardOf = (v) => { const s = String(v || '').toUpperCase(); return s === 'HSX' ? 'HOSE' : /^(HOSE|HNX|UPCOM)$/.test(s) ? s : null; };
+  function addBoard(acc, board, buy, sell) { // số từng sàn (đồng) trong acc.ex = { HOSE: [mua, bán], … }
+    if (!board) return;
+    const e = acc.ex || (acc.ex = {}), p = e[board] || (e[board] = [0, 0]);
+    p[0] += buy; p[1] += sell;
+  }
   class ForeignSource {
     constructor(opts) {
       opts = opts || {};
@@ -1296,7 +1304,7 @@ window.VST = window.VST || {};
       this.pageSize = opts.pageSize || 2000;   // số dòng một trang khi lấy cả thị trường theo ngày
       this.maxPages = opts.maxPages || 5;
       this.parallel = opts.parallel || 4;      // số ngày gọi cùng lúc
-      this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v2' : opts.storeKey; // tổng theo ngày đã xong (localStorage); v1 cộng nhầm dòng chỉ số, bỏ
+      this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v3' : opts.storeKey; // tổng theo ngày đã xong (localStorage); v1 cộng nhầm dòng chỉ số, v2 chỉ có cổ phiếu và không tách sàn, bỏ
       this.storeDays = opts.storeDays || 60;
       this.ttlMs = opts.ttlMs || 3600000;
       this.retryMs = opts.retryMs == null ? 1500 : opts.retryMs;
@@ -1446,7 +1454,8 @@ window.VST = window.VST || {};
     // tradingDays (tùy chọn): ngày giao dịch 'YYYY-MM-DD' (nến VN-Index); không có thì coi thứ Hai–thứ Sáu là ngày giao dịch
     // (ngày nghỉ VNDirect trả rỗng → bỏ). Tổng của ngày đã xong lưu localStorage để lần sau không phải tải lại.
     // VNDirect lỗi mọi ngày → dùng kho vnstock-js.
-    // → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, symbols }] } cũ → mới, tối đa `sessions` phiên.
+    // → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, symbols, ex: { HOSE|HNX|UPCOM: [mua, bán] } }] } cũ → mới, tối đa `sessions` phiên.
+    // Lịch sử nhiều năm nằm ở máy chủ của web: ForeignHistorySource; hàm này lấp phiên máy chủ chưa kịp có và là đường dự phòng.
     async getMarket(sessions, tradingDays, now) {
       sessions = sessions || 20;
       let rows = [];
@@ -1466,7 +1475,7 @@ window.VST = window.VST || {};
       const saved = this._loadStore();
       const out = {};
       let ok = 0, fail = 0;
-      // 1) Dòng tổng cổ phiếu từng sàn VNDirect tính sẵn (STOCK_HOSE / STOCK_HNX / STOCK_UPCOM): một lệnh cho mọi phiên.
+      // 1) Dòng tổng từng sàn VNDirect tính sẵn (VNINDEX / HNX / UPCOM): một lệnh cho mọi phiên.
       let agg = {};
       const lack = want.filter((d) => !saved[d]);
       if (lack.length) {
@@ -1499,7 +1508,7 @@ window.VST = window.VST || {};
             holes.filter((d) => recs.some((x) => x.date === d))); // chỉ phiên VNDirect có ghi (toàn 0), bỏ ngày nghỉ
           Object.keys(fill).forEach(function (d) {
             const r = ForeignSource.sumDay(fill[d]);
-            if (r) fromStore[d] = { buyVol: r.buyVol, sellVol: r.sellVol, buyVal: r.buyVal, sellVal: r.sellVal, symbols: r.symbols, src: 'store' };
+            if (r) fromStore[d] = { buyVol: r.buyVol, sellVol: r.sellVol, buyVal: r.buyVal, sellVal: r.sellVal, symbols: r.symbols, ex: r.ex, src: 'store' };
           });
         } catch (e) { /* để trống */ }
       }
@@ -1515,30 +1524,33 @@ window.VST = window.VST || {};
         const r = all[d];
         const o = { time: dayTime(d), buyVol: r.buyVol, sellVol: r.sellVol, buyVal: r.buyVal, sellVal: r.sellVal,
           netVol: r.buyVol - r.sellVol, net: r.buyVal - r.sellVal, symbols: r.symbols };
+        if (r.ex) o.ex = r.ex;
         if (r.src) o.src = r.src;
         return o;
       });
     }
 
-    // Tổng khối ngoại cổ phiếu 3 sàn từ ngày `from` → { 'YYYY-MM-DD': { buyVol, sellVol, buyVal, sellVal, symbols: 0 } | { zero: true } }.
-    // zero = VNDirect có ghi phiên nhưng toàn 0 (vd. 23/11/2026) → lấp bằng kho. Ngày thiếu dòng của sàn HOSE thì bỏ.
+    // Tổng khối ngoại từng sàn từ ngày `from` → { 'YYYY-MM-DD': { buyVol, sellVol, buyVal, sellVal, symbols: 0, ex } | { zero: true } }.
+    // zero = VNDirect có ghi phiên nhưng sàn HOSE toàn 0 (nguồn chưa có số) → lấp bằng kho. Ngày thiếu hẳn dòng của HOSE thì bỏ.
     async _marketTotals(from, days) {
-      const json = await this._vnd('q=code:' + STOCK_TOTALS.join(',') + '~tradingDate:gte:' + from + '&sort=tradingDate&size=' + Math.max(100, days * 3 + 10));
+      const json = await this._vnd('q=code:' + Object.keys(BOARD_TOTALS).join(',') + '~tradingDate:gte:' + from + '&sort=tradingDate&size=' + Math.max(100, days * 3 + 10));
       const by = {};
       ((json && json.data) || []).forEach(function (o) {
         const x = ForeignSource.parseVnd(o);
-        if (!x || STOCK_TOTALS.indexOf(x.code) < 0) return;
+        if (!x || !BOARD_TOTALS[x.code]) return;
         (by[x.date] = by[x.date] || {})[x.code] = x;
       });
       const out = {};
       Object.keys(by).forEach(function (d) {
-        if (!by[d].STOCK_HOSE) return;
+        if (!by[d].VNINDEX) return;
+        if (by[d].VNINDEX.zero) { out[d] = { zero: true }; return; }
         const acc = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
         Object.keys(by[d]).forEach(function (c) {
           const x = by[d][c];
           acc.buyVol += x.buyVol; acc.sellVol += x.sellVol; acc.buyVal += x.buyVal; acc.sellVal += x.sellVal;
+          if (!x.zero) addBoard(acc, BOARD_TOTALS[c], x.buyVal, x.sellVal);
         });
-        out[d] = acc.buyVal || acc.sellVal || acc.buyVol || acc.sellVol ? acc : { zero: true };
+        out[d] = acc;
       });
       return out;
     }
@@ -1554,6 +1566,7 @@ window.VST = window.VST || {};
           const x = ForeignSource.isStock(o) ? ForeignSource.parseVnd(o) : null;
           if (!x || x.date !== date || x.zero) return;
           acc.buyVol += x.buyVol; acc.sellVol += x.sellVol; acc.buyVal += x.buyVal; acc.sellVal += x.sellVal; acc.symbols++;
+          addBoard(acc, boardOf(o.floor), x.buyVal, x.sellVal);
         });
         pages = Math.max(1, +(json && json.totalPages) || 1);
       }
@@ -1581,7 +1594,7 @@ window.VST = window.VST || {};
     _loadStore() {
       try {
         if (!this.storeKey || typeof localStorage === 'undefined') return {};
-        if (this.storeKey === 'vst.foreign.market.v2' && localStorage.removeItem) localStorage.removeItem('vst.foreign.market.v1');
+        if (this.storeKey === 'vst.foreign.market.v3' && localStorage.removeItem) ['vst.foreign.market.v1', 'vst.foreign.market.v2'].forEach((k) => localStorage.removeItem(k));
         const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}');
         return o && typeof o === 'object' ? o : {};
       } catch (e) { return {}; }
@@ -1653,11 +1666,62 @@ window.VST = window.VST || {};
     static sumDay(day) {
       if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || '')) || !Array.isArray(day.rows) || !day.rows.length) return null;
       let buyVol = 0, sellVol = 0, buyVal = 0, sellVal = 0;
+      const acc = {};
       day.rows.forEach(function (r) {
         buyVol += +r[2] || 0; sellVol += +r[3] || 0; buyVal += +r[4] || 0; sellVal += +r[5] || 0;
+        addBoard(acc, boardOf(r[1]), +r[4] || 0, +r[5] || 0);
       });
-      return { time: dayTime(day.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
+      const out = { time: dayTime(day.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
         netVol: buyVol - sellVol, net: buyVal - sellVal, symbols: day.rows.length };
+      if (acc.ex) out.ex = acc.ex;
+      return out;
+    }
+  }
+
+  // Lịch sử khối ngoại nhiều năm theo sàn, do máy chủ của web giữ (bảng foreign_flow, mục 23 supabase/schema.sql): quá khứ từ file FiinProX của quản trị,
+  // sau mỗi phiên máy chủ tự thêm số VNDirect dù không ai mở web. Trình duyệt giữ bản đã tải (IndexedDB) và mỗi lần chỉ xin các phiên mới hoặc vừa sửa.
+  // load() → { rows: [[ngày, HOSE mua, bán, HNX mua, bán, UPCOM mua, bán, nguồn]] (triệu đồng, cũ → mới; đọc bằng VST.foreignFlow.decode), stale? }.
+  //   Máy chủ lỗi mà có bản cũ thì trả bản cũ (stale: true); chưa có gì thì ném lỗi, thẻ quay về cách lấy 20 phiên của ForeignSource.
+  class ForeignHistorySource {
+    constructor(opts) {
+      opts = opts || {};
+      const sb = (VST.config && VST.config.supabase) || {};
+      this.url = opts.url || (sb.url ? sb.url + '/rest/v1/rpc/foreign_history' : null);
+      this.apikey = opts.apikey || sb.publishableKey || '';
+      this.token = opts.token || defaultToken;
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = opts.key || 'foreign.hist.v1';
+      this.fullMs = opts.fullMs || 7 * 86400000; // một tuần tải lại cả bản một lần, phòng khi máy chủ bỏ dòng cũ
+    }
+
+    async load(now) {
+      now = now != null ? now : Date.now();
+      let saved = null;
+      try { saved = await this.kv.get(this.key); } catch (e) { saved = null; }
+      if (!saved || !Array.isArray(saved.rows) || !saved.rows.length) saved = null;
+      try {
+        const token = this.url ? await this.token() : null;
+        if (!token) throw new DataError('Chưa đăng nhập.');
+        const part = saved && saved.at && now - saved.full < this.fullMs;
+        // Lùi 10 phút so với lần trước: dòng ghi cùng lúc với lượt đọc trước không bị sót.
+        const r = await fetchBody(this.url + (part ? '?p_after=' + encodeURIComponent(new Date(Date.parse(saved.at) - 600000).toISOString()) : ''), 'json',
+          { Authorization: 'Bearer ' + token, apikey: this.apikey });
+        if (!r || !Array.isArray(r.rows)) throw new DataError('Máy chủ trả về không đúng dạng.');
+        if (!part && !r.rows.length) throw new DataError('Máy chủ chưa có lịch sử khối ngoại.');
+        const next = part ? { at: r.at || saved.at, full: saved.full, rows: ForeignHistorySource.mix(saved.rows, r.rows) } : { at: r.at, full: now, rows: r.rows };
+        if (r.rows.length || !part) this.kv.set(this.key, next);
+        return { rows: next.rows };
+      } catch (e) {
+        if (saved) return { rows: saved.rows, stale: true };
+        throw e;
+      }
+    }
+
+    // Đè các phiên mới lên bản cũ theo ngày, cũ → mới (hàm thuần).
+    static mix(old, fresh) {
+      const by = {};
+      (old || []).concat(fresh || []).forEach((r) => { if (r && r[0]) by[r[0]] = r; });
+      return Object.keys(by).sort().map((k) => by[k]);
     }
   }
 
@@ -4557,6 +4621,7 @@ window.VST = window.VST || {};
   VST.ClockSource = ClockSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
+  VST.ForeignHistorySource = ForeignHistorySource;
   VST.TradeHistorySource = TradeHistorySource;
   TradeHistorySource.parse = parseTicks;
   TradeHistorySource.parseProxy = parseProxyTicks;

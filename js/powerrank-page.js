@@ -1143,7 +1143,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Báo cáo kỹ thuật của mã không cần xếp hạng: mã chưa có trong file, mã chưa chấm (chứng khoán, bảo hiểm), chỉ số. Giá, khối ngoại, P/E, P/B
   // lấy từ nguồn chung của web; mã có trong file FiinPro thì phần cơ bản dùng số của file.
-  const INDEX_FOREIGN = { VNINDEX: 'STOCK_HOSE', UPCOM: 'STOCK_UPCOM' }; // dòng tổng khối ngoại cả sàn trong bảng foreigns VNDirect; VN30 không có
+  const INDEX_FOREIGN = { VNINDEX: 'VNINDEX', UPCOM: 'UPCOM' }; // dòng tổng khối ngoại cả sàn trong bảng foreigns VNDirect; VN30 không có
   const SIDE_MS = 8000; // số phụ (khối ngoại, P/E, P/B) chậm hơn thì bỏ, không giữ báo cáo lại
   function within(job) { return Promise.race([job, new Promise((res) => setTimeout(() => res(null), SIDE_MS))]).catch(() => null); }
   async function openTechReport(sym) {

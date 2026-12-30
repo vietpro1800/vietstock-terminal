@@ -2329,3 +2329,215 @@ create policy "Sửa cài đặt đồ thị của mình"
   on public.chart_prefs for update to authenticated
   using (user_id = (select auth.uid()) and (select public.has_page('dashboard')))
   with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+-- 23. Khối ngoại từng phiên theo sàn, lịch sử dài (thẻ Khối ngoại ở Tổng quan: js/foreign-card.js; công cụ MCP thi_truong; nạp file ở trang Quản trị: js/foreign-import.js) --
+-- Mỗi dòng = một phiên, một sàn, một nguồn: 'fiin' = file FiinProX do quản trị nạp, 'vnd' = VNDirect, máy chủ tự lấy sau mỗi phiên (pg_cron + pg_net, không cần ai mở web).
+-- Hai nguồn nằm riêng nên nạp lại file không bao giờ đụng dòng tự thêm. Giá trị đồng, khối lượng cổ phiếu, gồm cả khớp lệnh lẫn thỏa thuận, mọi mã của sàn (cả quỹ ETF, chứng quyền).
+-- Sàn ghi đúng như nguồn (HOSE, HNX, UPCOM); gộp HNX vào HSX chỉ làm lúc hiển thị. Không có số thì không có dòng, không bao giờ ghi 0.
+create table if not exists public.foreign_flow (
+  day date not null check (day >= date '2000-07-28'),
+  ex  text not null check (ex in ('HOSE', 'HNX', 'UPCOM')),
+  src text not null check (src in ('fiin', 'vnd')),
+  bv  bigint not null check (bv >= 0),
+  sv  bigint not null check (sv >= 0),
+  bq  bigint check (bq >= 0),
+  sq  bigint check (sq >= 0),
+  at  timestamptz not null default now(),
+  primary key (day, ex, src),
+  check (bv + sv > 0)
+);
+create index if not exists foreign_flow_at on public.foreign_flow (at);
+alter table public.foreign_flow enable row level security;
+revoke all on public.foreign_flow from anon, authenticated;
+grant select on public.foreign_flow to authenticated, service_role;
+drop policy if exists "Tài khoản được mở Tổng quan đọc khối ngoại" on public.foreign_flow;
+create policy "Tài khoản được mở Tổng quan đọc khối ngoại"
+  on public.foreign_flow for select to authenticated
+  using ((select public.has_page('overview')));
+
+-- Các phiên có dòng đổi sau p_after (null = tất cả), cũ → mới: { at, rows: [[ngày, HOSE mua, bán, HNX mua, bán, UPCOM mua, bán, nguồn]] }, triệu đồng, thiếu thì null;
+-- nguồn = 3 chữ theo thứ tự sàn, f Fiin, v VNDirect, - thiếu. Trình duyệt giữ bản cũ và chỉ xin phần mới.
+-- Chọn nguồn: giữ Fiin cho thống nhất; chỉ lấy VNDirect khi Fiin không có số hoặc tổng mua + bán của Fiin dưới 75% VNDirect
+-- (đối chiếu 2018–2026: đó đều là phiên Fiin thiếu hẳn một phần, chủ yếu UPCoM 2–6/2022 và phiên 15/09/2022; ngày thường hai nguồn khớp nhau).
+create or replace function public.foreign_history(p_after timestamptz default null)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with d as (
+    select day, ex,
+      max(bv) filter (where src = 'fiin') fb, max(sv) filter (where src = 'fiin') fs,
+      max(bv) filter (where src = 'vnd') vb, max(sv) filter (where src = 'vnd') vs, max(at) at
+    from public.foreign_flow
+    where p_after is null or day in (select f.day from public.foreign_flow f where f.at > p_after)
+    group by day, ex
+  ), p as (
+    select day, ex, at, vb, vs, fb, fs, (fb is not null and (vb is null or (fb + fs) * 4 >= (vb + vs) * 3)) f from d
+  ), q as (
+    select day, ex, at, round((case when f then fb else vb end) / 1e6) b, round((case when f then fs else vs end) / 1e6) s, case when f then 'f' else 'v' end k from p
+  ), r as (
+    select day, max(at) at, jsonb_build_array(day,
+      max(b) filter (where ex = 'HOSE'), max(s) filter (where ex = 'HOSE'),
+      max(b) filter (where ex = 'HNX'), max(s) filter (where ex = 'HNX'),
+      max(b) filter (where ex = 'UPCOM'), max(s) filter (where ex = 'UPCOM'),
+      coalesce(max(k) filter (where ex = 'HOSE'), '-') || coalesce(max(k) filter (where ex = 'HNX'), '-') || coalesce(max(k) filter (where ex = 'UPCOM'), '-')) j
+    from q group by day
+  )
+  select jsonb_build_object('at', max(at), 'rows', coalesce(jsonb_agg(j order by day), '[]'::jsonb)) from r;
+$$;
+revoke execute on function public.foreign_history(timestamptz) from public, anon;
+grant execute on function public.foreign_history(timestamptz) to authenticated, service_role;
+
+-- Quản trị nạp file Fiin: p_rows = [[ngày, sàn, mua, bán, KL mua, KL bán], …] (đồng, cổ phiếu), tối đa 6.000 dòng một lượt. Trùng ngày với lần trước thì chỉ dòng khác số mới được ghi lại;
+-- dòng không có số, ngày chưa hết phiên thì bỏ. Trả { added, changed, same, skipped }.
+create or replace function public.foreign_import(p_rows jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  last_day date;
+  n_in int; n_ok int; n_add int; n_chg int;
+begin
+  if not public.is_admin() then raise exception 'Chỉ quản trị viên được nạp số liệu.' using errcode = '42501'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 6000 then
+    raise exception 'Số liệu gửi lên không đúng dạng.' using errcode = '22023';
+  end if;
+  last_day := case when t::time >= time '16:00' then t::date else t::date - 1 end;
+  n_in := jsonb_array_length(p_rows);
+  with r as (
+    select distinct on (day, ex) day, ex, bv, sv, bq, sq from (
+      select (x ->> 0)::date as day, x ->> 1 as ex, round((x ->> 2)::numeric)::bigint as bv, round((x ->> 3)::numeric)::bigint as sv,
+        round((x ->> 4)::numeric)::bigint as bq, round((x ->> 5)::numeric)::bigint as sq
+      from jsonb_array_elements(p_rows) x) a
+    where day <= last_day and bv >= 0 and sv >= 0 and bv + sv > 0
+    order by day, ex
+  ), w as (
+    insert into public.foreign_flow as f (day, ex, src, bv, sv, bq, sq, at)
+      select day, ex, 'fiin', bv, sv, bq, sq, clock_timestamp() from r
+      on conflict (day, ex, src) do update set bv = excluded.bv, sv = excluded.sv, bq = excluded.bq, sq = excluded.sq, at = excluded.at
+        where (f.bv, f.sv, f.bq, f.sq) is distinct from (excluded.bv, excluded.sv, excluded.bq, excluded.sq)
+      returning (xmax = 0) as fresh
+  )
+  select (select count(*) from r), count(*) filter (where fresh), count(*) filter (where not fresh) into n_ok, n_add, n_chg from w;
+  return jsonb_build_object('added', n_add, 'changed', n_chg, 'same', n_ok - n_add - n_chg, 'skipped', n_in - n_ok);
+end;
+$$;
+revoke execute on function public.foreign_import(jsonb) from public, anon;
+grant execute on function public.foreign_import(jsonb) to authenticated;
+
+-- Lịch tự lấy VNDirect: một dòng trạng thái. req = lệnh đang chờ trả lời (pg_net chạy nền, trả lời đọc ở lượt sau).
+create table if not exists public.foreign_job (
+  id    int primary key default 1 check (id = 1),
+  req   bigint,
+  sent  timestamptz,
+  ok_at timestamptz,
+  fails int not null default 0,
+  note  text
+);
+insert into public.foreign_job (id) values (1) on conflict do nothing;
+alter table public.foreign_job enable row level security;
+revoke all on public.foreign_job from anon, authenticated;
+
+-- Đọc một trả lời của VNDirect ({ data: [{ code, tradingDate, buyVal, sellVal, buyVol, sellVol }] }) vào bảng, trả số dòng mới hoặc đổi. VNINDEX = cả sàn HOSE.
+-- Dòng toàn 0 là nguồn chưa có số nên bỏ; số hôm nay chỉ nhận từ 16:00 vì trước đó còn chạy; nguồn sửa số cũ thì ghi đè.
+create or replace function public.foreign_take(p_body jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  n int;
+begin
+  if jsonb_typeof(p_body -> 'data') is distinct from 'array' then raise exception 'VNDirect trả về không đúng dạng'; end if;
+  insert into public.foreign_flow as f (day, ex, src, bv, sv, bq, sq, at)
+    select distinct on (day, ex) day, ex, 'vnd', bv, sv, bq, sq, clock_timestamp() from (
+      select (x ->> 'tradingDate')::date as day, case x ->> 'code' when 'VNINDEX' then 'HOSE' when 'HNX' then 'HNX' when 'UPCOM' then 'UPCOM' end as ex,
+        round((x ->> 'buyVal')::numeric)::bigint as bv, round((x ->> 'sellVal')::numeric)::bigint as sv,
+        round((x ->> 'buyVol')::numeric)::bigint as bq, round((x ->> 'sellVol')::numeric)::bigint as sq
+      from jsonb_array_elements(p_body -> 'data') x) a
+    where ex is not null and bv >= 0 and sv >= 0 and bv + sv > 0 and extract(isodow from day) < 6
+      and day <= case when t::time >= time '16:00' then t::date else t::date - 1 end
+    order by day, ex
+    on conflict (day, ex, src) do update set bv = excluded.bv, sv = excluded.sv, bq = excluded.bq, sq = excluded.sq, at = excluded.at
+      where (f.bv, f.sv, f.bq, f.sq) is distinct from (excluded.bv, excluded.sv, excluded.bq, excluded.sq);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+-- Chạy 5 phút một lượt 16:00–22:55 ngày thường: đọc trả lời của lượt trước, rồi hỏi tiếp nếu tới hạn (chưa có phiên hôm nay: 10 phút, sau 19:00 30 phút vì có thể là ngày nghỉ; đã có: 60 phút, vì nguồn còn chốt lại).
+-- Mỗi lần xin lại 45 ngày gần nhất, hoặc từ phiên cuối đang có nếu nghỉ lâu hơn, nên lỡ bao nhiêu phiên cũng tự bù; bảng còn trống thì lấy từ đầu (VNDirect có từ 30/08/2018).
+create or replace function public.foreign_tick()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  j public.foreign_job;
+  r record;
+  n int;
+  from_day date;
+  have boolean;
+begin
+  select * into j from public.foreign_job where id = 1 for update skip locked;
+  if not found then return; end if;
+  if j.req is not null then
+    select status_code, content, error_msg, timed_out into r from net._http_response where id = j.req;
+    if found then
+      begin
+        if r.status_code is distinct from 200 then raise exception 'VNDirect trả lời %', coalesce(r.status_code::text, r.error_msg, 'quá giờ'); end if;
+        n := public.foreign_take(r.content::jsonb);
+        update public.foreign_job set req = null, ok_at = now(), fails = 0, note = n || ' dòng mới hoặc đổi' where id = 1 returning * into j;
+      exception when others then
+        update public.foreign_job set req = null, fails = fails + 1, note = left(sqlerrm, 200) where id = 1 returning * into j;
+      end;
+    elsif j.sent < now() - interval '4 minutes' then
+      update public.foreign_job set req = null, fails = fails + 1, note = 'Không thấy trả lời' where id = 1 returning * into j;
+    else
+      return;
+    end if;
+  end if;
+  have := exists (select 1 from public.foreign_flow where day = t::date and ex = 'HOSE' and src = 'vnd');
+  if j.sent is not null and j.fails = 0 and j.sent > now() - (case when have then 58 when t::time >= time '19:00' then 28 else 8 end) * interval '1 minute' then return; end if;
+  select max(day) into from_day from public.foreign_flow where src = 'vnd' and ex = 'HOSE';
+  from_day := least(coalesce(from_day, date '2018-08-30'), t::date - 45);
+  update public.foreign_job set sent = now(), req = net.http_get(
+    url := (case when j.fails % 2 = 0 then 'https://api-finfo.vndirect.com.vn' else 'https://finfo-api.vndirect.com.vn' end)
+      || '/v4/foreigns?q=code:VNINDEX,HNX,UPCOM~tradingDate:gte:' || from_day || '&sort=tradingDate&size=' || ((t::date - from_day) * 3 + 30)
+      || '&fields=code,tradingDate,buyVol,sellVol,buyVal,sellVal',
+    headers := '{"Accept":"application/json","User-Agent":"Mozilla/5.0"}'::jsonb,
+    timeout_milliseconds := 60000) where id = 1;
+end;
+$$;
+
+-- Tình trạng cho khối nạp file ở trang Quản trị: mỗi sàn có số từ ngày nào tới ngày nào theo từng nguồn, lần lấy gần nhất.
+create or replace function public.foreign_info()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then raise exception 'Không có quyền.' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'src', (select coalesce(jsonb_agg(to_jsonb(a) order by a.ex, a.src), '[]'::jsonb) from (select ex, src, min(day) lo, max(day) hi, count(*) n from public.foreign_flow group by ex, src) a),
+    'job', (select jsonb_build_object('ok_at', ok_at, 'sent', sent, 'fails', fails, 'note', note) from public.foreign_job where id = 1));
+end;
+$$;
+
+revoke execute on function public.foreign_take(jsonb) from public, anon, authenticated;
+revoke execute on function public.foreign_tick() from public, anon, authenticated;
+revoke execute on function public.foreign_info() from public, anon;
+grant execute on function public.foreign_info() to authenticated;
+
+select cron.schedule('foreign-daily', '*/5 9-15 * * 1-5', 'select public.foreign_tick()');

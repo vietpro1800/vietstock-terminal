@@ -1354,6 +1354,10 @@ html.lp-anim { scroll-behavior: smooth; }
 .mk-f label { flex: 1 1 auto; min-width: 0; }
 .mk-f .input { width: 100%; margin-top: 4px; font-family: ui-monospace, monospace; font-size: 13px; }
 .mk-f .btn { flex: none; min-width: 84px; }
+/* Khối "Lịch sử khối ngoại" ở Quản trị (js/foreign-import.js). */
+#foreign-import .mk-s { color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+.fi-ok { margin: 0 0 10px; color: var(--up); font-size: 13px; }
+.fi-list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .perm-legend-h { margin: 10px 0 4px; }
 .perm-legend { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
 .perm-legend b { color: var(--text); font-weight: 600; }
@@ -6076,7 +6080,9 @@ kbd {
 /* Vòng quay vốn hóa (js/turnover-card.js): cột tỷ lệ GTGD / vốn hóa, nét đứt = TB khung, cột đậm = đột biến. */
 .ov-turn { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; border-radius: var(--radius-sm); outline: none; }
 .ov-turn:focus-visible { box-shadow: var(--ring); }
-.ov-turn-tile .ov-head, .ov-s-turn .ov-head { flex-wrap: wrap; gap: 6px; }
+.ov-turn-tile .ov-head, .ov-s-turn .ov-head, .ov-foreign-tile .ov-head { flex-wrap: wrap; gap: 6px; }
+.ov-foreign-tile .ov-seg { max-width: 100%; }
+.ov-faxis { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .ov-tbars { display: block; width: 100%; flex: 1 1 120px; min-height: 110px; }
 .ov-tbars rect.bar { fill: var(--accent); opacity: .45; }
 .ov-tbars rect.hot { fill: var(--accent); opacity: 1; }

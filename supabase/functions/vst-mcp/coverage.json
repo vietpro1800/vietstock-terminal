@@ -375,6 +375,8 @@
  "js": {
   "giao diện, vẽ, điều hướng": [
    "admin",
+   "foreign-card",
+   "foreign-import",
    "altseason-card",
    "analysis-pane",
    "app",
