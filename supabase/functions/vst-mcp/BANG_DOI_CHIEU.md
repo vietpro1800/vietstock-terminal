@@ -42,7 +42,7 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Tin thị trường | `thi_truong` mục `tin_tuc` |
 | Nổi bật phiên | `thi_truong` mục `noi_bat` |
 | Báo cáo mã 1 trang | `ho_so_ma` mục `bao_cao` |
-| Báo cáo danh mục theo dõi | `cua_toi` mục `bao_cao_theo_doi` |
+| Báo cáo kỹ thuật VN-Index | `chi_bao_ky_thuat`, `thi_truong` mục `do_rong`, `thi_truong` mục `do_rong_nang_cao`, `thi_truong` mục `tac_dong`, `thi_truong` mục `dong_tien_nganh`, `thi_truong` mục `khoi_ngoai`, `thi_truong` mục `nhiet_ke`, `so_hai_tham_lam`, `dai_dinh_gia` |
 | Sự kiện doanh nghiệp | `thi_truong` mục `su_kien`, `ho_so_ma` mục `su_kien` |
 | Ghi chú mã | `cua_toi` mục `ghi_chu` |
 | Thông báo gần đây | `cua_toi` mục `thong_bao` |
