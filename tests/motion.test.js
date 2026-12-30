@@ -87,7 +87,7 @@ const stock = (k) => ({ symbol: 'HPG', name: 'Hòa Phát', exchange: 'HOSE', sec
 test('một mã: giá ra đồng, nến cuối theo giá đang hiện, chỉ còn cảnh có số', () => {
   const d = D.symbol(stock(60), { share: 1, sectors: [{ name: 'Tài nguyên cơ bản', n: 40, pct: null }, { name: 'Ngân hàng', n: 27, pct: null }] }), e = d.bars[d.bars.length - 1];
   assert.strictEqual(d.price, 25400); assert.strictEqual(d.chg, 200); assert.strictEqual(e.c, 25400); assert.strictEqual(e.v, 2e6); assert.strictEqual(d.valueEst, true); assert.strictEqual(d.total, 67);
-  assert.deepStrictEqual(run('symbol', d).names, ['intro', 'price', 'volume', 'compare', 'end']);
+  assert.deepStrictEqual(run('symbol', d).names, ['intro', 'price', 'ma', 'volume', 'compare', 'end']);
 });
 test('một mã mới lên sàn 5 phiên, không rõ ngành, không khối lượng', () => { const r = stock(5); r.bars.forEach((b) => { b.volume = 0; }); r.vol = 0; r.sector = ''; run('symbol', D.symbol(r, {})); assert.strictEqual(D.symbol(stock(4), {}), null); });
 test('khối ngoại: ngày nguồn có số mà không mua bán là 0, ngày thiếu thì bỏ, thiếu phiên đang xem thì không dựng', () => {
@@ -97,6 +97,15 @@ test('khối ngoại: ngày nguồn có số mà không mua bán là 0, ngày th
   assert.strictEqual(D.foreignOf([row(3, 1e9)], [], k(5)), null);
 });
 test('kỳ báo cáo đọc được nhiều kiểu ghi', () => { ['2026Q3', 'Q3/2026', '3/2026', '2026-3', 'Quý 3 2026'].forEach((s) => assert.strictEqual(D.quarter(s), 'quý 3/2026', s)); assert.strictEqual(D.quarter(null), ''); });
+
+test('đường MA: tính như bản tin chữ, thiếu phiên cho đường nào thì bỏ đường đó, mã nằm trên / dưới ghi đúng', () => {
+  const c = Array.from({ length: 230 }, (_, i) => 100 + i), d = c.map((_, i) => 'd' + i), m = D.maOf('X', d, c, 0);
+  assert.deepStrictEqual(m.l.map((q) => q.k), [20, 50, 200]); assert.strictEqual(m.p.length, 60); m.l.forEach((q) => { assert.strictEqual(q.v.length, 60); assert.ok(Math.abs(q.v[59] - (329 - (q.k - 1) / 2)) < 1e-9); });
+  assert.strictEqual(m.l[2].v[0], null); assert.deepStrictEqual(D.maOf('X', d.slice(0, 70), c.slice(0, 70), 0).l.map((q) => q.k), [20, 50]); assert.strictEqual(D.maOf('X', d.slice(0, 19), c.slice(0, 19), 0), null);
+  const s = sample('market'), w = (l) => { s.ma = { name: 'VN-Index', dec: 2, d: d.slice(0, 60), p: Array(60).fill(100), l: l.map((v, i) => ({ k: [20, 50, 200][i], v: Array(60).fill(v) })) }; const r = run('market', s); assert.ok(r.names.indexOf('ma') === 2); return r.words; };
+  assert.ok(/Dưới cả ba đường, xu hướng còn yếu/.test(w([110, 120, 130]))); assert.ok(/Trên cả ba đường, xu hướng tăng còn nguyên/.test(w([90, 80, 70]))); assert.ok(/Trên MA20 nhưng dưới MA50, MA200/.test(w([90, 120, 130]))); assert.ok(/Trên cả hai đường/.test(w([90, 80]))); w([100]);
+});
+test('mọi bảng màu vẽ được, đổi bảng này sang bảng kia không sót màu cũ', () => { Object.keys(M.THEMES).forEach((k) => { M.theme(k); run('market', sample('market', 'crash')); run('symbol', sample('symbol')); }); M.theme('goc'); });
 
 // ---------- Nút, tệp ----------
 test('trang Tổng quan có hai nút, chỉ nạp js/motion-open.js; các tệp còn lại nạp khi bấm và có thật', () => {

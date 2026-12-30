@@ -13,7 +13,7 @@
       id: 'intro', len: 4.0, mood: C.accent, land: { stage: [0.95, 1330, 560, CX, 815], foot: [0.95, 100, 700, 80, 1570] },
       cam: (t) => ({ pitch: mix(-1.2, -0.62, on(t, 0, 4.4, E.ss)), yaw: 0.2 + t * 0.07, zoom: mix(0.62, 1.12, on(t, 0, 4.6, E.out)) * 0.94, sy: 815, y: 0 }),
       dot: function (i, t, o, r) { U.galaxy(i, N, t + 3, o, r, mix(0.25, 1, on(t, 0, 1.7, E.out))); o.c = kind(i); if (o.c === 'grey') { o.a *= 0.75; o.r *= 0.85; } },
-      scene: function (x, t, P, a) { x.globalCompositeOperation = 'lighter'; const p = P(0, 0, 0); glow(x, p.x, p.y, 420, '#8fb4ff', 0.42 * a); x.globalCompositeOperation = 'source-over'; },
+      scene: function (x, t, P, a) { x.globalCompositeOperation = 'lighter'; const p = P(0, 0, 0); glow(x, p.x, p.y, 420, C.soft, 0.42 * a); x.globalCompositeOperation = 'source-over'; },
       text: function (x, t) {
         const out = this.len - 0.3;
         txt(x, 'Bản tin', 80, 1330, { z: 'foot', s: 148, w: 800, t: t, in: 0.25, out: out });
@@ -42,8 +42,8 @@
         const pp = pts.filter(Boolean), h = pp[pp.length - 1], c = C[tone(d.index.chg)];
         x.globalCompositeOperation = 'lighter'; path(x, pp, C.accent, 30 * Math.min(1.6, h.s), 0.16 * a); path(x, pp, C.accent, 13 * Math.min(1.6, h.s), 0.4 * a);
         const pul = 1 + 0.25 * Math.sin(t * 6); glow(x, h.x, h.y, 150 * pul, t > 3.9 ? c : C.soft, 0.75 * a); x.globalCompositeOperation = 'source-over';
-        path(x, pp, '#dbe8ff', 5.5 * Math.min(1.6, h.s), a);
-        x.beginPath(); x.arc(h.x, h.y, 13, 0, 7); x.fillStyle = rgba('#ffffff', a); x.fill();
+        path(x, pp, C.core, 5.5 * Math.min(1.6, h.s), a);
+        x.beginPath(); x.arc(h.x, h.y, 13, 0, 7); x.fillStyle = rgba(C.white, a); x.fill();
       },
       over: function (x, t, P, a) {
         const hd = headAt(t), q = on(hd, hi + 1, hi + 4, E.out) * a;
@@ -55,7 +55,7 @@
         const out = this.len - 0.3, hd = headAt(t), fin = t > 4.0, c = C[tone(d.index.chg)], i = Math.round(hd);
         txt(x, d.index.name, 80, 300, { s: 60, w: 700, c: C.soft, t: t, in: 0.35, out: out });
         num(x, dm(d.series[i].d), W - 80, 300, { s: 50, w: 600, c: C.dim, al: 'right', t: t, in: 0.5, out: out });
-        num(x, nf(V[i], 2), 76, 470, { s: 176, t: t, in: 0.5, out: out, c: fin ? c : C.text });
+        num(x, nf(V[i], 2), 76, 470, { s: 176, t: t, in: 0.5, out: out, c: fin ? c : null });
         txt(x, sn(d.index.chg, 2) + ' điểm (' + sn(d.index.pct, 2) + '%)', 80, 562, { s: 64, w: 700, c: c, t: t, in: 4.05, out: out });
         const pos = (d.index.price - d.index.low) / (d.index.high - d.index.low);
         if (d.index.high > d.index.low) txt(x, pos >= 0.8 ? (d.live ? 'Đang gần' : 'Đóng cửa gần') + ' mức cao nhất phiên' : pos <= 0.2 ? (d.live ? 'Đang gần' : 'Đóng cửa gần') + ' mức thấp nhất phiên' : 'Dao động ' + nf(d.index.low, 0) + ' đến ' + nf(d.index.high, 0), 80, 636, { s: 46, w: 500, t: t, in: 4.4, out: out });
@@ -67,7 +67,7 @@
     const tile = (k, w, h, max) => { const s = Math.min(max, Math.sqrt(w * h / Math.max(1, k)) * 0.985); return { s: s, col: Math.max(1, Math.floor(w / s)) }; };
     const tl = [tile(B.up, 425, 480, 25), tile(B.down, 425, 480, 25), tile(B.flat, 922, 476, 22.5)];
     const s2 = !(B.up + B.down) ? null : {
-      id: 'breadth', len: 4.6, mood: '#334155', land: { stage: [0.88, 1390, 556, CX, 1185] },
+      id: 'breadth', len: 4.6, mood: C.mBreadth, land: { stage: [0.88, 1390, 556, CX, 1185] },
       cam: (t) => ({ yaw: 0.34 * Math.cos(t * 0.85) * Math.exp(-t * 0.25), pitch: 0.12 * Math.exp(-t * 0.7), zoom: mix(0.96, 1.02, on(t, 0, 5, E.ss)) }),
       dot: function (i, t, o, r) {
         const grp = i < B.up ? 0 : i < B.up + B.down ? 1 : 2, k = i - [0, B.up, B.up + B.down][grp], col = tl[grp].col, s = tl[grp].s;
@@ -91,26 +91,26 @@
     const level = (t) => Math.min(1.04, R0) * on(t, 0.5, 2.3, E.io), slosh = (t) => 46 * Math.exp(-Math.max(0, t - 0.8) * 0.75) * Math.sin(t * 4.6);
     const surf = (px, t) => slosh(t) * (px / (TW / 2)) + Math.sin(px * 0.013 + t * 3.1) * 9 + Math.sin(px * 0.027 - t * 2.2) * 5;
     const s3 = !(d.value && d.value.today > 0) ? null : {
-      id: 'value', len: avg ? 4.5 : 3.6, land: { stage: [1.08, 1390, 552, CX, 1005], foot: [0.82, 100, 900, 80, 1606] }, mood: '#0e7490',
+      id: 'value', len: avg ? 4.5 : 3.6, land: { stage: [1.08, 1390, 552, CX, 1005], foot: [0.82, 100, 900, 80, 1606] }, mood: C.mValue,
       cam: (t) => ({ yaw: -0.22 * Math.cos(t * 0.7), zoom: mix(0.97, 1.03, on(t, 0, 4.7, E.ss)) }),
       dot: function (i, t, o, r) {
         const row = Math.floor(i / cols), q = row * cols / N, lv = level(t) * TH, px = -TW / 2 + sp / 2 + (i % cols) * sp + Math.sin(t * 1.3 + row * 0.4) * 5;
-        o.x = px; o.y = ty + TH / 2 - 8 - q * (lv - 16) + surf(px, t) * q; o.z = (r[2] - 0.5) * 150; o.r = 3.6 + r[1] * 2; o.c = r[3] > 0.72 ? 'floor' : 'accent'; o.a = 0.42 + 0.4 * q; o.d = 1 - q;
+        o.x = px; o.y = ty + TH / 2 - 8 - q * (lv - 16) + surf(px, t) * q; o.z = (r[2] - 0.5) * 150; o.r = 3.6 + r[1] * 2; o.c = r[3] > 0.72 ? 'water' : 'accent'; o.a = 0.42 + 0.4 * q; o.d = 1 - q;
       },
       scene: function (x, t, P, a) {
         const lv = level(t) * TH, top = [], b = ty + TH / 2;
         for (let i = 0; i <= 40; i++) { const px = -TW / 2 + i / 40 * TW; top.push(P(px, b - lv + surf(px, t), 0)); }
-        const g = x.createLinearGradient(0, top[20].y, 0, P(0, b, 0).y); g.addColorStop(0, rgba('#22d3ee', 0.34 * a)); g.addColorStop(1, rgba('#1d4fd8', 0.2 * a));
-        if (lv > 20) { poly(x, top.concat([P(TW / 2, b, 0), P(-TW / 2, b, 0)]), g); path(x, top, '#a5f3fc', 5, 0.9 * a); }
-        [[-90, 0.22], [90, 0.6]].reverse().forEach((z) => { const q = [P(-TW / 2, b - TH, z[0]), P(-TW / 2, b, z[0]), P(TW / 2, b, z[0]), P(TW / 2, b - TH, z[0])]; path(x, q, '#c9d6ea', 3, z[1] * a); });
+        const g = x.createLinearGradient(0, top[20].y, 0, P(0, b, 0).y); g.addColorStop(0, rgba(C.water, 0.34 * a)); g.addColorStop(1, rgba(C.water2, 0.2 * a));
+        if (lv > 20) { poly(x, top.concat([P(TW / 2, b, 0), P(-TW / 2, b, 0)]), g); path(x, top, C.waterTop, 5, 0.9 * a); }
+        [[-90, 0.22], [90, 0.6]].reverse().forEach((z) => { const q = [P(-TW / 2, b - TH, z[0]), P(-TW / 2, b, z[0]), P(TW / 2, b, z[0]), P(TW / 2, b - TH, z[0])]; path(x, q, C.glass, 3, z[1] * a); });
         if (!avg) return;
-        const l = P(-TW / 2, b - TH, -90), r = P(TW / 2, b - TH, -90), e = on(t, 0.8, 1.5); x.setLineDash([14, 12]); path(x, [l, { x: mix(l.x, r.x, e), y: mix(l.y, r.y, e) }], '#eef2f8', 3, 0.8 * a); x.setLineDash([]);
+        const l = P(-TW / 2, b - TH, -90), r = P(TW / 2, b - TH, -90), e = on(t, 0.8, 1.5); x.setLineDash([14, 12]); path(x, [l, { x: mix(l.x, r.x, e), y: mix(l.y, r.y, e) }], C.line, 3, 0.8 * a); x.setLineDash([]);
       },
       text: function (x, t) {
         const out = this.len - 0.3, k = (R0 - 1) * 100;
         txt(x, !avg ? 'Thanh khoản' : k < -15 ? 'Thanh khoản thấp' : k > 15 ? 'Thanh khoản cao' : 'Thanh khoản quanh trung bình', 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: out, max: 920 });
         if (avg) txt(x, (d.live ? 'Trung bình 20 phiên tới giờ này: ' : 'Trung bình 20 phiên: ') + nf(avg) + ' tỷ', CX, R0 > 0.97 ? 612 : 652, { s: 42, z: 'stage', w: 600, c: C.text, al: 'center', t: t, in: 0.9, out: out });
-        const e = on(t, 0.7, 1.4) * (1 - on(t, out, out + 0.28)); inZone(x, 'stage', function () { x.globalAlpha = 1; glow(x, CX, 1090, 420, '#02060c', 0.8 * e); });
+        const e = on(t, 0.7, 1.4) * (1 - on(t, out, out + 0.28)); inZone(x, 'stage', function () { x.globalAlpha = 1; glow(x, CX, 1090, 420, C.plate, 0.8 * e); });
         num(x, nf(d.value.today * on(t, 0.6, 2.2, E.out)), CX, 1130, { s: 190, max: 620, al: 'center', t: t, in: 0.6, out: out });
         txt(x, d.live ? 'tỷ đồng đến lúc này' : 'tỷ đồng khớp lệnh', CX, 1206, { s: 50, w: 600, al: 'center', t: t, in: 0.9, out: out });
         if (!avg) return;
@@ -126,7 +126,7 @@
     const focus = (t) => mix(mix(0.85, 1.15, sg(t, 0.4, 3.1)), mix(ns - 2.15, ns - 1.85, sg(t, 3.6, 6.6)), E.io(sg(t, 2.75, 4.05)));
     const grow = (i, t) => { const a = 0.55 + Math.min(i, 3) * 0.16; return E.back(sg(t, a, a + 0.9)); };
     const s4 = ns < 4 ? null : {
-      id: 'sector', len: 6.5, land: { stage: [0.95, 1400, 552, CX, 1010] }, mood: '#14532d', swirl: 120,
+      id: 'sector', len: 6.5, land: { stage: [0.95, 1400, 552, CX, 1010] }, mood: C.mSector, swirl: 120,
       cam: function (t) { const f = focus(t), k = E.io(sg(t, 2.75, 4.05)); return { x: sx(f), y: mix(upA ? -120 : 130, dnB ? 130 : -120, k), zoom: 1.08 - 0.3 * Math.sin(Math.PI * k), yaw: mix(0.3, -0.3, k), pitch: mix(upA ? 0.13 : -0.1, dnB ? -0.1 : 0.13, k), sy: 1010 }; },
       dot: function (i, t, o, r) { const c = 86, a = i % c, b = Math.floor(i / c); o.x = (a - c / 2 + 0.5) * 54; o.z = (b - 8) * 62; o.y = Math.sin(o.x * 0.006 + t * 2) * Math.cos(o.z * 0.008 + t) * 7; o.r = 3.6; o.c = 'soft'; o.a = 0.5; },
       scene: function (x, t, P, a, cm) {
@@ -142,7 +142,7 @@
           const vis = (P(X + side * w, 0, w) || p).x * side > (P(X + side * w, 0, -w) || p).x * side ? side : -side;
           poly(x, [v(vis, y0, -1), v(vis, y1, -1), v(vis, y1, 1), v(vis, y0, 1)], g2);
           poly(x, [v(-1, y1, -1), v(1, y1, -1), v(1, y1, 1), v(-1, y1, 1)], rgba(shade(col, 1.45), a));
-          poly(x, [v(-1, y0, -1), v(1, y0, -1), v(1, y1, -1), v(-1, y1, -1)], g, rgba('#ffffff', 0.25 * a), 1.5);
+          poly(x, [v(-1, y0, -1), v(1, y0, -1), v(1, y1, -1), v(-1, y1, -1)], g, rgba(C.white, 0.25 * a), 1.5);
         });
       },
       over: function (x, t, P, a) {
@@ -179,7 +179,7 @@
     const pillY = 200, area = orbs.reduce((a, o) => a + o.r * o.r, 0); let cum = 0; orbs.forEach((o) => { o.i0 = Math.round(cum / area * N); cum += o.r * o.r; o.i1 = Math.round(cum / area * N); });
     const pos = (o, t) => { const e = E.back(sg(t, 0.35, 1.5)), w = Math.sin(t * 1.5 + o.x) * 12; return { x: o.x * mix(0.5, 1, e) + Math.sin(t * 0.9 + o.y) * 9, y: mix(pillY, o.y, e) + w * (o.v > 0 ? 1 : 0.5) }; };
     const s5 = orbs.length < 4 ? null : {
-      id: 'impact', len: 4.9, land: { stage: [0.73, 1390, 560, CX, 1110] }, mood: '#4c1d95', swirl: 150,
+      id: 'impact', len: 4.9, land: { stage: [0.73, 1390, 560, CX, 1110] }, mood: C.mImpact, swirl: 150,
       cam: (t) => ({ yaw: 0.1 * Math.sin(t * 0.8), zoom: mix(0.95, 1, on(t, 0, 3)) }),
       dot: function (i, t, o, r) {
         const b = orbs.find((q) => i < q.i1) || orbs[orbs.length - 1], k = i - b.i0, m0 = b.i1 - b.i0, p = pos(b, t), yy = 1 - 2 * (k + 0.5) / m0, rr0 = Math.sqrt(1 - yy * yy), th = k * 2.39996 + t * 0.7, R = b.r * 0.93;
@@ -197,9 +197,9 @@
       over: function (x, t, P, a) {
         orbs.forEach(function (b, i) {
           const p = pos(b, t), q = P(p.x, p.y, 0), k = on(t, 0.9 + i * 0.09, 1.5 + i * 0.09) * a, s = mix(46, 78, (b.r - 76) / 100);
-          glow(x, q.x, q.y, b.r * 0.95, '#02060c', 0.62 * k); x.globalAlpha = k; x.textAlign = 'center'; font(x, s, 800); x.fillStyle = C.white; x.fillText(b.s, q.x, q.y + s * 0.08); font(x, s * 0.8, 700); x.fillText(sn(b.v, 2), q.x, q.y + s * 0.95); x.globalAlpha = 1;
+          glow(x, q.x, q.y, b.r * 0.95, C.plate, 0.62 * k); x.globalAlpha = k; x.textAlign = 'center'; font(x, s, 800); x.fillStyle = C.white; x.fillText(b.s, q.x, q.y + s * 0.08); font(x, s * 0.8, 700); x.fillText(sn(b.v, 2), q.x, q.y + s * 0.95); x.globalAlpha = 1;
         });
-        const c = P(0, pillY, 0); font(x, 50, 700); const w = x.measureText('VN-Index ' + sn(d.index.chg, 2) + ' điểm').width + 110; rr(x, c.x - w / 2, c.y - 56, w, 112, 56); x.fillStyle = rgba('#0b1626', 0.96 * a); x.fill(); x.strokeStyle = rgba(C[tone(d.index.chg)], 0.9 * a); x.lineWidth = 3; x.stroke();
+        const c = P(0, pillY, 0); font(x, 50, 700); const w = x.measureText('VN-Index ' + sn(d.index.chg, 2) + ' điểm').width + 110; rr(x, c.x - w / 2, c.y - 56, w, 112, 56); x.fillStyle = rgba(C.panel, 0.96 * a); x.fill(); x.strokeStyle = rgba(C[tone(d.index.chg)], 0.9 * a); x.lineWidth = 3; x.stroke();
         x.globalAlpha = a; x.textAlign = 'center'; font(x, 50, 700); x.fillStyle = C.text; x.fillText('VN-Index ' + sn(d.index.chg, 2) + ' điểm', c.x, c.y + 18); x.globalAlpha = 1; x.textAlign = 'left';
       },
       text: function (x, t) { txt(x, 'Mã kéo và mã ghìm', 80, 310, { s: 78, w: 800, t: t, in: 0.35, out: this.len - 0.3, max: 920 }); txt(x, 'Số điểm mỗi mã đóng góp vào VN-Index', 80, 378, { s: 42, w: 500, c: C.dim, t: t, in: 0.6, out: this.len - 0.3, max: 920 }); },
@@ -208,7 +208,7 @@
     // 6. Khối ngoại: quả cầu và hai dòng tiền
     const fo = d.foreign || {}, hasF = fo.buy + fo.sell > 0, NG = Math.round(N * 0.6), NB = hasF ? Math.round((N - NG) * fo.buy / (fo.buy + fo.sell)) : 0, gy = -270, GR = 270;
     const s6 = !hasF ? null : {
-      id: 'foreign', len: 5.6, land: { stage: [1.04, 1372, 565, CX, 830], foot: [0.82, 100, 900, 80, 1690] }, mood: fo.net > 0 ? '#166534' : '#7f1d1d',
+      id: 'foreign', len: 5.6, land: { stage: [1.04, 1372, 565, CX, 830], foot: [0.82, 100, 900, 80, 1690] }, mood: fo.net > 0 ? C.mBuy : C.mSell,
       cam: (t) => ({ yaw: 0.05 * Math.sin(t), zoom: mix(0.95, 1.02, on(t, 0, 6, E.ss)) }),
       dot: function (i, t, o, r) {
         if (i < NG) { const y = 1 - 2 * (i + 0.5) / NG, q = Math.sqrt(1 - y * y), th = i * 2.39996 + t * 0.55; o.x = Math.cos(th) * q * GR; o.y = gy + y * GR; o.z = Math.sin(th) * q * GR; o.r = 4.4; o.c = 'soft'; o.a = o.z > 0 ? 0.2 : 0.85; return; }
@@ -216,7 +216,7 @@
         const bx = Math.pow(1 - q, 2) * 200 + 2 * q * (1 - q) * 450 + q * q * 330, by = Math.pow(1 - q, 2) * (gy + 60) + 2 * q * (1 - q) * (gy + 120) + q * q * 190;
         o.x = sd * bx + (r[2] - 0.5) * w * 2; o.y = by + (r[3] - 0.5) * 18; o.z = -60 + (r[3] - 0.5) * 90; o.r = 6; o.c = buy ? 'up' : 'down'; o.a = cl(Math.min(p, 1 - p) * 7);
       },
-      scene: function (x, t, P, a) { const p = P(0, gy, 0); x.globalCompositeOperation = 'lighter'; glow(x, p.x, p.y, 430, '#3b6fe0', 0.55 * a); x.globalCompositeOperation = 'source-over'; },
+      scene: function (x, t, P, a) { const p = P(0, gy, 0); x.globalCompositeOperation = 'lighter'; glow(x, p.x, p.y, 430, C.globe, 0.55 * a); x.globalCompositeOperation = 'source-over'; },
       text: function (x, t) {
         const out = this.len - 0.3, up = fo.net > 0, nm = up ? 'mua ròng' : 'bán ròng', top = fo.top || { buy: [], sell: [] };
         const bal = Math.abs(fo.net) < 10; // dưới 10 tỷ coi là cân bằng, như bản tin chữ
@@ -231,7 +231,7 @@
 
     const s7 = d.fg ? U.gauge(d.fg, N, 'Sợ hãi & Tham lam', 'Thang 0 đến 100') : null;
     const s8 = U.outro(N, 'Bản tin tự vẽ từ số liệu ' + (d.live ? 'lúc ' + d.live + ' ngày ' : 'phiên ') + dmy(d.date), 'Số liệu tự động từ ThảoChi Stock, chỉ để tham khảo.');
-    return U.film({ dots: N, seed: 11, right: when }, [s0, s1, s2, s3, s4, s5, s6, s7, s8].filter(Boolean));
+    return U.film({ dots: N, seed: 11, right: when, air: d.index.pct }, [s0, s1, U.maScene(d.ma, N, d.index.chg), s2, s3, s4, s5, s6, s7, s8].filter(Boolean));
   };
   function wrap(x, s, w) { // tối đa 2 dòng, chia cho hai dòng dài gần bằng nhau
     if (x.measureText(s).width <= w) return [s];

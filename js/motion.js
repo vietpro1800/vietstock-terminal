@@ -16,8 +16,37 @@
   const inZone = (x, z, fn) => { x.save(); put(x, V[z]); fn(); x.restore(); };
   // Khung ngang: chữ canh giữa ở cột trái thì canh trái cho thẳng hàng với tiêu đề.
   const side = (o, px, z) => (V.wide && z !== 'stage' && o.al === 'center' ? [80, 'left'] : [px, o.al]);
-  const C = { bg: '#02060c', text: '#eef2f8', dim: '#93a1b8', up: '#22c55e', down: '#ef4444', ref: '#eab308', ceil: '#d946ef', floor: '#22d3ee', accent: '#4f8cff', soft: '#8fb4ff', grey: '#5d6f8c', white: '#ffffff', orange: '#f97316', lime: '#84cc16' };
-  const PAL = Object.keys(C).filter((k) => k !== 'bg');
+  // ---------- BẢNG MÀU: mọi màu của phim nằm ở đây, các cảnh chỉ gọi tên ----------
+  // up / down / ref / ceil / floor = tăng / giảm / đứng giá / trần / sàn, không dùng vào việc khác. key (keyHi, keyLo: ánh kim) = tiêu đề và số chính; accent, soft = hình không mang nghĩa tăng giảm; core = lõi sáng của đường;
+  // bg, bg2 = nền dưới, nền trên; halo = quầng sáng trên nền; airUp, airDown = quầng khi thị trường tăng, khi giảm mạnh (AIR); veil = màu làm tối sau chữ; m… = quầng dưới của từng cảnh; ma20, ma50, ma200 = ba đường trung bình; bloom = độ tỏa sáng.
+  const BASE = {
+    bg: '#02060c', bg2: '#02060c', halo: '#1d4fd8', airUp: '#1d4fd8', airDown: '#1d4fd8', haloA: 0.26, airMix: 0, veil: '#010409', panel: '#0b1626', plate: '#02060c', bloom: 1,
+    text: '#eef2f8', dim: '#93a1b8', key: '#eef2f8', keyHi: '#eef2f8', keyLo: '#eef2f8', core: '#dbe8ff', accent: '#4f8cff', soft: '#8fb4ff', grey: '#5d6f8c', white: '#ffffff', line: '#eef2f8',
+    up: '#22c55e', down: '#ef4444', ref: '#eab308', ceil: '#d946ef', floor: '#22d3ee', orange: '#f97316', lime: '#84cc16',
+    water: '#22d3ee', water2: '#1d4fd8', waterTop: '#a5f3fc', glass: '#c9d6ea', globe: '#3b6fe0', ring: '#4f8cff', ma20: '#f5c26b', ma50: '#6ea8ff', ma200: '#b8a0ee',
+    mBreadth: '#334155', mValue: '#0e7490', mSector: '#14532d', mImpact: '#4c1d95', mBuy: '#166534', mSell: '#7f1d1d', mFund: '#312e81',
+  };
+  const THEMES = {
+    goc: { name: 'Bản đang dùng' },
+    navy: { name: 'Navy ánh kim', bg: '#050b1c', bg2: '#12264f', halo: '#2a56b8', airUp: '#0f8f84', airDown: '#8c1f3f', haloA: 0.34, airMix: 0.5, veil: '#040a1a', panel: '#0d1c3d', plate: '#050d22', bloom: 0.72,
+      text: '#f3f5fa', dim: '#a3b1cc', key: '#ecd09a', keyHi: '#fff3d6', keyLo: '#c79f58', core: '#eaf1ff', accent: '#5b86d6', soft: '#a9bfe8', grey: '#64779d', line: '#f3f5fa',
+      up: '#3fc48c', down: '#ee6470', ref: '#f0c419', ceil: '#cf7fe6', floor: '#55c8e2', orange: '#ec8f55', lime: '#9cc35a',
+      water: '#7fa6ee', water2: '#244a9c', waterTop: '#dbe7ff', glass: '#c7d3ea', globe: '#3f68c4', ring: '#d8a650', ma20: '#e0a94c', ma50: '#6f9bf0', ma200: '#b9a3ec',
+      mBreadth: '#2c4a86', mValue: '#2c4a86', mSector: '#2c4a86', mImpact: '#2c4a86', mBuy: '#11695a', mSell: '#7a2540', mFund: '#7a6232' },
+    bac: { name: 'Than chì bạch kim', bg: '#0b0c0f', bg2: '#30343c', halo: '#6d7786', airUp: '#3f8277', airDown: '#85434c', haloA: 0.3, airMix: 0.4, veil: '#08090b', panel: '#20242b', plate: '#101215', bloom: 0.55,
+      text: '#f5f6f8', dim: '#a9afb9', key: '#e3e8ef', keyHi: '#ffffff', keyLo: '#9ea8b6', core: '#ffffff', accent: '#8d9bb0', soft: '#c9d1dc', grey: '#6c737e', line: '#f5f6f8',
+      up: '#45c08a', down: '#ec6469', ref: '#e8c040', ceil: '#cb82e0', floor: '#5cc6dc', orange: '#e58d5a', lime: '#9dc062',
+      water: '#76849a', water2: '#4c5665', waterTop: '#ffffff', glass: '#d3d8e0', globe: '#7f8b9d', ring: '#aebccd', ma20: '#d9ae5c', ma50: '#7fabe8', ma200: '#b3a3d8',
+      mBreadth: '#4a515d', mValue: '#4a515d', mSector: '#4a515d', mImpact: '#4a515d', mBuy: '#2f5a50', mSell: '#663a40', mFund: '#565e6b' },
+    hong: { name: 'Tím than hồng đồng', bg: '#0f0820', bg2: '#3a2258', halo: '#7a3f9e', airUp: '#237f86', airDown: '#a3274a', haloA: 0.34, airMix: 0.5, veil: '#0c0619', panel: '#2a1845', plate: '#150a29', bloom: 0.72,
+      text: '#faf4f6', dim: '#bcadc9', key: '#f2bfa8', keyHi: '#ffe9de', keyLo: '#cf8a72', core: '#fff1ea', accent: '#a08be0', soft: '#cfc0ee', grey: '#7d6c9c', line: '#faf4f6',
+      up: '#4fcb9b', down: '#ff6b7f', ref: '#f3c74a', ceil: '#ee7cf2', floor: '#5fd0ea', orange: '#f39a62', lime: '#a9cb6a',
+      water: '#c3a6f0', water2: '#5b3a94', waterTop: '#f3e7ff', glass: '#ddd0ea', globe: '#7c5cc4', ring: '#e2957a', ma20: '#ee9f72', ma50: '#a48cf0', ma200: '#8fc0f0',
+      mBreadth: '#5a3a86', mValue: '#5a3a86', mSector: '#5a3a86', mImpact: '#5a3a86', mBuy: '#1f6a63', mSell: '#8a2748', mFund: '#8a5548' },
+  };
+  const C = Object.assign({}, BASE), setTheme = (k) => { Object.assign(C, BASE, THEMES[k]); };
+  const PAL = Object.keys(BASE).filter((k) => typeof BASE[k] === 'string');
+  const AIR = { up: 0.25, down: -1.5 }; // % thay đổi của VN-Index (hoặc của mã) từ đó thì nền ngả màu
   let FONT = '"Be Vietnam Pro", "Inter", "Segoe UI", Roboto, Arial, sans-serif';
   let mk = function (w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -75,6 +104,8 @@
     x.strokeStyle = rgba(col, a); x.lineWidth = w; x.stroke();
   }
   const font = (x, s, w) => { x.font = (w || 400) + ' ' + s + 'px ' + FONT; };
+  // Chữ ánh kim cho tiêu đề, số chính: sáng ở trên, đậm dần xuống chân chữ.
+  const metal = (x, s) => { const g = x.createLinearGradient(0, -s * 0.8, 0, s * 0.12); g.addColorStop(0, C.keyHi); g.addColorStop(0.5, C.key); g.addColorStop(1, C.keyLo); return g; };
   // Một dòng chữ: từng chữ trồi lên khỏi vạch rồi đứng yên; hết giờ (o.out) thì mờ dần, trôi lên. Trả bề rộng.
   function txt(x, s, px, py, o) {
     const t = o.t, a = o.in || 0, ex = o.out == null ? 0 : on(t, o.out, o.out + 0.28, E.ss);
@@ -86,7 +117,7 @@
     const z = zoneOf(o, py), sd = side(o, px, z);
     x.save(); put(x, V[z]); x.translate(sd[0], py - ex * 36); if (k < 1) x.scale(k, k);
     let q = sd[1] === 'center' ? -tot / 2 : sd[1] === 'right' ? -tot : 0;
-    x.fillStyle = o.c || C.text; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    x.fillStyle = o.c || (o.w >= 800 && o.s >= 60 ? metal(x, o.s) : C.text); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
     words.forEach(function (w, i) {
       const e = o.fast ? 1 : on(t, a + i * (o.st == null ? 0.055 : o.st), a + i * (o.st == null ? 0.055 : o.st) + 0.6, E.expo);
       if (e > 0.001) {
@@ -110,7 +141,7 @@
     font(x, o.s, o.w || 800);
     const m = numW(x, s), e = on(t, a, a + 0.55, E.expo), zn = zoneOf(o, py), sd = side(o, px, zn), z = (o.pop ? mix(1.35, 1, on(t, a, a + 0.5, E.out)) : 1) * (o.max && m.w > o.max ? o.max / m.w : 1);
     x.save(); put(x, V[zn]); x.translate(sd[0], py - ex * 36); x.scale(z, z);
-    x.globalAlpha = (o.a == null ? 1 : o.a) * (1 - ex) * cl(e * 1.4); x.fillStyle = o.c || C.text; x.textAlign = 'left';
+    x.globalAlpha = (o.a == null ? 1 : o.a) * (1 - ex) * cl(e * 1.4); x.fillStyle = o.c || (o.s >= 100 ? metal(x, o.s) : C.text); x.textAlign = 'left';
     let q = sd[1] === 'center' ? -m.w / 2 : sd[1] === 'right' ? -m.w : 0;
     s.split('').forEach(function (ch) { const w = x.measureText(ch).width, g = /\d/.test(ch) ? (m.dw - w) * 0.35 : 0; x.fillText(ch, q + g / 2, 0); q += w + g; });
     x.restore();
@@ -166,9 +197,9 @@
       V.stage = st; V.head = wide ? S.zones.head : ID; V.foot = wide ? S.zones.foot : ID;
       V.x0 = -st[1] / st[0]; V.x1 = (VW - st[1]) / st[0]; V.y0 = -st[2] / st[0]; V.y1 = (VH - st[2]) / st[0];
       // nền
-      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.fillStyle = C.bg; x.fillRect(0, 0, VW, VH);
+      x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; const bgg = x.createLinearGradient(0, 0, 0, VH); bgg.addColorStop(0, meta.air <= AIR.down ? mixCol(C.bg2, C.airDown, C.airMix) : C.bg2); bgg.addColorStop(0.62, C.bg); bgg.addColorStop(1, C.bg); x.fillStyle = bgg; x.fillRect(0, 0, VW, VH);
       const mood = mixCol(Q ? Q.mood : S.mood, S.mood, tp), dx = Math.sin(t * 0.22) * 160;
-      glow(x, VW / 6 + dx, VH * 0.135, 1150, '#1d4fd8', 0.26); glow(x, VW * 0.89 - dx, VH * 0.81, 1050, mood, 0.2);
+      glow(x, VW / 6 + dx, VH * 0.135, 1150, meta.air >= AIR.up ? C.airUp : meta.air <= AIR.down ? C.airDown : C.halo, C.haloA); glow(x, VW * 0.89 - dx, VH * 0.81, 1050, mood, 0.2);
       x.save(); put(x, st);
       x.globalCompositeOperation = 'lighter';
       stars.forEach(function (s) { const p = P(s[0] * 1.3 + cm.x * 0.7, s[1] + cm.y * 0.7, s[2] + cm.z * 0.6); if (!p || p.s > 6) return; const r = 5 * Math.min(2.2, p.s); x.globalAlpha = 0.16 * s[3] + 0.05; x.drawImage(spr.soft, p.x - r, p.y - r, 2 * r, 2 * r); });
@@ -214,15 +245,15 @@
       // tỏa sáng: thu nhỏ rồi cộng lại
       const src = x.canvas; [[b1, src], [b2, b1], [b3, b2], [b4, b3]].forEach(function (a) { const y = a[0].getContext('2d'); y.globalCompositeOperation = 'source-over'; y.globalAlpha = 1; y.drawImage(a[1], 0, 0, a[1].width, a[1].height, 0, 0, a[0].width, a[0].height); });
       x.globalCompositeOperation = 'lighter';
-      x.globalAlpha = 0.2; x.drawImage(b2, 0, 0, b2.width, b2.height, 0, 0, VW, VH);
-      x.globalAlpha = 0.24; x.drawImage(b3, 0, 0, b3.width, b3.height, 0, 0, VW, VH);
-      x.globalAlpha = 0.26; x.drawImage(b4, 0, 0, b4.width, b4.height, 0, 0, VW, VH);
+      x.globalAlpha = 0.2 * C.bloom; x.drawImage(b2, 0, 0, b2.width, b2.height, 0, 0, VW, VH);
+      x.globalAlpha = 0.24 * C.bloom; x.drawImage(b3, 0, 0, b3.width, b3.height, 0, 0, VW, VH);
+      x.globalAlpha = 0.26 * C.bloom; x.drawImage(b4, 0, 0, b4.width, b4.height, 0, 0, VW, VH);
       x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
       if (wide) { // cột trái tối hơn để chữ rõ
-        const v = x.createLinearGradient(0, 0, 1040, 0); v.addColorStop(0, 'rgba(1,4,9,0.88)'); v.addColorStop(0.72, 'rgba(1,4,9,0.7)'); v.addColorStop(1, 'rgba(1,4,9,0)'); x.globalAlpha = Q ? mix(Q.last ? 0 : 1, S.last ? 0 : 1, tp) : S.last ? 0 : 1; x.fillStyle = v; x.fillRect(0, 0, 1040, VH); x.globalAlpha = 1;
+        const v = x.createLinearGradient(0, 0, 1040, 0); v.addColorStop(0, rgba(C.veil, 0.88)); v.addColorStop(0.72, rgba(C.veil, 0.7)); v.addColorStop(1, rgba(C.veil, 0)); x.globalAlpha = Q ? mix(Q.last ? 0 : 1, S.last ? 0 : 1, tp) : S.last ? 0 : 1; x.fillStyle = v; x.fillRect(0, 0, 1040, VH); x.globalAlpha = 1;
       } else {
-        const v = x.createLinearGradient(0, 0, 0, 620); v.addColorStop(0, 'rgba(1,4,9,0.78)'); v.addColorStop(1, 'rgba(1,4,9,0)'); x.fillStyle = v; x.fillRect(0, 0, W, 620);
-        const u = x.createLinearGradient(0, H - 420, 0, H); u.addColorStop(0, 'rgba(1,4,9,0)'); u.addColorStop(1, 'rgba(1,4,9,0.7)'); x.fillStyle = u; x.fillRect(0, H - 420, W, 420);
+        const v = x.createLinearGradient(0, 0, 0, 620); v.addColorStop(0, rgba(C.veil, 0.62)); v.addColorStop(1, rgba(C.veil, 0)); x.fillStyle = v; x.fillRect(0, 0, W, 620);
+        const u = x.createLinearGradient(0, H - 420, 0, H); u.addColorStop(0, rgba(C.veil, 0)); u.addColorStop(1, rgba(C.veil, 0.42)); x.fillStyle = u; x.fillRect(0, H - 420, W, 420);
       }
       x.drawImage(noise, 0, 0, 270, 480, 0, 0, VW, VH);
       // chữ
@@ -272,7 +303,7 @@
         const v = val(t), an = Math.PI * (1 + v / 100), c = C[zoneCol(fg.value)], o = P(0, cy, 0), e = P(Math.cos(an) * 296, cy + Math.sin(an) * 296, 0);
         x.globalCompositeOperation = 'lighter'; glow(x, e.x, e.y, 200, c, 0.5 * a); x.globalCompositeOperation = 'source-over';
         const s = P(Math.cos(an) * 205, cy + Math.sin(an) * 205, 0);
-        path(x, [s, e], c, 26 * o.s, 0.25 * a); path(x, [s, e], '#ffffff', 9 * o.s, a);
+        path(x, [s, e], c, 26 * o.s, 0.25 * a); path(x, [s, e], C.white, 9 * o.s, a);
       },
       text: function (x, t) {
         const out = this.len - 0.3;
@@ -288,6 +319,58 @@
           txt(x, r[0], px - w(r[0], 36, 500) / 2, 1626, { s: 36, w: 500, c: last ? C.text : C.dim, z: 'foot', t: t, in: a, out: out });
         });
         if (foot) txt(x, foot, V.wide ? 108 : CX, 1716, { s: 36, w: 500, c: C.dim, z: 'foot', al: V.wide ? 'left' : 'center', t: t, in: 3, out: out });
+      },
+    };
+  }
+
+  // Đường trung bình: đường giá bay cùng các dải MA (mỗi dải là dòng chấm chảy theo đường), rồi ba ô Trên / Dưới và một câu tóm.
+  // m = { name, dec, d: [ngày], p: [giá], l: [{ k: 20 | 50 | 200, v: [giá trị, null = chưa đủ phiên] }] } (VST.motionData.maOf); chg = thay đổi của phiên để tô đường giá.
+  function maScene(m, N, chg) {
+    if (!m || !m.l || !m.l.length || m.p.length < 10) return null;
+    const L = m.l, n = m.p.length, last = m.p[n - 1], gap = L.map((q) => (last / q.v[n - 1] - 1) * 100), all = m.p.concat.apply(m.p, L.map((q) => q.v.filter((v) => v != null))), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    const X = (i) => mix(-460, 205, i / (n - 1)), Y = (v) => (hi > lo ? mix(270, -330, (v - lo) / (hi - lo)) : 0), at = (a, h) => { const i = Math.max(0, Math.min(n - 2, Math.floor(h))), u = a[i], v = a[i + 1]; return u == null ? v : v == null ? u : mix(u, v, h - i); };
+    const st = L.map((q) => { const i = q.v.findIndex((v) => v != null); return i < 0 ? n - 1 : i; }), col = (k) => 'ma' + k, Zd = (j) => 60 + j * 70; // MA càng dài nằm càng sâu phía sau
+    const hp = (t) => (n - 1) * E.io(sg(t, 0.4, 3.2)), hm = (t, j) => (n - 1) * E.io(sg(t, 0.55 + j * 0.16, 3.1 + j * 0.12)), NC = Math.round(N * 0.42), up = gap.filter((v) => v > 0).length, W0 = { 1: 'đường MA' + L[0].k, 2: 'cả hai đường', 3: 'cả ba đường' };
+    const nm = (f) => L.filter((q, i) => f(gap[i])).map((q) => 'MA' + q.k).join(', '), sum = up === L.length ? 'Trên ' + W0[up] + (up === 3 ? ', xu hướng tăng còn nguyên' : '') : !up ? 'Dưới ' + W0[L.length] + (L.length === 3 ? ', xu hướng còn yếu' : '') : 'Trên ' + nm((v) => v > 0) + ' nhưng dưới ' + nm((v) => !(v > 0));
+    const mid = (h) => { const l = [at(m.p, h)].concat(L.map((q) => at(q.v, h)).filter((v) => v != null)).map(Y); return (Math.min.apply(null, l) + Math.max.apply(null, l)) / 2 - 40; }; // tâm máy quay: giữa đường cao nhất và thấp nhất, cho các đường không chạm tiêu đề
+    const cw = (920 - 20 * (L.length - 1)) / L.length;
+    return {
+      id: 'ma', len: 6.4, mood: C[tone(chg)], swirl: 150, show: 0.4, land: { stage: [0.98, 1390, 556, CX, 890], foot: [0.82, 100, 900, 80, 1735] },
+      cam: function (t) { const h = hp(t), k = 1 - on(t, 2.4, 4.0, E.io); return { x: mix(0, X(h) + 60, k * 0.8), y: mix(0, mid(h), k), zoom: mix(1, 1.4, k), yaw: -0.6 * k + 0.02 * Math.sin(t * 0.8), pitch: 0.16 * k, sy: 900 }; },
+      dot: function (i, t, o, r) {
+        if (i < NC) { const c = (i + 0.5) / NC * (n - 1), q = r[1] * r[1], s = cl((hp(t) - c) / 2 + 1); o.x = X(c); o.y = Y(at(m.p, c)) + 16 + q * 210 + (1 - s) * 160; o.z = Math.sin(c * 0.3 + t * 1.6) * 10; o.r = 3.6; o.c = 'accent'; o.a = s * mix(0.62, 0.05, q); o.d = c / n; return; }
+        const j = i % L.length, w = hm(t, j), u = (r[0] + t * 0.035) % 1, c = mix(st[j], n - 1, u), v = at(L[j].v, c), s = cl((w - c) / 2 + 1), z = 1 - on(t, 2.4, 4.0, E.io);
+        o.x = X(c); o.y = Y(v == null ? L[j].v[n - 1] : v) + (r[1] - 0.5) * 17; o.z = Zd(j) * z + (r[2] - 0.5) * 34; o.r = 3.4 + r[3] * 1.8; o.c = col(L[j].k); o.a = s * 0.62 * cl(Math.min(u, 1 - u) * 12); o.d = u;
+      },
+      scene: function (x, t, P, a) {
+        const z = 1 - on(t, 2.4, 4.0, E.io);
+        const line = (v, h, from, dz) => { const l = []; for (let i = from; i <= Math.floor(h); i++) if (v[i] != null) l.push(P(X(i), Y(v[i]), dz)); if (h > from) l.push(P(X(h), Y(at(v, h)), dz)); return l.filter(Boolean); };
+        for (let j = L.length - 1; j >= 0; j--) { const l = line(L[j].v, hm(t, j), st[j], Zd(j) * z), c = C[col(L[j].k)]; x.globalCompositeOperation = 'lighter'; path(x, l, c, 18, 0.16 * a); x.globalCompositeOperation = 'source-over'; path(x, l, c, 5.5, 0.95 * a); }
+        const l = line(m.p, hp(t), 0, 0), e = l[l.length - 1], c = C[tone(chg)]; if (!e) return;
+        x.globalCompositeOperation = 'lighter'; path(x, l, C.accent, 26, 0.2 * a); glow(x, e.x, e.y, 130 * (1 + 0.2 * Math.sin(t * 6)), t > 3 ? c : C.soft, 0.65 * a); x.globalCompositeOperation = 'source-over';
+        path(x, l, C.core, 8, a); x.beginPath(); x.arc(e.x, e.y, 12, 0, 7); x.fillStyle = rgba(C.white, a); x.fill();
+      },
+      over: function (x, t, P, a) {
+        const k = on(t, 3.5, 4.1) * a; if (k <= 0) return;
+        // nhãn cuối đường: xếp theo độ cao rồi đẩy nhau ra cho khỏi đè
+        const l = [{ s: m.name, v: last, c: C.white, y: Y(last), b: 1 }].concat(L.map((q) => ({ s: 'MA' + q.k, v: q.v[n - 1], c: C[col(q.k)], y: Y(q.v[n - 1]) }))).sort((p, q) => p.y - q.y), G = 92; l.forEach((q) => { q.y0 = q.y; });
+        for (let w = 0; w < 60; w++) { for (let i = 1; i < l.length; i++) { const e = G - (l[i].y - l[i - 1].y); if (e > 0) { l[i].y += e / 2; l[i - 1].y -= e / 2; } } l.forEach((q) => { q.y = Math.max(-330, Math.min(330, q.y)); }); }
+        l.forEach(function (q) {
+          const p = P(X(n - 1), q.y0, 0), e = P(X(n - 1) + 52, q.y, 0); path(x, [{ x: p.x + 14, y: p.y }, { x: e.x, y: e.y }], q.c, 2.5, 0.55 * k);
+          x.globalAlpha = k; x.textAlign = 'left'; const px = e.x + 12; font(x, 34, 700); x.fillStyle = q.c; x.fillText(q.s, px, e.y - 8); font(x, 42, q.b ? 800 : 600); x.fillStyle = C.text; const s = nf(q.v, m.dec), w = x.measureText(s).width, mx = V.x1 - 26 - px; x.save(); x.translate(px, e.y + 34); if (w > mx) x.scale(mx / w, mx / w); x.fillText(s, 0, 0); x.restore(); x.globalAlpha = 1;
+        });
+      },
+      text: function (x, t) {
+        const out = this.len - 0.3, ex = 1 - on(t, out, out + 0.28);
+        txt(x, m.name + ' và đường MA', 80, 310, { s: 78, w: 800, t: t, in: 0.3, out: out, max: 920 }); txt(x, 'So với giá trung bình ' + L.map((q) => q.k).join(', ') + ' phiên', 80, 378, { s: 42, w: 500, c: C.dim, t: t, in: 0.55, out: out, max: 920 });
+        L.forEach(function (q, j) {
+          const b = 3.7 + j * 0.22, e = on(t, b, b + 0.6, E.out), px = 80 + j * (cw + 20), y = 1345 + (1 - e) * 60, g = gap[j], flat = Math.abs(g) < 0.05, c = C[flat ? 'ref' : g > 0 ? 'up' : 'down'];
+          if (e > 0) inZone(x, 'foot', function () {
+            x.globalAlpha = ex * cl(e * 1.6); rr(x, px, y, cw, 256, 30); x.fillStyle = rgba(C.panel, 0.88); x.fill(); const h = x.createLinearGradient(0, y, 0, y + 256); h.addColorStop(0, rgba(c, 0.26)); h.addColorStop(1, rgba(c, 0.04)); x.fillStyle = h; x.fill(); x.strokeStyle = rgba(c, 0.75); x.lineWidth = 3; x.stroke();
+            x.textAlign = 'center'; const mid = px + cw / 2; font(x, 42, 700); x.fillStyle = C[col(q.k)]; x.fillText('MA' + q.k, mid, y + 62); font(x, 70, 800); x.fillStyle = c; x.fillText(flat ? 'Ngang' : g > 0 ? 'Trên' : 'Dưới', mid, y + 144); font(x, 56, 700); x.fillStyle = C.text; x.fillText(nf(g, 1) + '%', mid, y + 218); x.textAlign = 'left'; x.globalAlpha = 1;
+          });
+        });
+        txt(x, sum, 80, 1718, { s: 52, w: 700, z: 'foot', t: t, in: 4.6, out: out, max: 920 });
       },
     };
   }
@@ -309,9 +392,9 @@
   }
 
   VST.motionNews = {
-    LAND: LAND,
+    LAND: LAND, THEMES: THEMES, theme: setTheme, // đổi bảng màu trước khi dựng phim
     setup: (o) => { if (o.canvas) mk = o.canvas; if (o.font) FONT = o.font; },
-    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, logo, film, galaxy, mapper, zoneCol, gauge, outro },
+    _: { V, inZone, W, H, CX, CY, F, TR, C, E, cl, mix, sg, on, nf, sn, dm, dmy, tone, rgba, shade, rng, glow, rr, poly, path, font, txt, num, logo, film, galaxy, mapper, zoneCol, gauge, maScene, outro, tint: (h, p) => mixCol(h, '#ffffff', p) },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.motionNews;
 })(typeof window === 'undefined' ? globalThis : window);
