@@ -2330,7 +2330,7 @@ create policy "Sửa cài đặt đồ thị của mình"
   using (user_id = (select auth.uid()) and (select public.has_page('dashboard')))
   with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
 
--- 23. Khối ngoại từng phiên theo sàn, lịch sử dài (thẻ Khối ngoại ở Tổng quan: js/foreign-card.js; công cụ MCP thi_truong; nạp file ở trang Quản trị: js/foreign-import.js) --
+-- 23. Khối ngoại từng phiên theo sàn, lịch sử dài (thẻ Khối ngoại ở Tổng quan: js/foreign-card.js; công cụ MCP thi_truong; tải về ở trang Quản trị: js/foreign-export.js) --
 -- Mỗi dòng = một phiên, một sàn, một nguồn: 'fiin' = file FiinProX do quản trị nạp, 'vnd' = VNDirect, máy chủ tự lấy sau mỗi phiên (pg_cron + pg_net, không cần ai mở web).
 -- Hai nguồn nằm riêng nên nạp lại file không bao giờ đụng dòng tự thêm. Giá trị đồng, khối lượng cổ phiếu, gồm cả khớp lệnh lẫn thỏa thuận, mọi mã của sàn (cả quỹ ETF, chứng quyền).
 -- Sàn ghi đúng như nguồn (HOSE, HNX, UPCOM); gộp HNX vào HSX chỉ làm lúc hiển thị. Không có số thì không có dòng, không bao giờ ghi 0.
@@ -2390,7 +2390,7 @@ $$;
 revoke execute on function public.foreign_history(timestamptz) from public, anon;
 grant execute on function public.foreign_history(timestamptz) to authenticated, service_role;
 
--- Quản trị nạp file Fiin: p_rows = [[ngày, sàn, mua, bán, KL mua, KL bán], …] (đồng, cổ phiếu), tối đa 6.000 dòng một lượt. Trùng ngày với lần trước thì chỉ dòng khác số mới được ghi lại;
+-- Nạp số từ file Fiin (đã nạp xong 30/12/2026, web không còn nút nạp; hàm giữ lại phòng khi cần): p_rows = [[ngày, sàn, mua, bán, KL mua, KL bán], …] (đồng, cổ phiếu), tối đa 6.000 dòng một lượt. Trùng ngày với lần trước thì chỉ dòng khác số mới được ghi lại;
 -- dòng không có số, ngày chưa hết phiên thì bỏ. Trả { added, changed, same, skipped }.
 create or replace function public.foreign_import(p_rows jsonb)
 returns jsonb

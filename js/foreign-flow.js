@@ -1,16 +1,15 @@
 // Khối ngoại toàn thị trường nhiều năm: hàm thuần, không DOM, không mạng; chạy được trong Node và trên máy chủ MCP.
-// Dùng ở thẻ "Khối ngoại" của Tổng quan (vẽ: js/foreign-card.js), công cụ MCP thi_truong mục khoi_ngoai, khối nạp file Fiin ở Quản trị (js/foreign-import.js).
+// Dùng ở thẻ "Khối ngoại" của Tổng quan (vẽ: js/foreign-card.js), công cụ MCP thi_truong mục khoi_ngoai, nút tải dữ liệu ở Quản trị (js/foreign-export.js).
 // Số do máy chủ giữ (bảng foreign_flow, mục 23 supabase/schema.sql): quá khứ từ file FiinProX, mỗi phiên mới máy chủ tự thêm từ VNDirect.
 //
 // Phiên: { date 'YYYY-MM-DD', HOSE, HNX, UPCOM: [mua, bán] theo đồng, hoặc null khi nguồn không có số }.
 // EX: ba cách xem. HSX = HOSE + HNX (299 mã HNX đã sang HOSE từ 28/12/2026, quá khứ cộng gộp cho liền mạch); Tổng = HSX + UPCoM.
 //   HOSE thiếu số → phiên đó thiếu ở Tổng và HSX; HNX, UPCoM thiếu thì tính là không có gì để cộng.
-// decode(json)            → phiên từ hàm SQL foreign_history (triệu đồng), cũ → mới.
+// decode(json)            → phiên từ hàm SQL foreign_history (triệu đồng), cũ → mới. Nhận cả { rows } lẫn chính mảng rows.
 // merge(days, rows)       → thêm các phiên máy chủ chưa có, lấy từ ForeignSource.getMarket (rows có ex = số từng sàn).
 // series(days, ex)        → [{ time, date, buyVal, sellVal, net }] cũ → mới, bỏ phiên thiếu số.
 // buckets(rows, rangeId)  → cột của khung: 20 phiên = phiên; 1 năm = tuần; 5 năm = tháng; tất cả = quý. Mỗi cột = tổng các phiên trong đó.
 // gaps(days, ex, phiên)   → các ngày giao dịch không đủ số, để thẻ ghi rõ thay vì coi là 0.
-// parseSheet(rows)        → đọc một trang tính FiinProX hoặc bảng tự lập (Ngày, Sàn, mua, bán) thành dòng gửi lên máy chủ.
 (function (root) {
   const VST = root.VST = root.VST || {};
 
@@ -44,7 +43,7 @@
   }
 
   function decode(json) {
-    const l = json && Array.isArray(json.rows) ? json.rows : [];
+    const l = Array.isArray(json) ? json : json && Array.isArray(json.rows) ? json.rows : [];
     const pair = (b, s) => (b == null || s == null || !(+b || +s) ? null : [+b * 1e6, +s * 1e6]);
     return l.filter((r) => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}$/.test(r[0]))
       .map((r) => ({ date: r[0], HOSE: pair(r[1], r[2]), HNX: pair(r[3], r[4]), UPCOM: pair(r[5], r[6]) }))
@@ -139,108 +138,8 @@
     return 'Phiên ' + vnDate(b.from);
   }
 
-  // ---------- Đọc file của quản trị ----------
-  const fold = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
-  function boardOf(v) {
-    const s = fold(v).replace(/[\s_.-]+/g, '');
-    if (/^(vnindex|hose|hsx)$/.test(s)) return 'HOSE';
-    if (/^(hnxindex|hnx)$/.test(s)) return 'HNX';
-    if (/^(upcomindex|upcom)$/.test(s)) return 'UPCOM';
-    return null;
-  }
-  // Ngày trong ô: Date (SheetJS / Excel), số thứ tự ngày của Excel, 'dd/mm/yyyy', 'yyyy-mm-dd'.
-  function dateIn(v) {
-    if (v instanceof Date) return isNaN(v) ? null : iso(v.getTime() + 12 * 3600000 - v.getTimezoneOffset() * 60000);
-    if (typeof v === 'number') return v > 30000 && v < 80000 ? iso(Math.round(v - 25569) * MS) : null;
-    const s = String(v == null ? '' : v).trim();
-    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s), y, mo, d;
-    if (m) { y = m[1]; mo = m[2]; d = m[3]; } else { m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(s); if (!m) return null; y = m[3]; mo = m[2]; d = m[1]; }
-    const t = Date.UTC(+y, +mo - 1, +d), x = iso(t);
-    return +x.slice(5, 7) === +mo && +x.slice(8) === +d ? x : null;
-  }
-  // Số trong ô; chữ kiểu Việt '1.234,5' và kiểu Anh '1,234.5' đều đọc được.
-  function numIn(v) {
-    if (typeof v === 'number') return isFinite(v) ? v : null;
-    let s = String(v == null ? '' : v).replace(/\s/g, '');
-    if (!s || !/^-?[\d.,]+$/.test(s)) return null;
-    const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
-    if (c >= 0 && p >= 0) s = c > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-    else if (c >= 0) s = (s.match(/,/g).length > 1 || /^-?[1-9]\d{0,2},\d{3}$/.test(s)) ? s.replace(/,/g, '') : s.replace(',', '.');
-    else if (p >= 0 && s.match(/\./g).length > 1) s = s.replace(/\./g, '');
-    return isFinite(+s) ? +s : null;
-  }
-  const UNITS = [[/nghin ty/, 1e12], [/\bty\b|\bbn\b|billion/, 1e9], [/trieu|\bmn\b|million/, 1e6], [/nghin|ngan/, 1e3], [/dong|vnd/, 1]];
-  function unitOf(h) {
-    const u = (/\(([^)]*)\)/.exec(h) || [])[1] || h;
-    for (const x of UNITS) if (x[0].test(u)) return x[1];
-    return null;
-  }
-
-  // rows: mảng các hàng (SheetJS header: 1). opts.board = sàn gợi ý (từ tên file) khi trang tính không ghi.
-  // → { rows: [[ngày, sàn, mua, bán, KL mua, KL bán]] (đồng, cổ phiếu), boards: { sàn: { n, from, to } }, zero, partial, dup } hoặc { error }.
-  //   zero = ngày nguồn để trống hoặc 0 (không gửi); partial = ngày số tổng nhỏ hơn phần khớp lệnh của chính nó, tức Fiin thiếu số (không gửi, web dùng VNDirect).
-  function parseSheet(rows, opts) {
-    const L = rows || [];
-    let hi = -1, col = null;
-    for (let i = 0; i < Math.min(L.length, 60) && hi < 0; i++) {
-      const h = (L[i] || []).map(fold);
-      const day = h.findIndex((x) => /^(ngay|date|tradingdate|ngay giao dich)$/.test(x));
-      if (day < 0) continue;
-      // Cột giá trị: ưu tiên "Tổng GT mua"; bảng tự lập có thể chỉ ghi "Mua", "Bán". Bỏ cột ròng, khối lượng, thỏa thuận.
-      const find = function (side, vol, matched) {
-        const no = side === 'mua' ? /\bban\b|\bsell/ : /\bmua\b|\bbuy/, yes = side === 'mua' ? /\bmua\b|buy/ : /\bban\b|sell/;
-        const isVol = (x) => /\bkl\b|khoi luong|\bcp\b|vol/.test(x);
-        const c = h.map((x, k) => ({ x: x, k: k })).filter((o) => o.x && yes.test(o.x) && !no.test(o.x) && !/rong|net|thoa thuan|room/.test(o.x) &&
-          isVol(o.x) === !!vol && /khop/.test(o.x) === !!matched);
-        const best = c.find((o) => /tong/.test(o.x)) || c[0];
-        return best ? best.k : -1;
-      };
-      const c = { day: day, ex: h.findIndex((x) => /^(san|san giao dich|exchange|floor|chi so)$/.test(x)), b: find('mua'), s: find('ban'), bq: find('mua', true), sq: find('ban', true),
-        mb: find('mua', false, true), ms: find('ban', false, true), h: h };
-      if (c.b >= 0 && c.s >= 0) { hi = i; col = c; }
-    }
-    if (hi < 0) return { error: 'Không thấy hàng tiêu đề có cột Ngày, giá trị mua, giá trị bán.' };
-    let board = null;
-    // FiinProX ghi sàn ở ô riêng phía trên bảng ("Sàn giao dịch" … VNINDEX).
-    for (let i = 0; i < hi && !board; i++) for (const v of L[i] || []) { const b = boardOf(v); if (b) { board = b; break; } }
-    if (!board && col.ex < 0) board = (opts && opts.board) || null;
-    if (!board && col.ex < 0) return { error: 'Không rõ file này của sàn nào. Cần ô ghi VNINDEX, HNXIndex, UpcomIndex hoặc cột Sàn.' };
-    let ub = unitOf(col.h[col.b]), us = unitOf(col.h[col.s]);
-    const at = (r, k) => (k >= 0 ? numIn(r[k]) : null);
-    const raw = [];
-    for (let i = hi + 1; i < L.length; i++) {
-      const r = L[i] || [], date = dateIn(r[col.day]);
-      if (!date) continue;
-      const ex = col.ex >= 0 ? boardOf(r[col.ex]) || board : board;
-      if (ex) raw.push({ date: date, ex: ex, r: r });
-    }
-    if (!raw.length) return { error: 'Không đọc được dòng ngày nào trong bảng.' };
-    if (!ub || !us) {
-      // Tiêu đề không ghi đơn vị: đoán theo độ lớn. Trung vị mỗi phiên của một sàn nằm trong khoảng 1 tỷ tới 100.000 tỷ đồng nên chỉ phân biệt đồng với tỷ.
-      const v = raw.map((x) => at(x.r, col.b)).filter((x) => x > 0).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 0;
-      const g = med >= 1e8 ? 1 : med < 1e5 ? 1e9 : null;
-      if (!g) return { error: 'Không rõ đơn vị của cột giá trị. Ghi thêm (tỷ VND) hoặc (đồng) vào tiêu đề cột.' };
-      ub = ub || g; us = us || g;
-    }
-    const seen = {}, out = [], boards = {};
-    let zero = 0, partial = 0, dup = 0;
-    raw.forEach(function (x) {
-      const k = x.date + x.ex, b = at(x.r, col.b), s = at(x.r, col.s);
-      if (seen[k]) { dup++; return; }
-      seen[k] = true;
-      if (b == null && s == null || !(b || s) || b < 0 || s < 0) { zero++; return; }
-      const mb = at(x.r, col.mb) || 0, ms = at(x.r, col.ms) || 0;
-      if ((b || 0) < mb * 0.98 || (s || 0) < ms * 0.98) { partial++; return; }
-      const q = (c) => { const n = at(x.r, c); return n == null || n < 0 ? null : Math.round(n); };
-      out.push([x.date, x.ex, Math.round((b || 0) * ub), Math.round((s || 0) * us), q(col.bq), q(col.sq)]);
-      const y = boards[x.ex] || (boards[x.ex] = { n: 0, from: x.date, to: x.date });
-      y.n++; if (x.date < y.from) y.from = x.date; if (x.date > y.to) y.to = x.date;
-    });
-    return { rows: out, boards: boards, zero: zero, partial: partial, dup: dup };
-  }
-
   VST.foreignFlow = {
     EX: EX, RANGES: RANGES, UNIT: UNIT, BOARDS: BOARDS, range: range, decode: decode, merge: merge, pick: pick, series: series, group: group, gaps: gaps, buckets: buckets, total: total,
-    nameOf: nameOf, dateOf: dateOf, boardOf: boardOf, dateIn: dateIn, numIn: numIn, parseSheet: parseSheet,
+    nameOf: nameOf, dateOf: dateOf,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

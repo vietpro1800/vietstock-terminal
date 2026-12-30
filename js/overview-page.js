@@ -1190,11 +1190,11 @@ VST.auth.guard().then(function (ctx) {
       wait--;
       if (wait && !days && !rows) return; // chưa có gì mới, còn chờ nguồn kia
       const base = days || (old && old.long ? old.days : null);
-      state.foreign = { days: VST.foreignFlow.merge(base || (rows ? null : old && old.days), rows), long: !!base, loading: wait > 0, error: error, at: Date.now() };
+      state.foreign = { days: VST.foreignFlow.merge(base || (rows ? null : old && old.days), rows), long: !!(base && base.length), loading: wait > 0, error: error, at: Date.now() };
       renderForeign();
     };
     await Promise.all([
-      foreignHist.load().then((r) => { days = VST.foreignFlow.decode(r.rows); }).catch(() => {}).then(done),
+      foreignHist.load().then((r) => { days = VST.foreignFlow.decode(r); }).catch(() => {}).then(done),
       foreignSrc.getMarket(FOREIGN_SESSIONS, ix && ix.length ? ix.map((b) => ov.dateKey(b.time)) : null)
         .then((r) => { rows = r.rows; }).catch((err) => { error = messageOf(err); }).then(done),
     ]);
