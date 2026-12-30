@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Đo tỷ lệ sở hữu nước ngoài từng mã · ThảoChi Stock</title>
+  <!-- Tính tỷ lệ sở hữu nước ngoài bằng số thật VNDirect, không cần đăng nhập, để đối chiếu với nguồn khác:
+       tests/foreign-own.html?s=HPG,VIC,ACB&by=6 (by = cách bao nhiêu tháng in một dòng), &jump=3 liệt kê các chỗ nhảy quá 3 điểm % giữa hai phiên có số. -->
+  <style>body { font: 13px/1.5 monospace; margin: 12px; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+  <pre id="out">Đang đo…</pre>
+  <script src="../js/config.js"></script>
+  <script src="../js/exchanges.js"></script>
+  <script src="../js/foreign-own.js"></script>
+  <script src="../js/data.js"></script>
+  <script>
+    (async function () {
+      const q = new URLSearchParams(location.search), out = document.getElementById('out'), by = +q.get('by') || 6, jump = +q.get('jump') || 0, src = new VST.ForeignSource(), lines = [];
+      for (const s of (q.get('s') || 'HPG').toUpperCase().split(',')) {
+        const t0 = performance.now();
+        try {
+          const l = await src.getLong(s), t1 = performance.now(), o = await src.getOwnership(s, l.recs), t2 = performance.now(), m = {};
+          o.forEach((x) => { m[x.date.slice(0, 7)] = x; });
+          const keys = Object.keys(m).sort().filter((k, i, a) => i === a.length - 1 || +k.slice(5) % by === 0);
+          lines.push(s + ' phiên ' + l.days.length + ' (' + l.days[0] + '), có % ' + o.length + ', ' + VST.foreignOwn.samples(l.recs).length + ' ngày hỏi, ' + Math.round(t1 - t0) + '+' + Math.round(t2 - t1) + ' ms\n  ' + keys.map((k) => m[k].date + ' ' + m[k].own.toFixed(2) + (m[k].limit == null ? '' : '/' + m[k].limit.toFixed(1))).join('  '));
+          if (jump) lines.push('  nhảy: ' + o.map((x, i) => (i && Math.abs(x.own - o[i - 1].own) >= jump ? o[i - 1].date + ' ' + o[i - 1].own.toFixed(2) + ' → ' + x.date + ' ' + x.own.toFixed(2) : '')).filter(Boolean).join('; '));
+        } catch (e) { lines.push(s + ' LỖI ' + e.message); }
+        out.textContent = lines.join('\n') + '\n…';
+      }
+      out.textContent = lines.join('\n') + '\nXONG';
+    })();
+  </script>
+</body>
+</html>
