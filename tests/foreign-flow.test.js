@@ -1,9 +1,9 @@
-// Khối ngoại nhiều năm: hàm thuần js/foreign-flow.js, bộ đọc file ở Quản trị js/foreign-import.js, và quy tắc trong mục 23 supabase/schema.sql. Chạy: node tests/foreign-flow.test.js
+// Khối ngoại nhiều năm: hàm thuần js/foreign-flow.js, bảng tải về ở Quản trị js/foreign-export.js, và quy tắc trong mục 23 supabase/schema.sql. Chạy: node tests/foreign-flow.test.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 globalThis.window = globalThis;
-require('../js/foreign-flow.js'); require('../js/foreign-import.js');
+require('../js/foreign-flow.js'); require('../js/foreign-export.js');
 VST.escapeHtml = (s) => String(s);
-const F = VST.foreignFlow, I = VST.foreignImport, eq = (a, b, m) => assert.deepStrictEqual(a, b, m), ok = (v, m) => assert.ok(v, m);
+const F = VST.foreignFlow, I = VST.foreignExport, eq = (a, b, m) => assert.deepStrictEqual(a, b, m), ok = (v, m) => assert.ok(v, m);
 let pass = 0, fail = 0;
 function test(name, fn) { try { fn(); pass++; console.log('✓ ' + name); } catch (e) { fail++; console.log('✗ ' + name + '\n  ' + e.message); } }
 const T = 1e12, B = 1e9;
@@ -43,33 +43,23 @@ test('buckets: phiên / tuần / tháng / quý, tổng các cột bằng tổng 
   eq(F.buckets([], '1y'), []); eq(F.group(l, 'year').length, 17);
 });
 
-const HEAD = ['Ngày', 'Tổng KL mua (CP)', 'Tổng GT mua (tỷ VND)', 'Tổng KL bán (CP)', 'Tổng GT bán (tỷ VND)', 'Tổng KL ròng (CP)', 'Tổng GT ròng (tỷ VND)', 'KL mua khớp lệnh (CP)', 'GT mua khớp lệnh (tỷ VND)', 'KL bán khớp lệnh (CP)', 'GT bán khớp lệnh (tỷ VND)',
-  'KL mua thỏa thuận (CP)', 'GT mua thỏa thuận (tỷ VND)', 'KL bán thỏa thuận (CP)', 'GT bán thỏa thuận (tỷ VND)', 'Room NN còn lại (CP)'];
-const fiin = (ex, rows) => [[null], ['Thống kê giá'], ['Sàn giao dịch', ex], HEAD, [], ['Tổng', 9, 9, 9, 9], ['Trung bình', 1, 1, 1, 1]].concat(rows, [[null], ['Liên hệ: 0123']]);
-test('parseSheet: file FiinProX, bỏ dòng Tổng, Trung bình, chân trang; ngày trống và ngày Fiin ghi thiếu không gửi', () => {
-  const r = F.parseSheet(fiin('UpcomIndex', [[43455, 1000, 2.5, 400, 1.25, 600, 1.25, 900, 2, 400, 1.25], ['20/12/2018', 0, 0, 0, 0, 0, 0], ['19/12/2018', null, null, null, null], ['18/12/2018', 10, 1, 10, 1, 0, 0, 90, 30, 10, 1], [43455, 1, 1, 1, 1]]));
-  eq(r.rows, [['2018-12-21', 'UPCOM', 2.5 * B, 1.25 * B, 1000, 400]]); eq([r.zero, r.partial, r.dup], [2, 1, 1]); eq(r.boards, { UPCOM: { n: 1, from: '2018-12-21', to: '2018-12-21' } });
+test('decode nhận cả mảng rows: trang Tổng quan và nút tải cùng ra đủ phiên', () => {
+  const rows = [['2010-12-24', 1, 2, 3, 4, 5, 6, 'fff']]; eq(F.decode(rows), F.decode({ rows })); eq(F.decode(rows).length, 1); eq(F.decode(null), []);
+  ok(/VST\.foreignFlow\.decode\(r\)/.test(fs.readFileSync(path.join(__dirname, '../js/overview-page.js'), 'utf8')));
 });
-test('parseSheet: bảng tự lập, cột Sàn, đơn vị đồng / tỷ / đoán theo độ lớn; không đoán được thì báo', () => {
-  eq(F.parseSheet([['Ngày', 'Sàn', 'Mua', 'Bán'], ['04/07/2007', 'HSX', '1.120,5', '90'], ['2007-07-04', 'UPCoM', '3', '1']]).rows, [['2007-07-04', 'HOSE', 1120.5 * B, 90 * B, null, null], ['2007-07-04', 'UPCOM', 3 * B, 1 * B, null, null]]);
-  eq(F.parseSheet([['Ngày', 'Giá trị mua (đồng)', 'Giá trị bán (đồng)'], ['04/07/2007', 5e9, 4e9]], { board: 'HNX' }).rows, [['2007-07-04', 'HNX', 5e9, 4e9, null, null]]);
-  eq(F.parseSheet([['Date', 'Exchange', 'Buy value', 'Sell value', 'Buy volume', 'Sell volume'], ['2020-01-02', 'HOSE', 5e11, 4e11, 7, 8]]).rows, [['2020-01-02', 'HOSE', 5e11, 4e11, 7, 8]]);
-  ok(/sàn nào/.test(F.parseSheet([['Ngày', 'Mua', 'Bán'], ['04/07/2007', 1, 2]]).error)); ok(/đơn vị/.test(F.parseSheet([['Ngày', 'Mua', 'Bán'], ['04/07/2007', 5e5, 2]], { board: 'HNX' }).error));
-  ok(/tiêu đề/.test(F.parseSheet([['a', 'b']]).error)); ok(/dòng ngày/.test(F.parseSheet([['Ngày', 'Sàn', 'Mua', 'Bán'], ['x', 'HNX', 1, 2]]).error));
-});
-test('đọc ngày, số: kiểu Việt và kiểu Anh, ngày sai thì bỏ', () => {
-  eq([F.dateIn('5/3/2020'), F.dateIn('31/02/2020'), F.dateIn('2020-3-5'), F.dateIn(40000), F.dateIn('Tổng')], ['2020-03-05', null, '2020-03-05', '2009-07-06', null]);
-  eq([F.numIn('1.234,5'), F.numIn('1,234.5'), F.numIn('0,125'), F.numIn('12,500'), F.numIn('-3.5'), F.numIn('n/a')], [1234.5, 1234.5, 0.125, 12500, -3.5, null]);
-});
-test('combine: nhiều file một sàn, chồng ngày không trùng; hai file ghi khác nhau thì báo', () => {
-  const a = fiin('VNINDEX', [[43455, 1, 2, 1, 1], [43454, 1, 5, 1, 1]]), b = fiin('VNINDEX', [[43454, 1, 5, 1, 1], [43453, 1, 7, 1, 1]]), c = fiin('VNINDEX', [[43455, 1, 3, 1, 1]]);
-  const r = I.combine([{ name: 'a.xlsx', sheets: [a] }, { name: 'b.xlsx', sheets: [[['ghi chú']], b] }, { name: 'c.xlsx', sheets: [c] }, { name: 'd.pdf', sheets: [], error: 'Không mở được file này.' }]);
-  eq(r.rows.map((x) => x[0] + ' ' + x[2] / B), ['2018-12-19 7', '2018-12-20 5', '2018-12-21 2']); eq(r.clash, 1); eq(r.files.map((f) => f.error || Object.keys(f.boards)[0]), ['HOSE', 'HOSE', 'HOSE', 'Không mở được file này.']);
+test('bảng tải về: mới nhất ở trên, tỷ đồng, HSX gồm HNX, Tổng = HSX + UPCoM, nguồn và chỗ thiếu ghi rõ', () => {
+  const t = I.table({ rows: [['2018-01-23', null, null, 5000, 4000, 3000, 2000, '-ff'], ['2022-03-01', 1000000, 1500500, 200000, 50000, 30000, 10000, 'ffv'], ['2026-12-28', 2000000, 1500000, null, null, 20000, 10000, 'f-f'], ['2026-12-31', 100000, 700000, null, null, 1000, 0, 'v-v']] });
+  eq([t.from, t.to, t.head.length], ['2018-01-23', '2026-12-31', 12]); ok(t.rows.every((r) => r.length === 12));
+  eq(t.rows[0], ['2026-12-31', 100, 700, -600, 1, 0, 1, 101, 700, -599, 'VNDirect', '']);
+  eq(t.rows[1].slice(1), [2000, 1500, 500, 20, 10, 10, 2020, 1510, 510, 'FiinProX', '']);
+  eq(t.rows[2].slice(1), [1200, 1550.5, -350.5, 30, 10, 20, 1230, 1560.5, -330.5, 'HOSE FiinProX, HNX FiinProX, UPCoM VNDirect', '']);
+  eq(t.rows[3], ['2018-01-23', null, null, null, 3, 2, 1, null, null, null, 'FiinProX', 'Nguồn không có số HOSE']);
+  eq(I.table({ rows: [] }).rows, []); eq(I.sourceOf('---'), '');
 });
 test('view: trạng thái theo từng nguồn', () => {
   eq(I.view(undefined).state, 'none');
   const v = I.view({ src: [{ ex: 'HNX', src: 'fiin', lo: '2010-12-24', hi: '2026-12-23', n: 3988 }, { ex: 'HOSE', src: 'fiin', lo: '2010-12-24', hi: '2026-12-29', n: 3992 }], job: { ok_at: '2026-12-29T09:05:00Z', fails: 0 } });
-  eq(v.state, 'on'); ok(v.lines[0].startsWith('File Fiin: HSX 3.992 phiên, 24/12/2010 – 29/12/2026; HNX')); ok(/chưa có/.test(v.lines[1])); eq(I.view({ src: [], job: { fails: 5 } }).state, 'off');
+  eq(v.state, 'on'); ok(v.lines[0].startsWith('Từ file Fiin: HSX 3.992 phiên, 24/12/2010 – 29/12/2026; HNX')); ok(/chưa có/.test(v.lines[1])); eq(I.view({ src: [], job: { fails: 5 } }).state, 'off');
 });
 test('schema.sql mục 23: bật RLS, không ai ghi thẳng, hàm nội bộ không gọi được từ ngoài, không bao giờ lưu số 0', () => {
   const s = fs.readFileSync(path.join(__dirname, '../supabase/schema.sql'), 'utf8'), m = s.slice(s.indexOf('-- 23. Khối ngoại'));
