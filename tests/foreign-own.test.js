@@ -54,7 +54,7 @@ const H = (l) => O.held(recs(l)).map((x) => x.held);
     eq(f([550, 180], 1120), rep(4, 33).concat(rep(4, 33), rep(4, 31.2))); // MSN 2021: trần 100% hạ xuống 49% một thời gian
   });
   await test('nhảy lên rồi rơi về sau một đợt chia tách: so theo phần room đã dùng, bỏ quãng giữa (SHB 8–10/2021)', () => {
-    const l = recs(rep(6, [527, 501]).concat(rep(6, [578, 116]), rep(6, [800, 712]))); eq(O.held(l.map((r) => Object.assign(r, { netVol: 1 }))).map((x) => x.held == null), rep(6, false).concat(rep(6, true), rep(6, false)));
+    const l = recs(rep(6, [527, 501]).concat(rep(6, [578, 116]), rep(6, [800, 712]))); eq(O.held(l.map((r, i) => Object.assign(r, { currentRoom: r.currentRoom - i % 2, netVol: 1 }))).map((x) => x.held == null), rep(6, false).concat(rep(6, true), rep(6, false)));
   });
   await test('at: số cuối cùng trong khoảng ngày, không có thì null', () => { const l = [{ date: '2024-01-02', own: 1 }, { date: '2024-01-05', own: 2 }]; eq([O.at(l, '2024-01-01', '2024-01-04').own, O.at(l, '2024-01-03', '2024-01-04'), O.at(l, '2024-01-03', '2024-02-01').own, O.at([], 'a', 'b')], [1, null, 2, null]); });
   await test('ForeignSource: một lệnh lịch sử, hai lệnh vốn hóa và giá theo danh sách ngày; phiên hôm nay chưa xong thì bỏ', async () => {
