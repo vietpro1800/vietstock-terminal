@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Thử tải giá từ ngày lên sàn · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Chạy js/price-archive.js bằng giá thật, không đăng nhập, kho tạm riêng ('vst-archive-test'): tải, gói ZIP, mở lại ZIP rồi so từng phiên với chuỗi của Đồ thị kỹ thuật.
+       ?s=REE,HPG,VNINDEX (mặc định vài mã) | ?all=1 cả thị trường (tải tiếp phần đang dở; &new=1 làm lại) | &save=1 lưu file | &cmp=HPG,FLC mã đem so khi all=1 -->
+  <pre id="out" role="log">đang chạy…</pre>
+  <script>['config', 'exchanges', 'data', 'chart-history', 'price-archive'].forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));</script>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), P = VST.priceArchive, H = VST.ChartHistory, out = [], el = document.getElementById('out');
+      const say = (t) => { out.push(t); el.textContent = out.join('\n'); }, all = qs.get('all') === '1';
+      const only = (qs.get('s') || 'REE,HPG,ACB,VNINDEX,E1VFVN30,FLC,KLS,VMG,NKD').toUpperCase().split(',');
+      const db = P.store('vst-archive-test'); let steps = 0;
+      const run = new P.Runner({ db: db, only: all ? null : only, onStep: (s) => { steps++; el.textContent = out.join('\n') + '\n' + JSON.stringify(s); } });
+      if (all) { navigator.locks && (navigator.locks.request = (n, o, f) => Promise.resolve(f({}))); await run.open(); }
+      if (!all || qs.get('new')) await run.reset();
+      const n0 = run.state().done, t0 = performance.now(), r = await run.run(), s = run.state(), sec = Math.round((performance.now() - t0) / 1000);
+      say('Dừng: ' + (r.stop || 'xong') + ' | lần này tải ' + (s.done - n0) + ' mã trong ' + sec + ' giây | ' + JSON.stringify(s) + ' | hỏng: ' + Object.keys(run.failed).join(','));
+      const t1 = performance.now(), blob = await run.build();
+      say('ZIP ' + run.name() + ' ' + (blob.size / 1048576).toFixed(2) + ' MB, gói trong ' + Math.round(performance.now() - t1) + ' ms');
+      // Mở lại ZIP bằng mục lục ở cuối file, không dùng lại phần ghi.
+      const buf = new Uint8Array(await blob.arrayBuffer()), v = new DataView(buf.buffer), dec = new TextDecoder(), files = {};
+      let e = buf.length - 22; const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true);
+      for (let i = 0; i < n; i++) { const nl = v.getUint16(p + 28, true), nm = dec.decode(buf.subarray(p + 46, p + 46 + nl)); files[nm] = { at: v.getUint32(p + 42, true), z: v.getUint32(p + 20, true), size: v.getUint32(p + 24, true), crc: v.getUint32(p + 16, true) }; p += 46 + nl; }
+      const read = async (nm) => { const f = files[nm], a = f.at + 30 + v.getUint16(f.at + 26, true); const u = new Uint8Array(await new Response(new Blob([buf.subarray(a, a + f.z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); if (u.length !== f.size || P.crc32(u) !== f.crc) throw new Error('hỏng ' + nm); return dec.decode(u); };
+      let raw = 0; Object.keys(files).forEach((k) => { raw += files[k].size; });
+      const dirs = {}; Object.keys(files).forEach((k) => { const d = k.split('/')[0]; dirs[d] = (dirs[d] || 0) + 1; });
+      say('Trong ZIP: ' + n + ' file, bung ra ' + (raw / 1048576).toFixed(0) + ' MB, ' + JSON.stringify(dirs));
+      let rows = 0, est = 0, joined = 0; Object.values(run.infos).forEach((f) => { rows += f.n || 0; if (f.est) est++; if (f.join) joined++; });
+      say('Tổng phiên: ' + rows + ' | mã nối được phần cũ: ' + joined + ' | mã có chia tách ước tính: ' + est);
+      const lk = {}; run.lacks().forEach((x) => { const k = x[5].replace(/ \(.*/, '') + (x[4] ? ' [đã hủy]' : ''); (lk[k] = lk[k] || []).push(x[0] + (/\(/.test(x[5]) ? x[5].match(/\(.*\)/)[0] : '')); });
+      Object.keys(lk).forEach((k) => say(k + ': ' + lk[k].length + ' — ' + lk[k].slice(0, +qs.get('max') || 60).join(' ')));
+      const src = new VST.VndirectSource(), chart = new H(src), tf = { resolution: 'D', days: 600 }, d = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+      for (const c of (qs.get('cmp') || (all ? 'HPG,ACB,REE' : only.join())).toUpperCase().split(',')) {
+        const it = run.meta.list.find((x) => x.s === c); if (!it) { say(c + ': không có trong danh sách'); continue; }
+        const nm = P.fileOf(it); if (!files[nm]) { say(c + ': không có file'); continue; }
+        const lines = (await read(nm)).trim().split('\r\n').map((l) => l.split(',')), by = {}; lines.slice(1).forEach((l) => { if (l[4]) by[l[0]] = l; });
+        say(c + ' ' + nm + ': ' + (lines.length - 1) + ' dòng | đầu ' + lines[1].join(',') + ' | cuối ' + lines[lines.length - 1].join(',') + ' | ' + JSON.stringify(run.infos[c]));
+        try {
+          await chart.get(c, tf); const g = (await chart.since(c, tf, 0)).filter((b) => d(b.time) <= s.end); let miss = 0, diff = 0, dv = 0, ex = '', worst = 0;
+          g.forEach((b) => { const l = by[d(b.time)]; if (!l) { miss++; ex = ex || 'thiếu ' + d(b.time); return; } const x = Math.max(Math.abs(l[4] / b.close - 1), Math.abs(l[1] / b.open - 1), Math.abs(l[2] / b.high - 1), Math.abs(l[3] / b.low - 1)); worst = Math.max(worst, x); if (x > 0.0015) { diff++; ex = ex || d(b.time) + ' ' + l[4] + ' / ' + b.close; } if (Math.abs(l[5] - b.volume) > 100) dv++; });
+          say('   so đồ thị: ' + g.length + ' phiên từ ' + d(g[0].time) + ' | file có ' + Object.keys(by).length + ' | thiếu ' + miss + ' | lệch giá ' + diff + ' (lớn nhất ' + (worst * 100).toFixed(3) + '%) | lệch KL ' + dv + (ex ? ' | vd ' + ex : ''));
+        } catch (x) { say('   đồ thị: ' + x.message); }
+      }
+      if (qs.get('save')) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = run.name(); a.click(); say('Đã gọi lưu file'); }
+      say('XONG');
+    })().catch((e) => { document.getElementById('out').textContent += '\nLỖI ' + e.stack; });
+  </script>
+</body>
+</html>
