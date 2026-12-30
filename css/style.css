@@ -2787,6 +2787,11 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .cs-corner::before { content: ""; position: absolute; inset: -8px; } /* vùng chạm rộng hơn nút */
 .cs-corner[hidden] { display: none; }
+/* Kéo đồ thị về bên trái: đang tải nến cũ / lỗi + nút Thử lại / ngày đầu tiên có dữ liệu. */
+.cs-older { position: absolute; z-index: 3; max-width: calc(100% - 90px); padding: 4px 10px; border: 1px solid var(--fa-line); border-radius: var(--radius-pill); background: var(--fa-chart-bg); color: var(--fa-dim); font-size: var(--fs-xs); line-height: 1.4; }
+.cs-older[hidden] { display: none; }
+.cs-older button { position: relative; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--fa-tab); font: inherit; font-weight: 700; cursor: pointer; }
+.cs-older button::before { content: ""; position: absolute; inset: -12px -10px; }
 /* Nút điều hướng ở chân khung nến: hiện khi rê chuột vào biểu đồ (hoặc luôn hiện / ẩn theo cài đặt). */
 .cs-navbar { position: absolute; z-index: 3; display: flex; gap: 4px; transform: translateX(-50%); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .cs-navbar[hidden] { display: none; }

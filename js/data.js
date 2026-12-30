@@ -15,6 +15,7 @@ window.VST = window.VST || {};
   }
 
   const TIMEOUT_MS = 10000;
+  const OLDEST_DAYS = 365 * 60; // "từ đầu" khi tải cả lịch sử: xa hơn mọi nguồn
   const BODY_TIMEOUT_MS = 45000;
 
   // Bỏ nến không có thật quanh ngày 299 mã HNX chuyển sang HOSE (js/exchanges.js); trang không nạp file đó thì giữ nguyên.
@@ -36,6 +37,24 @@ window.VST = window.VST || {};
       if (tf.aggregate === 'week') bars = toWeekly(bars);
       else if (tf.aggregate === 'month') bars = toMonthly(bars);
       return bars;
+    }
+
+    // Nến cũ hơn cho Đồ thị kỹ thuật (js/chart-history.js). Ngày / tuần / tháng: tải lại cả chuỗi một lượt (nguồn có từ 2/1/2013, chỉ số từ 24/8/2017)
+    // để giá điều chỉnh và nến tuần / tháng khớp nhau. Nến phút: từng đoạn lùi dần, dừng ở chỗ đứt (nguồn chỉ giữ liền mạch khoảng 6 tháng).
+    // Trả { bars, full: bars là cả chuỗi, more }.
+    async getOlder(symbol, tf, bars) {
+      if (tf.aggregate || !tf.resolution || tf.resolution === 'D') {
+        return { bars: await this.getHistory(symbol, { resolution: 'D', aggregate: tf.aggregate, days: OLDEST_DAYS }), full: true, more: false };
+      }
+      const first = bars[0].time;
+      const step = ({ '1': 20, '5': 60, '15': 120 })[tf.resolution] || 200; // số ngày mỗi lượt
+      let got;
+      try { got = await this._fetchBars(symbol, tf.resolution, first - step * 86400, first - 1); } catch (e) {
+        if (e instanceof DataError && !e.kind) return { bars: [], more: false }; // nguồn trả lời: không còn nến
+        throw e;
+      }
+      const c = VST.ChartHistory.cutGap(got.filter(function (b) { return b.time < first; }), first);
+      return { bars: c.bars, more: !c.cut && c.bars.length > 0 };
     }
 
     // Nến trong khoảng [from, to] (Unix giây). Dùng cho backtest. resolution: 'D' (mặc định) hoặc số phút ('5', '15', '30').
@@ -438,9 +457,7 @@ window.VST = window.VST || {};
     async getHistory(symbol, tf) {
       const asset = this.bySymbol[symbol];
       if (!asset) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
-      const interval = tf.aggregate === 'week' ? '1w' : tf.aggregate === 'month' ? '1M'
-        : tf.resolution === 'D' ? '1d' : tf.resolution === '60' ? '1h'
-          : ['1', '5', '15', '30'].indexOf(tf.resolution) >= 0 ? tf.resolution + 'm' : '1d';
+      const interval = BinanceSource.interval(tf);
       const end = Date.now();
       let start = end - tf.days * 86400000;
       const bars = [];
@@ -467,7 +484,36 @@ window.VST = window.VST || {};
       if (!bars.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + '.', symbol);
       return dedupe(bars);
     }
+
+    // Nến cũ hơn bars[0]: mỗi lệnh 1000 nến ngay trước đó (nến phút gộp 3 lệnh một lượt vì mỗi lệnh 1 phút chỉ được ~17 giờ).
+    async getOlder(symbol, tf, bars) {
+      const asset = this.bySymbol[symbol];
+      if (!asset) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
+      const base = this.baseUrl + '?symbol=' + asset.pair + '&interval=' + BinanceSource.interval(tf) + '&limit=1000&endTime=';
+      let out = [], end = bars[0].time * 1000 - 1, more = true;
+      for (let i = 0; more && i < (tf.aggregate || tf.resolution === 'D' ? 1 : 3); i++) {
+        let rows;
+        try { rows = await fetchJson(base + end); } catch (e) {
+          if (!e.retryable) throw toDataError(e, symbol);
+          await sleep(800);
+          rows = await fetchJson(base + end).catch(function (e2) { throw toDataError(e2, symbol); });
+        }
+        if (!Array.isArray(rows)) throw new DataError('Dữ liệu nhận về không đúng định dạng (mã ' + symbol + ').', symbol, 'parse');
+        more = rows.length >= 1000;
+        if (!rows.length) break;
+        out = rows.map(function (r) { return { time: Math.floor(r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] || 0 }; })
+          .filter(function (b) { return isFinite(b.open) && isFinite(b.close); }).concat(out);
+        end = rows[0][0] - 1;
+      }
+      return { bars: dedupe(out), more: more };
+    }
   }
+
+  BinanceSource.interval = function (tf) {
+    return tf.aggregate === 'week' ? '1w' : tf.aggregate === 'month' ? '1M'
+      : tf.resolution === 'D' ? '1d' : tf.resolution === '60' ? '1h'
+        : ['1', '5', '15', '30'].indexOf(tf.resolution) >= 0 ? tf.resolution + 'm' : '1d';
+  };
 
   // Chọn nguồn theo mã: tài sản thế giới → Binance, còn lại → nguồn cổ phiếu VN.
   // Cùng giao diện getHistory / getHistoryBatch nên app.js và board.js dùng như một nguồn.
@@ -481,6 +527,7 @@ window.VST = window.VST || {};
     _pick(symbol) { return this.global.has(symbol) ? this.global : this.vn; }
 
     getHistory(symbol, tf) { return this._pick(symbol).getHistory(symbol, tf); }
+    getOlder(symbol, tf, bars) { return this._pick(symbol).getOlder(symbol, tf, bars); }
 
     getHistoryRange(symbol, from, to, resolution) {
       const src = this._pick(symbol);
@@ -3865,6 +3912,17 @@ window.VST = window.VST || {};
       return bars;
     }
 
+    // Nến cũ hơn. Ngày / tuần / tháng: 12 năm, rồi từ 1970. Nến phút: Yahoo chỉ cho 7 ngày (1 phút), 59 ngày (5–30 phút), 720 ngày (1 giờ).
+    async getOlder(symbol, tf, bars) {
+      const intra = !tf.aggregate && tf.resolution && tf.resolution !== 'D';
+      const now = Math.floor(Date.now() / 1000), have = (now - bars[0].time) / 86400;
+      const days = intra ? 720 : have < 11 * 365 ? 12 * 365 : Math.floor(now / 86400) - 2;
+      const all = await this.getHistory(symbol, { resolution: tf.resolution, aggregate: tf.aggregate, days: days });
+      // Lượt 12 năm mà nguồn trả ngắn hơn hẳn: mã lên sàn sau đó, không còn gì cũ hơn.
+      const more = !intra && days === 12 * 365 && all[0].time < now - (days - 200) * 86400;
+      return { bars: all, full: true, more: more };
+    }
+
     async _chart(a, p) {
       const qs = 'src=chart&s=' + encodeURIComponent(a.yahoo) + '&interval=' + p.interval + '&from=' + p.from + '&to=' + p.to;
       let data = null;
@@ -4212,6 +4270,21 @@ window.VST = window.VST || {};
 
     has(symbol) { return !!(VST.assets && VST.assets.world(symbol)); }
 
+    // Nến cũ hơn cho Đồ thị kỹ thuật: Mỹ và Binance theo nguồn riêng; Forex, bạc, dầu, vàng SJC chỉ có nến ngày nên tải cả chuỗi một lượt.
+    async getOlder(symbol, tf, bars) {
+      const a = VST.assets.world(symbol);
+      if (!a) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
+      if (a.src === 'us') {
+        if (!this.us) this.us = new UsSource();
+        return this.us.getOlder(symbol, tf, bars);
+      }
+      if (a.src === 'binance') {
+        if (!this.binance.has(symbol)) this.binance.bySymbol[symbol] = { symbol: symbol, pair: a.pair };
+        return this.binance.getOlder(symbol, tf, bars);
+      }
+      return { bars: await this.getHistory(symbol, { resolution: 'D', aggregate: tf.aggregate, days: OLDEST_DAYS }), full: true, more: false };
+    }
+
     async getHistory(symbol, tf) {
       const a = VST.assets.world(symbol);
       if (!a) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
@@ -4243,7 +4316,7 @@ window.VST = window.VST || {};
       }
       if (a.src === 'ecb' || a.src === 'ref') {
         const url = a.src === 'ref' ? 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + a.quote + '&from=' + (from < '1991-01-01' ? '1991-01-01' : from)
-          : 'https://api.frankfurter.dev/v1/' + from + '..?base=' + a.base + '&symbols=' + a.quote;
+          : 'https://api.frankfurter.dev/v1/' + (from < '1999-01-04' ? '1999-01-04' : from) + '..?base=' + a.base + '&symbols=' + a.quote;
         let json;
         try { json = await fetchJson(url); } catch (e) {
           if (!e.retryable) throw toDataError(e, symbol);

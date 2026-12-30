@@ -41,6 +41,8 @@ VST.auth.guard().then(function (ctx) {
   const source = new VST.MarketRouter(
     new VST.VndirectSource({ batchSize: cfg.batchSize }),
     new VST.WorldSource(cfg.globalAssets));
+  // Nến của các ô: mở nhanh bằng đoạn mới nhất, kéo về bên trái thì tải tiếp nến cũ (js/chart-history.js).
+  const hist = new VST.ChartHistory(source);
 
   // Tài sản thế giới theo mã (null với cổ phiếu, chỉ số, phái sinh VN); số lẻ theo tài sản (coin: theo giá sau khi tải nến).
   const assetOf = (s) => (VST.assets ? VST.assets.world(s) : null);
@@ -923,7 +925,11 @@ VST.auth.guard().then(function (ctx) {
         onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price, p.line); },
         onAlertMove: function (p) { moveAlert(p); },
         // Chỉ báo RS / Tương quan: tải nến của chỉ số để so; 'auto' = VN-Index (cổ phiếu VN), SPY (Mỹ), Bitcoin (coin), Forex không có.
-        getBars: function (sym, tf) { return getBars(sym, tf); },
+        // since (giây): đồ thị đã kéo về quá khứ xa hơn thì nến để so cũng tải tới đó.
+        getBars: function (sym, tf, since) { return getBars(sym, tf, since); },
+        // Kéo / thu nhỏ tới nến đầu: tải tiếp nến cũ hơn → { bars: cả chuỗi, more, capped }. Mã so sánh của ô tải theo.
+        getOlder: cfg.chartOlder ? function (sym, tf, before) { return getOlder(sym, tf, before); } : null,
+        onOlder: function () { loadCompare(+el.dataset.i); },
         benchOf: function (sym) { const a = alertStore(sym), m = a && a.mkt; return VST.universe && VST.universe.info && VST.universe.info[sym] ? 'VNINDEX' : m === 'us' ? 'SPY' : m === 'cr' ? 'BTCUSD' : null; },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
         // Chia nhiều ô: con trỏ ở một ô thì các ô khác hiện đường dọc cùng thời điểm (như TradingView).
@@ -1204,14 +1210,32 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Nến của một mã, hoặc của cặp mã "A/B" (tải cả hai rồi ghép theo cùng thời điểm, js/chart.js combineSpread).
-  async function getBars(symbol, tf) {
+  // since (giây, tùy chọn): tải lùi tới mốc đó (hoặc tới khi nguồn hết số).
+  async function getBars(symbol, tf, since) {
     const sp = spreadOf(symbol);
-    const group = (b) => (tf.mult > 1 ? VST.chartTools.groupBars(b, tf) : b); // khung tùy chỉnh: gộp nến khung gốc
-    if (!sp) return group(await source.getHistory(symbol, tf));
-    const got = await Promise.all([source.getHistory(sp.a, tf), source.getHistory(sp.b, tf)]);
+    const load = (s) => (since ? hist.since(s, tf, since) : hist.get(s, tf));
+    if (!sp) return groupTf(await load(symbol), tf);
+    const got = await Promise.all([load(sp.a), load(sp.b)]);
     const bars = VST.chartTools.combineSpread(got[0], got[1], sp.op);
     if (!bars.length) throw new Error('Hai mã ' + sp.a + ' và ' + sp.b + ' không có nến trùng thời điểm ở khung này.');
-    return group(bars);
+    return groupTf(bars, tf);
+  }
+
+  // Khung tùy chỉnh: gộp nến khung gốc.
+  function groupTf(bars, tf) { return tf.mult > 1 ? VST.chartTools.groupBars(bars, tf) : bars; }
+
+  // Tải thêm một đoạn nến cũ hơn mốc before (giây). Cặp mã: tải cả hai vế, hết khi một vế hết số.
+  async function getOlder(symbol, tf, before) {
+    const sp = spreadOf(symbol);
+    if (!sp) {
+      const r = await hist.older(symbol, tf, before);
+      return { bars: groupTf(r.bars, tf), more: r.more, capped: r.capped };
+    }
+    const a = await hist.older(sp.a, tf, before);
+    const from = a.bars[0].time;
+    const b = { bars: await hist.since(sp.b, tf, from) };
+    const bars = VST.chartTools.combineSpread(a.bars, b.bars, sp.op);
+    return { bars: groupTf(bars, tf), more: a.more && b.bars[0].time <= from, capped: a.capped };
   }
 
   // Nến của các mã so sánh (cùng khung với ô), giữ 60 giây để không tải lại mỗi lượt làm mới.
@@ -1223,13 +1247,13 @@ VST.auth.guard().then(function (ctx) {
     const list = c.compare.filter((x) => x !== c.symbol);
     const token = ++r.cmpToken;
     r.cmpCache = r.cmpCache || {};
-    const now = Date.now();
+    const now = Date.now(), since = r.view.olderSince(); // đồ thị đã kéo về quá khứ thì mã so sánh tải tới cùng mốc
     const got = await Promise.all(list.map(async function (sym) {
-      const key = sym + '|' + c.tfKey;
+      const key = sym + '|' + c.tfKey + '|' + (since || '');
       const hit = r.cmpCache[key];
       if (hit && now - hit.at < 60000) return hit.item;
       try {
-        const bars = await getBars(sym, tf);
+        const bars = await getBars(sym, tf, since);
         const item = { symbol: sym, bars: bars, decimals: decOf(sym) };
         r.cmpCache[key] = { at: now, item: item };
         return item;

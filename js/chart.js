@@ -1832,6 +1832,9 @@ window.VST = window.VST || {};
   // Hình vẽ đã sao chép (Ctrl+C), dùng chung mọi ô: Ctrl+V dán vào ô / mã đang chọn (như TradingView).
   let DRAW_CLIP = null;
 
+  // Nến của data.js (time giây) → nến của thư viện (timestamp ms).
+  function toKline(b) { return { timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }; }
+
   class ChartView {
     // els: { main, legend, tools }
     // opts (tùy chọn): { valueMarks: nhãn giá trị chỉ báo trên trục; onStudiesChange(list): lưu danh sách chỉ báo khi người dùng đổi }
@@ -1850,6 +1853,7 @@ window.VST = window.VST || {};
       this._raw = [];
       this._pending = [];
       this._push = null;
+      this._older = { gen: 0, more: false }; // tải nến cũ khi kéo về bên trái (_loadOlder)
       this._selected = null;
       this._drawing = null; // { id, name } khi đang vẽ dở
       this._hidden = false;
@@ -1911,7 +1915,12 @@ window.VST = window.VST || {};
 
       // Nguồn nến cho thư viện: chỉ trả lại dữ liệu app.js đã tải (không gọi mạng ở đây).
       this.chart.setDataLoader({
-        getBars: (p) => p.callback(p.type === 'init' ? this._pending.slice() : [], false),
+        // 'forward' = thư viện đang đứng ở nến đầu và cần nến cũ hơn → _loadOlder hỏi app.js (opts.getOlder).
+        getBars: (p) => {
+          if (p.type === 'init') { this._older.gen++; this._older.req = null; p.callback(this._pending.slice(), { forward: this._canOlder(), backward: false }); }
+          else if (p.type === 'forward') this._loadOlder(p);
+          else p.callback([], false);
+        },
         subscribeBar: (p) => { this._push = p.callback; },
         unsubscribeBar: () => { this._push = null; },
       });
@@ -2387,9 +2396,7 @@ window.VST = window.VST || {};
     // keepView: khi tự làm mới, chỉ cập nhật nến cuối / nến mới để giữ vị trí đang xem.
     setData(symbol, bars, tf, keepView) {
       if (this.chart) this.chart.__vstPos = posAccount(symbol);
-      const raw = bars.map((b) => ({
-        timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
-      }));
+      let raw = bars.map(toKline);
       if (this._replay) {
         // Đang phát lại: cùng mã + khung thì chỉ cập nhật bản đầy đủ; đổi mã / khung thì thoát phát lại.
         if (symbol === this._replay.symbol && tf === this._replay.tf) { this._replay.full = raw; this._renderReplayBar(); return; }
@@ -2400,6 +2407,19 @@ window.VST = window.VST || {};
       }
       const same = symbol === this.symbol && tf === this.tf;
       if (!same && this._clearQuickMeasure) this._clearQuickMeasure();
+      const old = this._raw;
+      if (keepView && same && old.length > 1 && raw.length > 1) {
+        // Ô khác vừa kéo cùng mã về xa hơn: ô này giữ đoạn của mình, kéo tới đâu nhận tới đó.
+        if (raw[0].timestamp < old[0].timestamp) {
+          const j = raw.findIndex((b) => b.timestamp === old[1].timestamp);
+          if (j > 0) raw = [old[0]].concat(raw.slice(j));
+        } else if (raw[0].timestamp > old[0].timestamp) { // đoạn cũ không nối được nữa (giá vừa điều chỉnh lại): vẽ lại từ số mới, kéo thì tải lại
+          this._older.more = !!this.opts.getOlder;
+          this._reloadOlder(raw);
+          this._afterOlder();
+          return;
+        }
+      }
       this._raw = raw;
       const data = this._view(raw);
       if (keepView && same && this._pushTail(data)) {
@@ -2413,6 +2433,8 @@ window.VST = window.VST || {};
       this.symbol = symbol;
       this.tf = tf;
       this._pending = data;
+      this._older = { gen: this._older.gen, more: !!this.opts.getOlder && raw.length > 0, touched: this._older.touched && same };
+      this._renderOlder();
       this._applyCountdown();
       this._applySessionBreaks();
       this._applyPrevClose();
@@ -2429,6 +2451,202 @@ window.VST = window.VST || {};
       this._updateLegend(null);
       this._placeWatermark();
       this._scheduleAuto();
+      this._olderForDrawings();
+    }
+
+    // ---------- Nến cũ: kéo / thu nhỏ tới nến đầu thì tải tiếp, tới khi nguồn hết số ----------
+    // Ghép nến cũ vào đầu mà chỗ đang xem đứng yên: thư viện tính vị trí từ nến cuối, hình vẽ neo theo thời điểm. Lúc phát lại nến thì không tải.
+    _canOlder() { return !!(this._older && this._older.more && this.opts.getOlder && !this._replay && !this._dead); }
+
+    _atLeft(n) {
+      const vr = this.chart.getVisibleRange();
+      return !!vr && this.chart.getDataList().length > 0 && vr.realTo > vr.realFrom && vr.realFrom <= (n || 0);
+    }
+
+    // Kiểu ít cột (Renko, Kagi…) luôn vừa hết trong khung: chỉ tải thêm khi người xem đã tự kéo / thu phóng.
+    _olderWanted() { return !{ renko: 1, linebreak: 1, kagi: 1, pnf: 1, range: 1 }[this.chartType] || !!this._older.touched; }
+
+    // Thư viện hỏi nến cũ (p = { callback }). Giữ yêu cầu tới khi có kết quả; lỗi mạng thì giữ lại để kéo tiếp hoặc bấm Thử lại.
+    _loadOlder(p) {
+      const o = this._older;
+      o.req = { p: p, gen: o.gen };
+      setTimeout(() => this._runOlder(), 0); // đợi khung nhìn đặt xong (vừa mở mã, thư viện đứng tạm ở nến đầu)
+    }
+
+    async _runOlder(force) {
+      const o = this._older, req = o.req;
+      if (!req || o.busy || this._dead) return;
+      if (req.gen !== o.gen) { o.req = null; return; }
+      if (!this._canOlder() || !this._olderWanted() || !this._atLeft()) { o.req = null; req.p.callback([], { forward: this._canOlder(), backward: false }); return; }
+      if (!force && Date.now() < (o.retryAt || 0)) return;
+      o.busy = true; o.err = false;
+      this._renderOlder();
+      let res = null;
+      try { res = await this.opts.getOlder(this.symbol, this.tf, this._raw[0].timestamp / 1000); } catch (e) { res = null; }
+      o.busy = false;
+      if (this._dead || this._older !== o) return; // đã đổi mã / khung
+      if (!res) { o.err = true; o.retryAt = Date.now() + 10000; this._renderOlder(); return; }
+      if (req.gen !== o.gen || this._replay) { // biểu đồ vừa nạp lại (đổi kiểu nến, giao diện…): nến đã tải còn giữ, lần hỏi sau có ngay
+        this._renderOlder();
+        if (o.req && o.req.gen === o.gen) this._runOlder();
+        return;
+      }
+      o.req = null;
+      this._joinOlder(res, req.p);
+    }
+
+    // Gần tới nến đầu (còn dưới 80 nến): tải trước cho khỏi chờ. Kết quả app.js giữ, thư viện hỏi là có.
+    _prefetchOlder() {
+      const o = this._older;
+      if (!o || o.pre || o.busy || !o.touched || !this._canOlder() || !this._atLeft(80) || Date.now() < (o.retryAt || 0) || !this._raw.length) return;
+      o.pre = this._raw[0].timestamp;
+      Promise.resolve(this.opts.getOlder(this.symbol, this.tf, o.pre / 1000)).catch(() => { o.pre = 0; o.retryAt = Date.now() + 10000; });
+    }
+
+    // Ghép nến cũ hơn vào chuỗi đang có → chuỗi mới, hoặc null khi không có nến nào cũ hơn. Nến đầu đang có có thể là tuần / tháng thiếu ngày
+    // nên lấy theo bản mới; từ nến thứ hai giữ nguyên (kể cả nến đang chạy vừa cập nhật).
+    _mergeOlder(full) {
+      const cur = this._raw;
+      if (!cur.length || !full.length || full[0].timestamp >= cur[0].timestamp) return null;
+      if (cur.length < 2) return full;
+      const j = full.findIndex((b) => b.timestamp === cur[1].timestamp);
+      return j > 1 ? full.slice(0, j).concat(cur.slice(1)) : full;
+    }
+
+    _joinOlder(res, p) {
+      const o = this._older;
+      o.more = !!res.more; o.capped = !!res.capped; o.pre = 0;
+      const next = this._mergeOlder(res.bars.map(toKline)), more = { forward: this._canOlder(), backward: false };
+      if (!next) { p.callback([], more); this._renderOlder(); return; }
+      const list = this.chart.getDataList(), n = next.length - this._raw.length;
+      const plain = !{ heikin_ashi: 1, renko: 1, linebreak: 1, kagi: 1, pnf: 1, range: 1 }[this.chartType];
+      if (plain && list.length === this._raw.length && list.length > 1 && next[n + 1] && next[n + 1].timestamp === list[1].timestamp) {
+        Object.assign(list[0], next[n]);
+        this._raw = next;
+        p.callback(next.slice(0, n), more);
+        this._shiftDrawings(n);
+      } else this._reloadOlder(next); // kiểu đổi dữ liệu nến: tính lại cả chuỗi (yêu cầu cũ của thư viện tự hủy khi nạp lại)
+      this._afterOlder();
+    }
+
+    // Nạp lại cả chuỗi, giữ đúng chỗ đang xem (đếm từ nến cuối), kể cả khi tay đang kéo dở.
+    _reloadOlder(next) {
+      const st = this.chart._chartStore, n0 = this.chart.getDataList().length, vr = this.chart.getVisibleRange();
+      const bs = this.chart.getBarSpace(), bar = (bs && bs.bar) || 6;
+      const start = st ? st._startLastBarRightSideDiffBarCount : NaN, last = st ? st._lastBarRightSideDiffBarCount : NaN;
+      this._raw = next;
+      this._pending = this._view(next);
+      this.chart.resetData();
+      const n1 = this.chart.getDataList().length;
+      if (st && Number.isFinite(start) && Number.isFinite(last) && typeof st.scroll === 'function') {
+        st._startLastBarRightSideDiffBarCount = start;
+        st.scroll((start - last) * bar);
+      } else if (vr) this.chart.scrollToDataIndex(Math.max(0, Math.round(n1 - (n0 - vr.realTo)) - 1));
+      this._shiftDrawings(n1 - n0);
+    }
+
+    // Hình vẽ còn nhớ số thứ tự nến (kênh hồi quy, hồ sơ khối lượng, số nến trong nhãn đo…): dời theo số nến vừa thêm vào đầu.
+    _shiftDrawings(n) {
+      if (!n) return;
+      let list = [];
+      try { list = this.chart.getOverlays({}) || []; } catch (e) { list = []; }
+      const st = this.chart._chartStore;
+      let cur = null;
+      try { cur = st && st.getProgressOverlayInfo && st.getProgressOverlayInfo(); } catch (e) { cur = null; }
+      if (cur && cur.overlay && list.indexOf(cur.overlay) < 0) list = list.concat([cur.overlay]);
+      list.forEach((ov) => (ov.points || []).forEach((q) => { if (Number.isFinite(q.dataIndex)) q.dataIndex += n; }));
+    }
+
+    _afterOlder() {
+      this._cmpBaseIdx = -1;
+      if (this._bx && this.studies && this.studies.some((x) => S.get(x.id) && S.get(x.id).ext === 'bench')) { this._bx = {}; this._bxLoad(); }
+      if (this.opts.onOlder && this._cmp && this._cmp.length) this.opts.onOlder();
+      this._updateLegend(null);
+      this._scheduleAuto();
+      this._renderOlder();
+      this._queueCorner();
+    }
+
+    // Tải lùi tới khi có nến ở thời điểm ts (ms) hoặc hết số, giữ chỗ đang xem. Dùng cho Đi tới ngày và hình vẽ nằm trước đoạn nến đang có.
+    async _ensureSince(ts) {
+      const o = this._older;
+      o.want = ts; o.pre = 0;
+      let next = null, res = null;
+      for (let i = 0; i < 60 && this._canOlder() && this._older === o; i++) {
+        const first = (next || this._raw)[0].timestamp;
+        if (first <= ts || (res && !res.more)) break;
+        o.wait = true; o.err = false;
+        this._renderOlder();
+        try { res = await this.opts.getOlder(this.symbol, this.tf, first / 1000); } catch (e) { res = null; }
+        o.wait = false;
+        if (this._dead || this._older !== o) return false;
+        if (!res) { o.err = true; o.retryAt = Date.now() + 10000; break; }
+        next = this._mergeOlder(res.bars.map(toKline)) || next;
+      }
+      if (this._dead || this._older !== o || this._replay) return false;
+      if (res) { o.more = !!res.more; o.capped = !!res.capped; }
+      next = next && this._mergeOlder(next); // ghép lại với nến cuối vừa chạy trong lúc chờ
+      if (next) { this._reloadOlder(next); this._afterOlder(); }
+      this._renderOlder();
+      return true;
+    }
+
+    // Hình vẽ đã lưu nằm trước đoạn nến đang có (vẽ khi đã kéo về nhiều năm trước): tải tới đó để nét đứng đúng chỗ. Chỉ khung ngày trở lên.
+    _olderForDrawings() {
+      if (!this._canOlder() || !this._raw.length || ['minute', 'hour'].indexOf(periodOf(this.tf).type) >= 0) return;
+      const J = this._jarvis(), first = this._raw[0].timestamp;
+      let t = Infinity;
+      loadDrawings(this.symbol).concat((J && !J.hide && J.items) || []).forEach((d) => ((d && d.points) || []).forEach((q) => { if (q && q.timestamp > 0 && q.timestamp < t) t = q.timestamp; }));
+      if (t < first) this._ensureSince(t);
+    }
+
+    // Dòng nhỏ ở góc trái dưới khung nến: đang tải, lỗi (nút Thử lại), hoặc ngày đầu tiên có dữ liệu khi đã kéo tới tận cùng.
+    _renderOlder() {
+      const host = this.els.main.parentElement, o = this._older;
+      if (!host || this._dead || !this.chart) return;
+      let el = this._olderEl;
+      if (!el) {
+        el = this._olderEl = document.createElement('div');
+        el.className = 'cs-older';
+        el.setAttribute('role', 'status');
+        el.hidden = true;
+        el.addEventListener('pointerdown', (e) => e.stopPropagation());
+        el.addEventListener('click', (e) => { if (e.target.closest('button')) { this._older.retryAt = 0; this._older.err = false; if (this._older.req) this._runOlder(true); else if (this._older.want) this._ensureSince(this._older.want); this._renderOlder(); } });
+        host.appendChild(el);
+      }
+      const left = this._raw.length > 0 && this._atLeft();
+      const kind = this._replay || !this.opts.getOlder ? '' : o.busy || o.wait ? 'busy' : o.err && (left || !o.req) ? 'err' : left && !o.more && this._raw.length ? 'end' : '';
+      const key = kind + '|' + (kind === 'end' ? this._raw[0].timestamp + '|' + o.capped : '');
+      el.hidden = !kind;
+      if (kind) {
+        const md = this.chart.getDom(CANDLE_PANE, 'main'), hb = host.getBoundingClientRect(), mr = md && md.getBoundingClientRect();
+        if (mr) { el.style.left = Math.round(mr.left - hb.left + 8) + 'px'; el.style.top = Math.round(mr.bottom - hb.top - 34) + 'px'; }
+      }
+      if (key === this._olderKey) return;
+      this._olderKey = key;
+      el.classList.toggle('is-err', kind === 'err');
+      el.innerHTML = kind === 'busy' ? 'Đang tải nến cũ…'
+        : kind === 'err' ? 'Chưa tải được nến cũ <button type="button">Thử lại</button>'
+          : kind === 'end' ? (o.capped ? 'Đã tải tối đa cho khung này, từ ' + this._fmtDay(this._raw[0].timestamp) + '. Xem xa hơn ở khung lớn hơn'
+            : 'Hết dữ liệu, bắt đầu từ ' + this._fmtDay(this._raw[0].timestamp)) : '';
+    }
+
+    // Đồ thị đang có nến cũ hơn đoạn tải lúc mở: thời điểm (giây) nến đầu, để mã so sánh / chỉ số tải lùi cùng mốc. Chưa kéo thì undefined.
+    olderSince() {
+      const raw = this._raw, days = this.tf && this.tf.days;
+      if (!raw.length || !(days > 0)) return undefined;
+      return raw[0].timestamp < raw[raw.length - 1].timestamp - (days + 7) * 86400000 ? raw[0].timestamp / 1000 : undefined;
+    }
+
+    // Đoạn nến dùng cho AI Art và cảnh báo chỉ báo: đúng bề dài tải lúc mở (khung.days), để kéo về quá khứ xem không làm đổi kết quả hay chậm đi.
+    _recent() {
+      const raw = this._raw, n = raw.length, days = this.tf && this.tf.days;
+      if (!n || !(days > 0)) return raw;
+      const t = raw[n - 1].timestamp - days * 86400000;
+      if (raw[0].timestamp >= t) return raw;
+      let lo = 0, hi = n - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (raw[m].timestamp < t) lo = m + 1; else hi = m; }
+      return raw.slice(lo);
     }
 
     _view(raw) {
@@ -2648,6 +2866,8 @@ window.VST = window.VST || {};
       this._navBar = nav;
       const upd = () => this._queueCorner();
       this.chart.subscribeAction('onVisibleRangeChange', upd);
+      const touch = () => { this._older.touched = true; };
+      ['pointerdown', 'wheel', 'touchstart'].forEach((t) => host.addEventListener(t, touch, { passive: true, capture: true }));
       ['pointerup', 'wheel', 'dblclick', 'touchend'].forEach((t) => this.els.main.addEventListener(t, upd, { passive: true }));
       window.addEventListener('pointerup', upd, { passive: true });
       window.addEventListener('resize', upd);
@@ -2662,6 +2882,9 @@ window.VST = window.VST || {};
     _placeCorner() {
       const a = this._cornerA, g = this._cornerG, host = this.els.main.parentElement;
       if (!a || !host || this._dead || !this.chart) return;
+      this._renderOlder();
+      if (this._older.req) this._runOlder(); // lần trước lỗi mạng: kéo tiếp thì thử lại (cách nhau ≥ 10 giây)
+      else this._prefetchOlder();
       const yd = this.chart.getDom(CANDLE_PANE, 'yAxis'), md = this.chart.getDom(CANDLE_PANE, 'main');
       if (!yd || !md) { a.hidden = g.hidden = true; return; }
       const hb = host.getBoundingClientRect(), yr = yd.getBoundingClientRect(), mr = md.getBoundingClientRect();
@@ -4142,7 +4365,7 @@ window.VST = window.VST || {};
     }
     _studyLast(x, key) {
       if (!this._raw || !this._raw.length) return NaN;
-      const r = S.compute(x.id, this._raw, x.params);
+      const r = S.compute(x.id, this._recent(), x.params);
       const o = r[r.length - 1];
       return o && Number.isFinite(o[key]) ? o[key] : NaN;
     }
@@ -4219,7 +4442,7 @@ window.VST = window.VST || {};
       const fired = [];
       SA.pendingFor(SA.load(), this.symbol, this._tfKey()).forEach((a) => {
         let r;
-        try { r = SA.evaluate(a, this._raw, S); } catch (e) { return; }
+        try { r = SA.evaluate(a, this._recent(), S); } catch (e) { return; }
         if (!r.fire || !SA.markFired(a.id, r.val)) return;
         const text = 'Cảnh báo: ' + SA.describe(a, this.tf && this.tf.label) + ' (hiện ' + (+r.val.toFixed(2)).toLocaleString('vi-VN') + ')';
         fired.push(text);
@@ -4248,14 +4471,26 @@ window.VST = window.VST || {};
         document.body.appendChild(d);
         this._goto = d;
         d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-act="close"]')) d.close(); });
-        d.querySelector('form').addEventListener('submit', (e) => {
+        d.querySelector('form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = e.target, msg = d.querySelector('.cs-goto-msg');
           const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.d.value || '');
           if (!m) { msg.textContent = 'Chọn một ngày.'; return; }
           const tm = /^(\d{2}):(\d{2})/.exec(f.t.value || '');
           const local = Date.UTC(+m[1], +m[2] - 1, +m[3], tm ? +tm[1] : 0, tm ? +tm[2] : 0);
-          const r = this.goToTime(local - this._tzOff(local) * 1000);
+          const ts = local - this._tzOff(local) * 1000;
+          let r = this.goToTime(ts);
+          if (r === 'before' && this._canOlder()) { // ngày xa hơn đoạn đang có: tải tới đó rồi mới tới
+            const btn = f.querySelector('.cs-primary');
+            btn.disabled = true;
+            msg.textContent = 'Đang tải nến cũ…';
+            await this._ensureSince(ts);
+            btn.disabled = false;
+            if (this._dead || !d.open) return;
+            msg.textContent = '';
+            r = this.goToTime(ts);
+            if (r === 'before' && this._older.err) { msg.textContent = 'Chưa tải được nến cũ. Thử lại sau ít phút.'; return; }
+          }
           if (r === 'before') { msg.textContent = 'Dữ liệu đang có chỉ bắt đầu từ ' + this._fmtDay(this.chart.getDataList()[0].timestamp) + '.'; return; }
           d.close();
         });
@@ -4267,7 +4502,7 @@ window.VST = window.VST || {};
       const inp = d.querySelector('input[name="d"]');
       if (list.length) {
         const iso = (ts) => new Date(ts + this._tzOff(ts) * 1000).toISOString().slice(0, 10);
-        inp.min = iso(list[0].timestamp);
+        inp.min = this._canOlder() ? '' : iso(list[0].timestamp);
         inp.max = iso(list[list.length - 1].timestamp);
         if (!inp.value) inp.value = inp.max;
       }
@@ -4754,7 +4989,7 @@ window.VST = window.VST || {};
         const b = this._benchOf(x), k = b && b + '|' + sig, e = k && this._bx[k];
         if (!b || (e && (e.busy || Date.now() - e.at < (e.err ? 60000 : day ? 600000 : 60000)))) return;
         this._bx[k] = Object.assign({}, e || {}, { busy: true, at: Date.now() });
-        Promise.resolve().then(() => this.opts.getBars(b, tf)).then((bars) => {
+        Promise.resolve().then(() => this.opts.getBars(b, tf, this.olderSince())).then((bars) => {
           const map = {};
           (bars || []).forEach((r) => { const t = r && (r.time != null ? r.time * 1000 : r.timestamp); if (t > 0 && r.close > 0) map[day ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : t] = +r.close; }); // nến nguồn: time = giây
           return { map: map, n: Object.keys(map).length, at: Date.now() };
@@ -5237,7 +5472,7 @@ window.VST = window.VST || {};
       this._auto.off = room + col;
       this._auto.meta = {};
       this._hideAutoInfo();
-      const raw = this._raw;
+      const raw = this._recent();
       if (!this.symbol || raw.length < 30) {
         this._auto.result = raw.length ? A.analyze(raw) : null;
         this._renderAutoPanel();
@@ -5255,7 +5490,7 @@ window.VST = window.VST || {};
       try { r = A.analyze(raw, opts); } catch (e) { console.error('AI Art:', e); r = null; }
       this._auto.result = r;
       this._renderAutoPanel();
-      const list = this._jarvisSpecs(raw);
+      const list = this._jarvisSpecs(this._raw);
       if ((!r || !on.length) && !list.length) return;
       if (r && on.length) { try { this._autoFigures(r, on, raw, { rsi: rsiS, macd: macdS }, list); } catch (e) { console.error('AI Art:', e); } }
       // Bỏ hình người dùng đã xóa, và hình đã sửa (bản sửa nằm trong hình vẽ của họ, có cùng dấu src).
@@ -5382,6 +5617,7 @@ window.VST = window.VST || {};
       this._jvRoom = null;
       this._syncJarvisStudies();
       if (fit) this.fitJarvis(); else this._scheduleAuto();
+      this._olderForDrawings();
     }
 
     fitJarvis() {
@@ -5880,7 +6116,7 @@ window.VST = window.VST || {};
 
     // Nút "Kiểm chứng": đo từng loại hình trên nến đang có của mã này (js/chart-auto-check.js), chạy từng đoạn ngắn để trang không đứng.
     _runAutoCheck(btn) {
-      const CK = VST.chartAutoCheck, raw = this._raw, key = this.symbol + '|' + this.tf + '|' + raw.length;
+      const CK = VST.chartAutoCheck, raw = this._recent(), key = this.symbol + '|' + this.tf + '|' + raw.length;
       if (!CK || this._auto.checking) return;
       if (raw.length < 260) { this._auto.check = { key: key, few: true }; this._renderAutoPanel(); return; }
       const ui = VST.universe && VST.universe.info && VST.universe.info[this.symbol];
@@ -5914,7 +6150,7 @@ window.VST = window.VST || {};
       const fp = (v) => fmtPrice(v, this.decimals);
       el.querySelectorAll('input[data-key]').forEach((x) => { x.checked = this._auto.on.indexOf(x.dataset.key) >= 0; });
       const min = this._auto.min || 0;
-      const bf = el.querySelector('[data-brief]'), raw = this._raw;
+      const bf = el.querySelector('[data-brief]'), raw = this._recent();
       const day = (i) => { const d = new Date((raw[i] ? raw[i].timestamp : 0) + 7 * 3600000), p = (v) => String(v).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1); };
       const lines = r && A.brief ? A.brief(r, fp, day) : [];
       bf.hidden = !lines.length;
@@ -6397,6 +6633,7 @@ window.VST = window.VST || {};
       if (v._drawing) v._cancelDrawing();
       v._pushHistory(list);
       v._applyList(list);
+      v._olderForDrawings();
     });
   }
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', (e) => { if (e.key === DRAW_KEY) reloadDrawings(null); });
