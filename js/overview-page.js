@@ -43,6 +43,7 @@ VST.auth.guard().then(function (ctx) {
   const newsSrc = new VST.NewsSource(); // bộ nhớ đệm chung của khung (VST.preloadNews)
   const newsMatch = VST.news.matcher(null, ocfg.news.keywords);
   const foreignSrc = new VST.ForeignSource();
+  const foreignHist = new VST.ForeignHistorySource(); // lịch sử nhiều năm máy chủ giữ
   const FOREIGN_SESSIONS = 20;
   const FOREIGN_REFRESH_MS = 3600000; // kho khối ngoại cập nhật theo ngày → đọc lại mỗi giờ
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
@@ -125,8 +126,7 @@ VST.auth.guard().then(function (ctx) {
     renderTimer: null,
     foreign: undefined, // khối ngoại toàn thị trường: undefined = đang tải, { rows, at } hoặc { error, at }
     foreignLoading: false,
-    fTip: null,     // cột khối ngoại đang chọn (rê chuột / chạm / phím mũi tên) — giữ khi vẽ lại
-    fRows: null,    // các phiên đang vẽ trên biểu đồ khối ngoại
+    fRows: null,    // khối ngoại toàn thị trường 20 phiên gần nhất, cho các bản tin (không đổi theo nút đang chọn ở thẻ)
     turn: null,     // vòng quay vốn hóa: { daily, span, rangeId, latest, missing, at, error }
     turnLoading: false,
     turnPending: false,
@@ -292,29 +292,13 @@ VST.auth.guard().then(function (ctx) {
     openSymbol(a.dataset.open);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  // Khối ngoại: rê chuột (máy tính) hoặc chạm (điện thoại) vào cột → hiện ngày, mua, bán, ròng của phiên đó.
-  const fBox = $('ov-foreign');
-  fBox.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') pickForeign(e); });
-  fBox.addEventListener('pointerdown', pickForeign);
-  fBox.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { state.fTip = null; showForeignTip(); } });
-  document.addEventListener('pointerdown', function (e) {
-    if (state.fTip != null && !fBox.contains(e.target)) { state.fTip = null; showForeignTip(); }
-  });
-  fBox.addEventListener('keydown', function (e) {
-    const n = state.fRows ? state.fRows.length : 0;
-    if (!n || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-    e.preventDefault();
-    const i = state.fTip == null ? n - 1 : state.fTip + (e.key === 'ArrowLeft' ? -1 : 1);
-    state.fTip = Math.max(0, Math.min(n - 1, i));
-    showForeignTip();
-  });
-
   document.querySelector('.ov-radar-tile').addEventListener('click', function (e) {
     const b = e.target.closest('[data-symbol]');
     if (!b) return;
     openSymbol(b.dataset.symbol);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+  const foreignCard = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex') });
   const turnCard = new VST.TurnoverCard({ body: $('ov-turn'), seg: $('ov-turn-seg'), id: 'market', defaultRange: '20d',
     onRange: function () { loadTurnover(); } });
   renderHero();
@@ -1194,128 +1178,57 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Khối ngoại toàn thị trường ----------
 
+  // Hai nguồn tải cùng lúc: lịch sử nhiều năm ở máy chủ của web và 20 phiên lấy thẳng VNDirect (lấp phiên máy chủ chưa kịp có; máy chủ lỗi thì thẻ vẫn như trước).
   async function loadForeign() {
-    if (state.foreignLoading || (state.foreign && Date.now() - state.foreign.at < FOREIGN_REFRESH_MS)) return;
+    const old = state.foreign;
+    if (state.foreignLoading || (old && Date.now() - old.at < (old.long ? FOREIGN_REFRESH_MS : 300000))) return;
     state.foreignLoading = true;
-    try {
-      // Ngày giao dịch theo nến VN-Index (nếu đã có) để chỉ hỏi VNDirect đúng các phiên kho thiếu.
-      const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
-      const r = await foreignSrc.getMarket(FOREIGN_SESSIONS, ix && ix.length ? ix.map((b) => ov.dateKey(b.time)) : null);
-      state.foreign = { rows: r.rows, at: Date.now() };
-    } catch (err) {
-      // Đã có số liệu thì giữ; chưa có thì báo lỗi.
-      if (!(state.foreign && state.foreign.rows)) state.foreign = { error: messageOf(err), at: Date.now() };
-    } finally {
-      state.foreignLoading = false;
-    }
-    renderForeign();
+    // Ngày giao dịch theo nến VN-Index (nếu đã có) để chỉ hỏi VNDirect đúng các phiên thiếu.
+    const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
+    let days = null, rows = null, wait = 2, error = null;
+    const done = function () {
+      wait--;
+      if (wait && !days && !rows) return; // chưa có gì mới, còn chờ nguồn kia
+      const base = days || (old && old.long ? old.days : null);
+      state.foreign = { days: VST.foreignFlow.merge(base || (rows ? null : old && old.days), rows), long: !!base, loading: wait > 0, error: error, at: Date.now() };
+      renderForeign();
+    };
+    await Promise.all([
+      foreignHist.load().then((r) => { days = VST.foreignFlow.decode(r.rows); }).catch(() => {}).then(done),
+      foreignSrc.getMarket(FOREIGN_SESSIONS, ix && ix.length ? ix.map((b) => ov.dateKey(b.time)) : null)
+        .then((r) => { rows = r.rows; }).catch((err) => { error = messageOf(err); }).then(done),
+    ]);
+    state.foreignLoading = false;
     if (bulCard && state.board) bulCard.update();
   }
 
-  // Phiên đang diễn ra: cộng khối ngoại cộng dồn trong ngày (tin SSI trường 48–51) của các mã đang nhận giá realtime.
+  // Phiên đang diễn ra: cộng khối ngoại cộng dồn trong ngày (tin SSI trường 48–51) của các mã đang nhận giá realtime, tách HSX (gồm HNX) và UPCoM.
   function liveForeign() {
-    const o = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
+    const info = VST.universe ? VST.universe.info : {}, out = {};
+    const add = function (k, f) {
+      const o = out[k] || (out[k] = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 });
+      o.buyVol += f.buyVol || 0; o.sellVol += f.sellVol || 0; o.buyVal += f.buyVal || 0; o.sellVal += f.sellVal || 0; o.symbols++;
+    };
     Object.keys(state.live).forEach(function (s) {
       const f = state.live[s].foreign;
       if (!f || !(f.buyVal > 0 || f.sellVal > 0)) return;
-      o.buyVol += f.buyVol || 0; o.sellVol += f.sellVol || 0; o.buyVal += f.buyVal || 0; o.sellVal += f.sellVal || 0; o.symbols++;
+      add('all', f);
+      add(info[s] && info[s].exchange === 'upcom' ? 'upcom' : 'hsx', f);
     });
-    return o.symbols ? o : null;
+    return out.all ? out : null;
   }
 
   function renderForeign() {
-    const el = $('ov-foreign');
     const f = state.foreign;
-    if (f === undefined) return; // khung chờ
+    if (!f) return; // khung chờ
     const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
-    const hist = (f && f.rows) || [];
-    const lastKey = hist.length ? ov.dateKey(hist[hist.length - 1].time) : null;
+    const lastKey = f.days.length ? f.days[f.days.length - 1].date : null;
     const ixDay = ix && ix.length ? ov.dateKey(ix[ix.length - 1].time) : null;
-    // Kho đã có phiên của nến VN-Index cuối → dùng số cả 3 sàn của kho, không thay bằng số tạm tính.
-    const live = ixDay && ixDay !== lastKey ? liveForeign() : null;
-    const rows = ov.foreignDays(hist, ix, live, FOREIGN_SESSIONS);
-    const s = ov.foreign(rows);
-    state.fRows = rows;
-    if (!s) {
-      el.innerHTML = '<p class="dim">' + esc((f && f.error) || 'Chưa có dữ liệu khối ngoại.') + '</p>';
-      return;
-    }
-    const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net || 0)).concat([1]));
-    const w = 100 / rows.length;
-    const bars = rows.map(function (r, i) {
-      const x = (i * w + w * 0.15).toFixed(2), bw = (w * 0.7).toFixed(2);
-      if (r.missing) return '<rect class="na" data-i="' + i + '" x="' + x + '" width="' + bw + '" y="46" height="8"/>';
-      const h = Math.abs(r.net) / max * 50;
-      return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" data-i="' + i + '" x="' + x + '" width="' + bw +
-        '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"/>';
-    }).join('');
-    const n = rows.filter((r) => !r.missing).length;
-    const streak = s.streak > 1 ? 'Mua ròng ' + s.streak + ' phiên liên tiếp' : s.streak < -1 ? 'Bán ròng ' + (-s.streak) + ' phiên liên tiếp' : '';
-    const missing = rows.filter((r) => r.missing).map((r) => fDate(r.time));
-    el.innerHTML = '<dl class="ov-kv">' +
-      '<div><dt>' + (s.last.live ? 'Phiên ' + fDate(s.last.time) + ' <small>(tạm tính)</small>' : 'Phiên ' + fDate(s.last.time)) +
-        '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
-      '<div><dt>5 phiên</dt><dd class="' + dirClass(s.sum5) + '">' + signedMoney(s.sum5) + '</dd></div>' +
-      '<div><dt>' + Math.min(20, s.sessions) + ' phiên</dt><dd class="' + dirClass(s.sum20) + '">' + signedMoney(s.sum20) + '</dd></div></dl>' +
-      '<div class="ov-fchart">' +
-        '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
-          '<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
-        '<div class="ov-ftip" role="status" hidden></div></div>' +
-      '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
-        (s.last.live ? ', phiên ' + fDate(s.last.time) + ' tạm tính từ giá realtime ' + num(live.symbols, 0) + ' mã' : '') +
-        (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') + '</p>';
-    if (state.fTip != null && state.fTip >= rows.length) state.fTip = null;
-    showForeignTip();
+    // Đã có số chốt của phiên nến VN-Index cuối → không thay bằng số tạm tính.
+    foreignCard.set({ days: f.days, long: f.long, loading: f.loading, error: f.error, bars: ix, live: ixDay && (!lastKey || ixDay > lastKey) ? liveForeign() : null });
+    state.fRows = foreignCard.rows('all', FOREIGN_SESSIONS);
   }
 
-  // Cột dưới con trỏ / ngón tay: chia đều chiều ngang biểu đồ theo số phiên (cột mảnh vẫn chọn dễ trên điện thoại).
-  function pickForeign(e) {
-    const svg = $('ov-foreign').querySelector('.ov-fbars');
-    const rows = state.fRows;
-    if (!svg || !rows || !rows.length) return;
-    const box = svg.getBoundingClientRect();
-    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) {
-      if (e.type === 'pointerdown') { state.fTip = null; showForeignTip(); }
-      return;
-    }
-    const i = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientX - box.left) / box.width * rows.length)));
-    if (i === state.fTip) return;
-    state.fTip = i;
-    showForeignTip();
-  }
-
-  function showForeignTip() {
-    const el = $('ov-foreign');
-    const tip = el.querySelector('.ov-ftip');
-    if (!tip) return;
-    Array.prototype.forEach.call(el.querySelectorAll('.ov-fbars rect.on'), (r) => r.classList.remove('on'));
-    const rows = state.fRows || [];
-    const i = state.fTip;
-    if (i == null || !rows[i]) { tip.hidden = true; return; }
-    const r = rows[i];
-    const rect = el.querySelector('.ov-fbars rect[data-i="' + i + '"]');
-    if (rect) rect.classList.add('on');
-    tip.innerHTML = '<b>Phiên ' + fDate(r.time, true) + (r.live ? ' <small>(tạm tính)</small>' : '') + '</b>' +
-      (r.missing ? '<span class="dim">Thiếu dữ liệu</span>'
-        : '<span>Mua <b class="up">' + money(r.buyVal) + '</b></span><span>Bán <b class="down">' + money(r.sellVal) + '</b></span>' +
-          '<span>Ròng <b class="' + dirClass(r.net) + '">' + signedMoney(r.net) + '</b></span>');
-    tip.hidden = false;
-    // Đặt hộp ngay trên cột, không tràn khỏi khung.
-    const chart = tip.parentNode;
-    const cw = chart.clientWidth, tw = tip.offsetWidth;
-    const cx = (i + 0.5) / rows.length * cw;
-    tip.style.left = Math.max(0, Math.min(cw - tw, cx - tw / 2)) + 'px';
-  }
-
-  function money(v) {
-    if (v == null || !isFinite(v)) return '–';
-    const a = Math.abs(v);
-    if (a >= 1e12) return num(v / 1e12, 2) + ' nghìn tỷ';
-    if (a >= 1e9) return num(v / 1e9, a >= 1e11 ? 0 : 1) + ' tỷ';
-    if (a >= 1e6) return num(v / 1e6, 0) + ' triệu';
-    return num(v, 0) + ' đ';
-  }
-  function signedMoney(v) { return (v > 0 ? '+' : '') + money(v); }
   function fDate(t, year) {
     const d = new Date((t + 7 * 3600) * 1000);
     const p = (x) => String(x).padStart(2, '0');

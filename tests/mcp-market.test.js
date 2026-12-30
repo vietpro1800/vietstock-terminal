@@ -3,6 +3,18 @@
 const F = require('./mcp-fake.js'), { test, call, eq, ok, near, rejects, shape, net, K } = F;
 const get = async (muc, a) => { const r = shape(await call('thi_truong', Object.assign({ muc }, a))); return r[muc] || (() => { throw new Error('thiếu ' + muc + ': ' + r.thieu.join(' | ')); })(); };
 
+test('khoi_ngoai: lịch sử nhiều năm từ kho của web, tách HSX (gồm HNX) và UPCoM; kho hỏng thì còn 20 phiên và nói rõ', async () => {
+  const rows = F.DATES.map((d, i) => [d, 1000 + (i % 9) * 100, 1300, d <= '2026-12-23' ? 50 : null, d <= '2026-12-23' ? 20 : null, i === 100 ? null : 100, i === 100 ? null : 50, 'fff']), old = VST.mcp.host; let n = 0;
+  VST.mcp.host = Object.assign({}, old, { rpc: async (f, b) => { n++; eq([f, b], ['foreign_history', {}]); return { at: 'x', rows }; } });
+  try {
+    const r = (await call('thi_truong', { muc: 'khoi_ngoai', khung: 'tat_ca' })).khoi_ngoai, l = r.lich_su, z = rows[rows.length - 1]; ok(n === 1, 'đọc kho ' + n);
+    eq([r.phien, r.rong_ty, r.theo_san.hsx_gom_hnx.rong_ty, r.theo_san.upcom.rong_ty], ['2026-12-28', K.rnd((z[1] - z[2] + 50) / 1000, 1), (z[1] - z[2]) / 1000, 0.1]);
+    eq([l.tu, l.den, l.moi_dong_la, l.tung_nam.length, l.dong.length], [F.DATES[0], '2026-12-28', 'một quý', 8, 32]);
+    eq(l.dong.reduce((a, x) => a + x[3], 0), F.DATES.length); ok(!/undefined|NaN/.test(JSON.stringify(r)));
+    const u = (await call('thi_truong', { muc: 'khoi_ngoai', khung: '1n', san: 'upcom' })).khoi_ngoai.lich_su; eq([u.san, u.moi_dong_la, u.dong.length], ['UPCoM', 'một tuần', 53]); eq(n, 1, 'giữ trong bộ nhớ');
+    VST.mcp.host.rpc = async () => { throw new Error('rpc 500'); }; const b = await call('thi_truong', { muc: 'khoi_ngoai', khung: '5n' }, F.NOW - 3 * F.DAY); ok(!b.khoi_ngoai.lich_su && b.khoi_ngoai.tung_phien.length === 20); ok(b.thieu.some((x) => /nhiều năm/.test(x)), b.thieu.join());
+  } finally { VST.mcp.host = old; }
+});
 test('mặc định và mọi mục đều có số', async () => {
   const r = shape(await call('thi_truong')); ['do_rong', 'nhiet_ke', 'nhip', 'noi_bat', 'khoi_ngoai'].forEach((k) => ok(r[k], k)); { const g = r.khoi_ngoai.theo_nganh; ok(g.length && g.every((x) => Math.abs(x.mua_ty - x.ban_ty - x.rong_ty) < 0.21) && g.some((x) => x.mua_ty > 0), JSON.stringify(g)); }
   for (const k of r.cac_muc_khac) await get(k); eq(r.cac_muc_khac.length + 5, K.MARKET_MUC.length);

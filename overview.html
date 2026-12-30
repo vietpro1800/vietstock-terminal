@@ -278,13 +278,14 @@
       <div id="ov-ma" class="ov-ma"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
-    <!-- Khối ngoại toàn thị trường 20 phiên (ForeignSource.getMarket + realtime SSI trong phiên); rê chuột / chạm cột xem giá trị. -->
+    <!-- Khối ngoại toàn thị trường (js/foreign-flow.js, js/foreign-card.js): lịch sử nhiều năm máy chủ tự thêm mỗi phiên, 20 phiên … tất cả, Tổng / HSX (gồm HNX) / UPCoM; trong phiên tạm tính từ SSI. -->
     <section class="ov-mkt panel ov-tile ov-foreign-tile" aria-labelledby="ov-foreign-title">
       <div class="ov-head">
         <h2 id="ov-foreign-title" class="ov-h">Khối ngoại</h2>
-        <span class="ov-tag dim">Toàn thị trường</span>
+        <div id="ov-foreign-ex" class="ov-seg" role="group" aria-label="Sàn"></div>
+        <div id="ov-foreign-seg" class="ov-seg" role="group" aria-label="Khung thời gian"></div>
       </div>
-      <div id="ov-foreign" class="ov-foreign" tabindex="0" aria-label="Khối ngoại mua bán ròng 20 phiên. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng phiên."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+      <div id="ov-foreign" class="ov-foreign" tabindex="0" aria-label="Khối ngoại mua bán ròng. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng cột."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
     <!-- Vòng quay vốn hóa 3 sàn (js/turnover.js, js/turnover-card.js): GTGD khớp lệnh / vốn hóa, khung 20 phiên … 5 năm, 5 ngành cao nhất. -->
@@ -417,6 +418,8 @@
   <script src="js/flow-card.js?v=20271406"></script>
   <script src="js/turnover.js?v=20271406"></script>
   <script src="js/turnover-card.js?v=20271406"></script>
+  <script src="js/foreign-flow.js?v=20271406"></script>
+  <script src="js/foreign-card.js?v=20271406"></script>
   <script src="js/impact.js?v=20271406"></script>
   <script src="js/radar.js?v=20271406"></script>
   <script src="js/ma-breadth.js?v=20271406"></script>
