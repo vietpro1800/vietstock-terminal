@@ -55,7 +55,8 @@ window.VST = window.VST || {};
         this.renderChart();
       });
       this._bindPlot();
-      this._bindForeign();
+      this.fCard = new VST.ForeignCard({ body: $('ov-s-foreignbody'), seg: $('ov-s-foreignseg'), ownBtn: $('ov-s-foreignown'), symbol: true }); // js/foreign-card.js
+      this.fKept = {}; // lịch sử khối ngoại + tỷ lệ sở hữu của các mã vừa mở (10 phút)
       this._bindNote();
       if ($('ov-s-watch')) {
         $('ov-s-watch').addEventListener('click', () => this.toggleWatch());
@@ -167,8 +168,10 @@ window.VST = window.VST || {};
       this.rt = null;
       this.trades = [];
       this.foreign = undefined;
-      this.fRows = null;
-      this.fTip = null;
+      this.fLong = undefined; // lịch sử khối ngoại từ 2018: undefined = đang tải, 'fail', { rows, days, recs } (ForeignSource.getLong)
+      this.fOwn = null;       // tỷ lệ sở hữu từng phiên: null = đang tải, 'fail', [{ date, own, limit }]
+      this.fSeries = null;
+      this.fCard.tip = null;
       this.fund = undefined;
       this.turn = undefined;
       this.peers = undefined;
@@ -300,8 +303,38 @@ window.VST = window.VST || {};
         this.foreign = { error: messageOf(err) };
         this.retryForeign(token);
       }
+      this.fSeries = null;
       this.renderForeign();
+      if (this.fLong === undefined || this.fLong === 'fail' || this.fOwn === 'fail') this.loadForeignLong(token);
       this.renderFlow(); // ngoài giờ: dòng Khối ngoại lấy số của phiên đã xong
+    }
+
+    // Lịch sử từ 30/08/2018 (hoặc ngày lên sàn) cho khung 1 năm, 5 năm, Tất cả, rồi tỷ lệ sở hữu nước ngoài từng phiên. Hai phần độc lập: phần nào lỗi thì chỉ phần đó báo.
+    async loadForeignLong(token) {
+      const sym = this.symbol, src = this.o.foreign;
+      let k = this.fKept[sym];
+      if (!k || Date.now() - k.at > 600000) k = this.fKept[sym] = { at: Date.now() };
+      try {
+        if (!k.long) k.long = await src.getLong(sym);
+        if (token !== this.token) return;
+        this.fLong = k.long; this.fSeries = null;
+        this.renderForeign();
+      } catch (e) {
+        if (token !== this.token) return;
+        this.fLong = 'fail'; this.fOwn = 'fail';
+        this.renderForeign();
+        this.retryForeign(token);
+        return;
+      }
+      try {
+        if (!k.own) k.own = await src.getOwnership(sym, k.long.recs);
+        if (token === this.token) this.fOwn = k.own;
+      } catch (e) {
+        if (token !== this.token) return;
+        this.fOwn = 'fail';
+        this.retryForeign(token);
+      }
+      if (token === this.token) this.renderForeign();
     }
 
     // Thử lại tối đa 3 lần cho mỗi mã, cách nhau 45 giây.
@@ -309,7 +342,8 @@ window.VST = window.VST || {};
       if (this.foreignTry && this.foreignTry.token === token) this.foreignTry.n++;
       else this.foreignTry = { token: token, n: 1 };
       if (this.foreignTry.n > 3) return;
-      setTimeout(() => { if (token === this.token) this.loadForeign(token); }, 45000);
+      clearTimeout(this.foreignTry.timer); // hai phần cùng lỗi thì chỉ hẹn một lượt
+      this.foreignTry.timer = setTimeout(() => { if (token === this.token) this.loadForeign(token); }, 45000);
     }
 
     // Nến phút của phiên gần nhất (biểu đồ trong phiên ở thẻ Biên độ giá).
@@ -994,105 +1028,29 @@ window.VST = window.VST || {};
 
     // ---------- Khối ngoại ----------
 
+    // Vẽ bằng VST.ForeignCard bản một mã: 20 phiên | 1 năm | 5 năm | Tất cả, cột mua − bán ròng và đường % nước ngoài nắm.
     renderForeign() {
-      const el = $('ov-s-foreignbody');
-      this.fRows = null;
-      if (this.foreign === null) { el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>'; return; }
-      if (!this.foreign) { el.innerHTML = skeleton(3); return; }
-      const live = this.rt && this.rt.foreign;
-      // Lịch sử + phiên thiếu số liệu + phiên hôm nay từ realtime SSI (cập nhật trong phiên).
-      const rows = ov.foreignDays(this.foreign.rows || [], this.bars, live, 20);
-      const s = ov.foreign(rows);
-      if (!s) {
-        el.innerHTML = '<p class="dim">' + esc(this.foreign.error || 'Chưa có dữ liệu khối ngoại của mã này.') + '</p>';
-        return;
-      }
-      this.fRows = rows;
-      const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net || 0)).concat([1]));
-      const w = 100 / rows.length;
-      const bars = rows.map(function (r, i) {
-        const x = (i * w + w * 0.15).toFixed(2), bw = (w * 0.7).toFixed(2);
-        if (r.missing) return '<rect class="na" data-i="' + i + '" x="' + x + '" width="' + bw + '" y="46" height="8"/>';
-        const h = Math.abs(r.net) / max * 50;
-        return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" data-i="' + i + '" x="' + x + '" width="' + bw +
-          '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"/>';
-      }).join('');
-      const missing = rows.filter((r) => r.missing).map((r) => date(r.time));
-      const streak = s.streak > 1 ? 'Mua ròng ' + s.streak + ' phiên liên tiếp' : s.streak < -1 ? 'Bán ròng ' + (-s.streak) + ' phiên liên tiếp' : '';
-      const n = rows.filter((r) => !r.missing).length;
-      el.innerHTML = '<dl class="ov-kv">' +
-        '<div><dt>' + (s.last.live ? 'Hôm nay ' + date(s.last.time) + ' <small>(trong phiên)</small>' : 'Phiên ' + date(s.last.time)) +
-          '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
-        '<div><dt>5 phiên</dt><dd class="' + dirClass(s.sum5) + '">' + signedMoney(s.sum5) + '</dd></div>' +
-        '<div><dt>' + Math.min(20, s.sessions) + ' phiên</dt><dd class="' + dirClass(s.sum20) + '">' + signedMoney(s.sum20) + '</dd></div></dl>' +
-        '<div class="ov-fchart">' +
-          '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
-            '<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
-          '<div class="ov-ftip" role="status" hidden></div></div>' +
-        roomLine(this.foreign.backup ? null : ov.foreignRoom(this.foreign.rows, this.turn && this.turn.shares)) +
-        '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
-          (s.last.live ? ', phiên hôm nay cập nhật trong phiên' : '') +
-          (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') +
-          (this.foreign.backup ? ' · nguồn chính đang nghẽn, tạm dùng số dự phòng, tự tải lại' : '') + '</p>';
-      if (this.fTip != null && this.fTip >= rows.length) this.fTip = null;
-      this.showForeignTip();
+      const f = this.foreign, card = this.fCard;
+      $('ov-s-foreignctl').hidden = f === null;
+      if (f === null) { card.set({ idle: '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>' }); return; }
+      if (!f) { card.set({ idle: skeleton(3) }); return; }
+      const long = this.fLong && this.fLong !== 'fail' ? this.fLong : null, live = this.rt && this.rt.foreign;
+      if (!this.fSeries) this.fSeries = foreignSeries(f, long);
+      card.set({ days: this.fSeries, long: !!long, loading: this.fLong === undefined, error: f.error || 'Chưa có dữ liệu khối ngoại của mã này.', bars: this.bars,
+        live: live ? { all: live } : null, own: this.fOwn, foot: roomLine(this.foreignRoom()),
+        note: f.backup && !long ? ' · nguồn chính đang nghẽn, tạm dùng số dự phòng, tự tải lại' : '' });
     }
 
-    // Rê chuột (máy tính) / chạm (điện thoại) / phím mũi tên vào biểu đồ khối ngoại → hộp ngày, mua, bán, ròng của phiên,
-    // giống thẻ Khối ngoại của Tổng quan thị trường. Gắn một lần vào khung cố định, nội dung bên trong vẽ lại mỗi lần.
-    _bindForeign() {
-      const box = $('ov-s-foreignbody');
-      const pick = (e) => {
-        const svg = box.querySelector('.ov-fbars');
-        const rows = this.fRows;
-        if (!svg || !rows || !rows.length) return;
-        const r = svg.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
-          if (e.type === 'pointerdown') { this.fTip = null; this.showForeignTip(); }
-          return;
-        }
-        const i = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientX - r.left) / r.width * rows.length)));
-        if (i === this.fTip) return;
-        this.fTip = i;
-        this.showForeignTip();
-      };
-      box.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pick(e); });
-      box.addEventListener('pointerdown', pick);
-      box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { this.fTip = null; this.showForeignTip(); } });
-      document.addEventListener('pointerdown', (e) => {
-        if (this.fTip != null && !box.contains(e.target)) { this.fTip = null; this.showForeignTip(); }
-      });
-      box.addEventListener('keydown', (e) => {
-        const n = this.fRows ? this.fRows.length : 0;
-        if (!n || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-        e.preventDefault();
-        const i = this.fTip == null ? n - 1 : this.fTip + (e.key === 'ArrowLeft' ? -1 : 1);
-        this.fTip = Math.max(0, Math.min(n - 1, i));
-        this.showForeignTip();
-      });
-    }
-
-    showForeignTip() {
-      const el = $('ov-s-foreignbody');
-      const tip = el.querySelector('.ov-ftip');
-      if (!tip) return;
-      el.querySelectorAll('.ov-fbars rect.on').forEach((r) => r.classList.remove('on'));
-      const rows = this.fRows || [];
-      const i = this.fTip;
-      if (i == null || !rows[i]) { tip.hidden = true; return; }
-      const r = rows[i];
-      const rect = el.querySelector('.ov-fbars rect[data-i="' + i + '"]');
-      if (rect) rect.classList.add('on');
-      tip.innerHTML = '<b>Phiên ' + date(r.time, true) + (r.live ? ' <small>(trong phiên)</small>' : '') + '</b>' +
-        (r.missing ? '<span class="dim">Thiếu dữ liệu</span>'
-          : '<span>Mua <b class="up">' + money(r.buyVal) + '</b></span><span>Bán <b class="down">' + money(r.sellVal) + '</b></span>' +
-            '<span>Ròng <b class="' + dirClass(r.net) + '">' + signedMoney(r.net) + '</b></span>');
-      tip.hidden = false;
-      // Đặt hộp ngay trên cột, không tràn khỏi khung.
-      const chart = tip.parentNode;
-      const cw = chart.clientWidth, tw = tip.offsetWidth;
-      const cx = (i + 0.5) / rows.length * cw;
-      tip.style.left = Math.max(0, Math.min(cw - tw, cx - tw / 2)) + 'px';
+    // Dòng room dưới biểu đồ: tỷ lệ lấy cùng số với đường %. Nguồn ghi room còn lại bằng 0 mà đường % không nhận là hết room (vd. VCR từ 16/09/2026) thì không hiện.
+    foreignRoom() {
+      const f = this.foreign;
+      if (!f || !f.rows || f.backup) return null;
+      const r = ov.foreignRoom(f.rows, this.turn && this.turn.shares), l = this.fOwn;
+      if (!r || !Array.isArray(l)) return r;
+      const x = l[l.length - 1];
+      if (r.left === 0 && (!x || x.date < ov.dateKey(r.time))) return null;
+      if (x) { r.own = x.own; r.limit = x.limit; }
+      return r;
     }
 
     // ---------- Sổ lệnh ----------
@@ -1214,13 +1172,20 @@ window.VST = window.VST || {};
       (w == null ? '' : '<i style="width:' + w + '%"></i>') + '</div>';
   }
   // Khối ngoại cộng dồn trong ngày (tin SSI, trường 48–51): giá trị mua | bán, ròng.
+  // Chuỗi phiên của thẻ Khối ngoại: lịch sử dài (phiên khối ngoại không giao dịch = 0) + 20 phiên của getHistory (có phần lấp từ nguồn dự phòng). Số dự phòng chỉ dùng khi chưa có lịch sử dài.
+  function foreignSeries(f, long) {
+    const by = {};
+    if (long) { long.days.forEach((d) => { by[d] = { time: Date.parse(d + 'T00:00:00Z') / 1000 - 7 * 3600, date: d, buyVal: 0, sellVal: 0, net: 0 }; }); long.rows.forEach((r) => { by[r.date] = r; }); }
+    if (!f.backup || !long) (f.rows || []).forEach((r) => { const d = ov.dateKey(r.time); by[d] = Object.assign({ date: d }, r); });
+    return Object.keys(by).sort().map((d) => by[d]);
+  }
   // Dòng room khối ngoại (ov.foreignRoom) dưới các ô tổng của thẻ Khối ngoại.
   function roomLine(r) {
     if (!r) return '';
     const cp = (v) => v >= 1e9 ? num(v / 1e9, 2) + ' tỷ CP' : v >= 1e6 ? num(v / 1e6, 1) + ' triệu CP' : num(v, 0) + ' CP';
     const full = r.usedPct >= 99.9;
     return '<p class="ov-s-sub ov-room">' + (full ? '<b class="down">Hết room khối ngoại</b>' : 'Room NN còn <b>' + cp(r.left) + '</b> · đã dùng ' + num(r.usedPct, 0) + '%') +
-      (r.own != null ? ' · NN nắm ' + num(r.own, 1) + '% / tối đa ' + num(r.limit, 0) + '%' : '') +
+      (r.own != null ? ' · NN nắm ' + num(r.own, 2) + '%' + (r.limit != null ? ' / tối đa ' + num(r.limit, 0) + '%' : '') : '') +
       ' <span class="dim">(phiên ' + date(r.time) + ')</span></p>';
   }
 

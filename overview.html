@@ -168,8 +168,14 @@
       </section>
 
       <section class="panel ov-tile ov-s-foreign" aria-labelledby="ov-s-foreign-title">
-        <h2 id="ov-s-foreign-title" class="ov-h">Khối ngoại</h2>
-        <div id="ov-s-foreignbody" tabindex="0" aria-label="Khối ngoại mua bán ròng của mã 20 phiên. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng phiên."></div>
+        <div class="ov-head">
+          <h2 id="ov-s-foreign-title" class="ov-h">Khối ngoại</h2>
+          <div id="ov-s-foreignctl" class="ov-fctl">
+            <button id="ov-s-foreignown" class="ov-fown-btn" type="button" aria-pressed="true"><i class="ov-fown-key" aria-hidden="true"></i>% sở hữu</button>
+            <div id="ov-s-foreignseg" class="ov-seg" role="group" aria-label="Khung thời gian"></div>
+          </div>
+        </div>
+        <div id="ov-s-foreignbody" tabindex="0" aria-label="Khối ngoại mua bán ròng và tỷ lệ sở hữu nước ngoài của mã. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng cột."></div>
       </section>
 
       <section class="panel ov-tile ov-s-turn" aria-labelledby="ov-s-turn-title">
@@ -419,6 +425,7 @@
   <script src="js/turnover.js?v=20271423"></script>
   <script src="js/turnover-card.js?v=20271423"></script>
   <script src="js/foreign-flow.js?v=20271423"></script>
+  <script src="js/foreign-own.js?v=20271423"></script>
   <script src="js/foreign-card.js?v=20271423"></script>
   <script src="js/impact.js?v=20271423"></script>
   <script src="js/radar.js?v=20271423"></script>
