@@ -98,12 +98,36 @@ const dchart = (u) => {
 };
 const router = () => new VST.MarketRouter(new VST.VndirectSource(), new VST.WorldSource(VST.config.globalAssets));
 async function drag(sym, tf) { const h = new H(router()); let r = { bars: await h.get(sym, tf), more: true }; const n0 = r.bars.length; let n = 0; while (r.more && n < 99) { r = await h.older(sym, tf, r.bars[0].time); n++; } return { n0, n, bars: r.bars, r }; }
-test('cổ phiếu VN khung Ngày / Tuần / Tháng: một lượt tới 2/1/2013', async () => {
+const vpsFrom = (y, k) => ['histdatafeed', (u) => { // nguồn cũ giả: giá × 1/k, nến ngày từ năm y
+  const t = []; for (let x = Date.UTC(y, 0, 3) / 1000; x <= +u.searchParams.get('to'); x += D) t.push(x);
+  const c = t.map((x) => (20 + (x / D) % 7) / k); // cùng giá với dchart giả
+  return { s: 'ok', t, o: c, h: c, l: c, c, v: t.map(() => 1) };
+}];
+test('cổ phiếu VN khung Ngày / Tuần / Tháng: nối tiếp nguồn cũ về tới ngày lên sàn, giá quy về một mức', async () => {
+  routes = [['dchart', dchart], vpsFrom(2007, 0.8)];
+  for (const k of ['D', 'W', 'M']) {
+    const x = await drag('HPG', cfg[k]);
+    assert.strictEqual(new Date(x.bars[0].time * 1000).getUTCFullYear(), 2007, k);
+    assert.strictEqual(x.n, 1, k);
+    x.bars.forEach((b, i) => { assert.ok(b.close >= 20 && b.close < 26.001); if (i) assert.ok(b.time > x.bars[i - 1].time); });
+  }
+  const w = (await drag('HPG', cfg.W)).bars;
+  for (let i = 2; i < w.length; i++) assert.strictEqual(w[i].time - w[i - 1].time, 7 * D);
+});
+test('nguồn cũ không có mã / mã không phải cổ phiếu: chỉ dùng VNDirect, không hỏi thêm', async () => {
+  routes = [['dchart', dchart], ['histdatafeed', () => ({ s: 'no_data', t: [], c: [] })]];
+  let x = await drag('HPG', cfg.D);
+  assert.strictEqual(new Date(x.bars[0].time * 1000).toISOString().slice(0, 10), '2013-01-02'); assert.strictEqual(x.n, 1);
+  calls.length = 0;
+  x = await drag('VN30F1M', cfg.D);
+  assert.strictEqual(x.n, 1); assert.ok(!calls.some((u) => u.includes('histdatafeed')));
+});
+test('nguồn cũ lỗi: đồ thị vẫn tới 2/1/2013, lần kéo sau thử lại một lần rồi thôi', async () => {
   routes = [['dchart', dchart]];
   for (const k of ['D', 'W', 'M']) {
     const x = await drag('HPG', cfg[k]);
     assert.strictEqual(new Date(x.bars[0].time * 1000).toISOString().slice(0, 10), '2013-01-02', k);
-    assert.strictEqual(x.n, 1);
+    assert.strictEqual(x.n, 2, k);
     for (let i = 1; i < x.bars.length; i++) assert.ok(x.bars[i].time > x.bars[i - 1].time);
   }
   const w = (await drag('HPG', cfg.W)).bars;
@@ -235,6 +259,35 @@ test('_recent: AI Art và cảnh báo chỉ dùng đoạn bằng lúc mở; olde
   assert.strictEqual(x.v.olderSince(), T0 - 4000 * D);
   const y = view(K(long.slice(-1095)));
   assert.strictEqual(y.v._recent(), y.v._raw); assert.strictEqual(y.v.olderSince(), undefined);
+});
+
+const day = (i, c, x) => Object.assign({ time: T0 + i * D, open: c, high: c * 1.01, low: c * 0.99, close: c, volume: 1000 }, x || {});
+test('nối nguồn cũ: nhân theo tỷ lệ ở các phiên trùng, không có bậc ở chỗ nối, bỏ phiên trước ngày lên sàn', () => {
+  const H = VST.ChartHistory, base = [], old = [];
+  for (let i = 0; i < 60; i++) base.push(day(i, 20 + i * 0.1));
+  for (let i = -100; i < 60; i++) old.push(day(i, (20 + i * 0.1) / 0.735, i < -90 ? { open: 0, high: 0, low: 0, volume: 0 } : null));
+  const g = H.splice(base, old, { stock: true });
+  assert.strictEqual(g.n, 90); assert.ok(Math.abs(g.ratio - 0.735) < 1e-9); assert.strictEqual(g.est, 0);
+  assert.ok(Math.abs(g.bars[89].close - 19.9) < 1e-6); assert.strictEqual(g.bars[90], base[0]);
+  for (let i = 1; i < g.bars.length; i++) assert.ok(g.bars[i].time > g.bars[i - 1].time);
+});
+test('nối nguồn cũ: tỷ lệ loạn, ít phiên trùng, hở quá lâu, không cũ hơn thì giữ nguyên nguồn chính', () => {
+  const H = VST.ChartHistory, base = [], old = [];
+  for (let i = 0; i < 60; i++) base.push(day(i, 20));
+  for (let i = -100; i < 60; i++) old.push(day(i, 20));
+  const same = (o) => { const g = H.splice(base, o, { stock: true }); assert.strictEqual(g.bars, base); assert.strictEqual(g.n, 0); assert.ok(g.why); };
+  same(old.map((b, i) => day(i - 100, i % 2 ? 20 : 26)));
+  same(old.slice(0, 104)); same(old.filter((b) => b.time >= T0 || b.time < T0 - 60 * D)); same(old.slice(100)); same([]);
+});
+test('đợt chia tách nguồn bỏ sót: điều chỉnh đoạn trước; cú tụt rồi bật lại, phiên đầu, chỉ số thì không đụng', () => {
+  const H = VST.ChartHistory, mk = (f) => { const a = []; for (let i = -100; i < 60; i++) a.push(day(i, f(i))); return a; };
+  const base = mk(() => 10).slice(100);
+  let g = H.splice(base, mk((i) => (i < -50 ? 20 : 10)), { stock: true });
+  assert.strictEqual(g.est, 1); assert.ok(Math.abs(g.bars[0].close - 10) < 1e-9); assert.strictEqual(g.bars[0].volume, 2000); assert.strictEqual(g.bars[60].volume, 1000);
+  g = H.splice(base, mk((i) => (i < -50 ? 20 : 10)), {}); assert.strictEqual(g.est, 0); assert.strictEqual(g.bars[0].close, 20);
+  g = H.splice(base, mk((i) => (i === -50 ? 8 : 10)), { stock: true }); assert.strictEqual(g.est, 0); assert.strictEqual(g.bars[0].close, 10);
+  g = H.splice(base, mk((i) => (i < -99 ? 20 : 10)), { stock: true }); assert.strictEqual(g.est, 0);
+  g = H.splice(base, mk((i) => (i < 0 ? 20 : 10)), { stock: true }); assert.strictEqual(g.est, 1); assert.ok(Math.abs(g.bars[0].close - 10) < 1e-9); // chia đúng ngày nối
 });
 
 (async () => {

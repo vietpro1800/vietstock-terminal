@@ -17,6 +17,10 @@ window.VST = window.VST || {};
   const TIMEOUT_MS = 10000;
   const OLDEST_DAYS = 365 * 60; // "từ đầu" khi tải cả lịch sử: xa hơn mọi nguồn
   const BODY_TIMEOUT_MS = 45000;
+  // Nối nến trước đoạn VNDirect có (VndirectSource.getOlder): hỏi nguồn cũ tới sau chỗ nối vài tháng (cổ phiếu 2/1/2013, chỉ số 24/8/2017).
+  const DEEP_INDEX = { VNINDEX: 1, VN30: 1, HNX: 1, HNX30: 1, UPCOM: 1 };
+  const DEEP_TO = Date.UTC(2013, 5, 30) / 1000, DEEP_TO_INDEX = Date.UTC(2018, 0, 31) / 1000;
+  const DEEP_WAIT_MS = 5000; // VNDirect đã về mà nguồn cũ chưa trả lời thì chỉ chờ thêm ngần này
 
   // Bỏ nến không có thật quanh ngày 299 mã HNX chuyển sang HOSE (js/exchanges.js); trang không nạp file đó thì giữ nguyên.
   function cleanBars(symbol, bars) { return VST.exchanges ? VST.exchanges.cleanBars(symbol, bars) : bars; }
@@ -40,11 +44,18 @@ window.VST = window.VST || {};
     }
 
     // Nến cũ hơn cho Đồ thị kỹ thuật (js/chart-history.js). Ngày / tuần / tháng: tải lại cả chuỗi một lượt (nguồn có từ 2/1/2013, chỉ số từ 24/8/2017)
-    // để giá điều chỉnh và nến tuần / tháng khớp nhau. Nến phút: từng đoạn lùi dần, dừng ở chỗ đứt (nguồn chỉ giữ liền mạch khoảng 6 tháng).
+    // để giá điều chỉnh và nến tuần / tháng khớp nhau, rồi nối phần cũ hơn từ ngày lên sàn (DeepHistorySource). Phần nối thêm lỗi thì trả phần của
+    // VNDirect với more: true, lần kéo sau thử lại một lần. Nến phút: từng đoạn lùi dần, dừng ở chỗ đứt (nguồn chỉ giữ liền mạch khoảng 6 tháng).
     // Trả { bars, full: bars là cả chuỗi, more }.
     async getOlder(symbol, tf, bars) {
       if (tf.aggregate || !tf.resolution || tf.resolution === 'D') {
-        return { bars: await this.getHistory(symbol, { resolution: 'D', aggregate: tf.aggregate, days: OLDEST_DAYS }), full: true, more: false };
+        const sym = String(symbol || '').trim().toUpperCase(), to = Math.ceil(Date.now() / 30000) * 30;
+        const deep = this._deepBars(sym); // hỏi song song cho đỡ chờ
+        const base = await this._fetchBars(sym, 'D', to - OLDEST_DAYS * 86400, to);
+        const old = await Promise.race([deep, sleep(DEEP_WAIT_MS).then(function () { return null; })]);
+        const g = old && old.length ? VST.ChartHistory.splice(base, old, { stock: !DEEP_INDEX[sym] }) : { bars: base };
+        const agg = tf.aggregate === 'week' ? toWeekly : tf.aggregate === 'month' ? toMonthly : null;
+        return { bars: agg ? agg(g.bars) : g.bars, full: true, more: old === null, est: g.est || 0 };
       }
       const first = bars[0].time;
       const step = ({ '1': 20, '5': 60, '15': 120 })[tf.resolution] || 200; // số ngày mỗi lượt
@@ -55,6 +66,14 @@ window.VST = window.VST || {};
       }
       const c = VST.ChartHistory.cutGap(got.filter(function (b) { return b.time < first; }), first);
       return { bars: c.bars, more: !c.cut && c.bars.length > 0 };
+    }
+
+    // Nến ngày trước đoạn VNDirect có, kèm vài tháng trùng để so giá. Mã không thuộc diện này (phái sinh, chứng quyền, quỹ): []. Lỗi: null.
+    _deepBars(sym) {
+      const ix = DEEP_INDEX[sym];
+      if (!ix && !/^[A-Z][A-Z0-9]{2}$/.test(sym)) return Promise.resolve([]);
+      this.deep = this.deep || new VST.DeepHistorySource();
+      return this.deep.getDaily(sym, ix ? DEEP_TO_INDEX : DEEP_TO).catch(function () { return null; });
     }
 
     // Nến trong khoảng [from, to] (Unix giây). Dùng cho backtest. resolution: 'D' (mặc định) hoặc số phút ('5', '15', '30').

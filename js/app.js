@@ -1229,7 +1229,7 @@ VST.auth.guard().then(function (ctx) {
     const sp = spreadOf(symbol);
     if (!sp) {
       const r = await hist.older(symbol, tf, before);
-      return { bars: groupTf(r.bars, tf), more: r.more, capped: r.capped };
+      return { bars: groupTf(r.bars, tf), more: r.more, capped: r.capped, est: r.est };
     }
     const a = await hist.older(sp.a, tf, before);
     const from = a.bars[0].time;
