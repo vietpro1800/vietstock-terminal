@@ -84,14 +84,31 @@
   }
 
   // ---------- Vòng quay, khối ngoại, cùng ngành, rủi ro ----------
-  const RANGE = { '20p': '20d', '1n': '1y', '3n': '3y', '5n': '5y' };
+  const RANGE = { '20p': '20d', '1n': '1y', '3n': '3y', '5n': '5y', tat_ca: '5y' }, FKHUNG = { '20p': '20d', '1n': '1y', '3n': '5y', '5n': '5y', tat_ca: 'all' };
   async function turnover(s, a, now) {
     const T = VST.turnover, sh = await K.shares(), id = T.RANGES.find(function (r) { return r.id === RANGE[a.khung]; }) || T.RANGES[0], rid = id.id; if (!sh[s]) return null;
     const daily = T.symbolDaily((await K.src.turn.getSymbol(s, K.addDays(K.vnNow(now).date, -(id.days || 60) - 60))).filter(function (r) { return r.date < K.vnNow(now).date || K.vnNow(now).min >= 930; }), sh[s]), b = T.buckets(daily, rid), z = T.summary(daily, b); if (!z) return null;
     const d = await K.lastDay(now), sec = T.sectorRatios(d.rows, sh, VST.universe, 0), g = sec.find(function (x) { return x.name === info(s).sector; });
     return { phien: z.last.date, gtgd_tren_von_hoa_pct: pct(z.last.ratio, 3), gtgd_ty: ty(z.last.value), von_hoa_ty: ty(z.last.cap, 0), trung_binh_20_phien_pct: pct(z.avg20, 3), gap_trung_binh_lan: rnd(z.mult), trung_binh_nganh_pct: g ? pct(g.ratio, 3) : null, dien_bien: b.slice(-24).map(function (x) { return { tu: x.from, den: x.to, pct: pct(x.ratio, 3) }; }) };
   }
-  async function foreign(s, a, now) {
+  // Lịch sử khối ngoại từ 30/8/2018 và % nước ngoài nắm từng phiên, cùng số với thẻ Khối ngoại của trang (js/foreign-own.js).
+  const foreignLong = function (s, now) { return K.memo('fgn|' + s + '|' + K.vnNow(now).date, HOUR, async function () { const h = await K.src.foreign.getLong(s, now); return { rows: h.rows, days: h.days, own: await K.src.foreign.getOwnership(s, h.recs).catch(function () { return null; }) }; }); };
+  async function foreign(s, a, now, miss) {
+    const o = await foreignNear(s, a, now), F = VST.foreignFlow, x = await foreignLong(s, now).catch(function () { return null; }), rid = FKHUNG[a.khung] || '20d';
+    if (!x || !x.rows.length) { if (miss) miss.push('Lịch sử khối ngoại nhiều năm và % nước ngoài nắm của ' + s); return o; }
+    const own = x.own || [], z = own[own.length - 1], by = {}, res = o || {}; own.forEach(function (r) { by[r.date] = r.own; });
+    if (!own.length) miss.push('% nước ngoài nắm của ' + s + ' từng phiên'); else {
+      res.nuoc_ngoai_nam = { ngay: z.date, pct: rnd(z.own), toi_da_pct: rnd(z.limit, 1), co_so_tu: own[0].date, cach_tinh: '(room tối đa − room còn lại) / số cổ phiếu niêm yết lúc đó; ngày nguồn hỏng thì để trống' };
+      (res.tung_phien || []).forEach(function (r) { r.nuoc_ngoai_nam_pct = by[r.ngay] == null ? null : rnd(by[r.ngay]); });
+    }
+    if (rid === '20d') { res.lich_su_dai = 'thêm khung 1n (từng tuần), 5n (từng tháng) hoặc tat_ca (từng quý, từng năm, từ 2018)'; return res; }
+    const rg = F.range(rid), b = F.buckets(x.rows, rid), t = F.total(b), last = b[b.length - 1], have = {}, line = function (k) { return function (c) { const w = VST.foreignOwn.at(own, c.from, c.to); return [F.nameOf(c, k), c.from, c.to, c.n, ty(c.buyVal), ty(c.sellVal), ty(c.net), w ? rnd(w.own) : null]; }; };
+    x.days.forEach(function (d) { have[d] = true; }); const lack = (await K.bars(s, b[0].from, now).catch(function () { return []; })).map(function (q) { return K.dayOf(q.time); }).filter(function (d) { return d >= b[0].from && d < last.to && !have[d]; });
+    res.lich_su = { tu: b[0].from, den: last.to, mua_ty: ty(t.buyVal), ban_ty: ty(t.sellVal), rong_ty: ty(t.net), moi_dong_la: 'một ' + F.UNIT[rg.bucket], cot: ['kỳ', 'từ', 'đến', 'số phiên', 'mua tỷ', 'bán tỷ', 'ròng tỷ', '% nước ngoài nắm cuối kỳ'], dong: b.map(line(rg.bucket)), tung_nam: rid === '1y' ? undefined : F.group(x.rows.filter(function (r) { return r.date >= b[0].from; }), 'year').map(line('year')),
+      so_phien_khong_du_so: lack.length, cac_phien_khong_du_so_gan_nhat: lack.slice(-10), nguon: 'VNDirect, có từ 30/08/2018 hoặc ngày lên sàn' };
+    return res;
+  }
+  async function foreignNear(s, a, now) {
     const n = K.count(a.so_phien, 20, 60), ov = VST.overview, r = await K.src.foreign.getHistory(s, n), l = await K.bars(s, K.addDays(K.vnNow(now).date, -Math.ceil(n * 1.6) - 15), now), z = ov.foreign(r.rows), sh = await K.shares().catch(function () { return {}; }), room = ov.foreignRoom(r.rows, sh[s]); if (!z) return null;
     return { rong_phien_cuoi_ty: ty(z.last.net), phien_cuoi: ov.dateKey(z.last.time), rong_5_phien_ty: ty(z.sum5), rong_20_phien_ty: n >= 20 ? ty(z.sum20) : null, so_phien_lien_tiep: z.streak, room: room ? { ngay: ov.dateKey(room.time), con_mua_duoc_cp: room.left, da_dung_pct: rnd(room.usedPct), nuoc_ngoai_dang_nam_pct: rnd(room.own), toi_da_pct: rnd(room.limit) } : null,
       tung_phien: ov.foreignDays(r.rows, l, null, n).map(function (x) { return { ngay: ov.dateKey(x.time), mua_ty: ty(x.buyVal), ban_ty: ty(x.sellVal), rong_ty: ty(x.net), thieu: x.missing || undefined }; }), nguon: r.source + (r.backup ? ' (số dự phòng)' : '') };
@@ -148,7 +165,7 @@
 
   const MUC = {
     lanh_dao: ['Lãnh đạo, cổ đông mua bán', insiders], co_dong: ['Cổ đông đang nắm', owners], su_kien: ['Sự kiện doanh nghiệp', events], tin_tuc: ['Tin tức', news], suc_manh_gia: ['Sức mạnh giá RS', strength], tac_dong: ['Tác động lên VN-Index', impact], so_lenh: ['Sổ lệnh, khớp lệnh', orders], dong_tien: ['Dòng tiền trong phiên', money],
-    vong_quay: ['Vòng quay vốn hóa', turnover], khoi_ngoai: ['Khối ngoại và room', foreign], cung_nganh: ['Cùng ngành', peers], rui_ro: ['Hiệu suất và rủi ro', risk], bong_tuyet: ['Bông tuyết cơ bản', snow], tin_hieu: ['Tín hiệu chiến lược', signalsOf], bao_cao: ['Báo cáo 1 trang', report],
+    vong_quay: ['Vòng quay vốn hóa', turnover], khoi_ngoai: ['Khối ngoại nhiều năm, % nước ngoài nắm, room', foreign], cung_nganh: ['Cùng ngành', peers], rui_ro: ['Hiệu suất và rủi ro', risk], bong_tuyet: ['Bông tuyết cơ bản', snow], tin_hieu: ['Tín hiệu chiến lược', signalsOf], bao_cao: ['Báo cáo 1 trang', report],
   };
   const DEF = ['lanh_dao', 'co_dong', 'su_kien', 'tin_tuc', 'khoi_ngoai', 'cung_nganh', 'rui_ro'];
   async function profile(a, now) {
@@ -169,7 +186,7 @@
   M.add([{ name: 'ho_so_ma', title: 'Hồ sơ một mã', run: profile,
     description: 'Mọi thẻ của trang Tổng quan một cổ phiếu Việt Nam. Chọn bằng muc (nhiều mục cách nhau dấu phẩy): ' + Object.keys(MUC).map(function (k) { return k + ' = ' + MUC[k][0]; }).join('; ') + '. Lãnh đạo, người liên quan, cổ đông lớn đăng ký hoặc đã mua bán bao nhiêu: lanh_dao; ai đang nắm: co_dong.',
     inputSchema: K.obj({ ma: str('Mã cổ phiếu, ví dụ HPG'), muc: str('Các mục cần lấy. Bỏ trống: ' + DEF.join(', ') + '. "tat_ca" để lấy hết (chậm hơn)'), so_dong: { type: 'integer', minimum: 1, maximum: 60, description: 'Số dòng tối đa của danh sách' }, so_ngay: { type: 'integer', minimum: 1, maximum: 28, description: 'Số ngày tin tức, mặc định 7' }, so_phien: { type: 'integer', minimum: 1, maximum: 250, description: 'Số phiên của khối ngoại (20) hoặc tín hiệu (60)' },
-      khung: { type: 'string', enum: Object.keys(RANGE), description: 'Khung của vong_quay' }, chien_luoc: str('Mục tin_hieu: "tat_ca" để quét mọi chiến lược') }, ['ma']) }]);
+      khung: { type: 'string', enum: Object.keys(RANGE), description: 'Khung của vong_quay (tối đa 5n) và khoi_ngoai (20p, 1n, 5n, tat_ca = từ 2018)' }, chien_luoc: str('Mục tin_hieu: "tat_ca" để quét mọi chiến lược') }, ['ma']) }]);
   // Danh sách mục, cho bảng đối chiếu (coverage.json, tests/mcp-coverage.test.js).
   M.sections = Object.assign(M.sections || {}, { ho_so_ma: Object.keys(MUC) });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -182,5 +182,5 @@
     return null;
   }
 
-  VST.foreignOwn = { held: held, samples: samples, build: build, at: at };
+  VST.foreignOwn = { held: held, samples: samples, build: build, at: at, _: { segments: segments, pickDays: pickDays } };
 })(typeof window !== 'undefined' ? window : globalThis);
