@@ -44,6 +44,7 @@ VST.auth.guard().then(function (ctx) {
     deriv: 'phái sinh', news: 'tin tức', fx: 'tỷ giá' };
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
+  let wall = null; // lưới ô (js/wall.js), dựng ở cuối hàm này
   const prefs = loadPrefs();
   const state = {
     rows: [],
@@ -73,23 +74,20 @@ VST.auth.guard().then(function (ctx) {
     loading: 0,
   };
 
-  // Mùa altcoin (js/altseason-card.js) và độ rộng (js/breadth-adv-card.js): giá đóng cửa ngày của các coin lớn, chỉ tải khi cuộn gần tới, mỗi ngày UTC một lần.
+  // Mùa altcoin (js/altseason-card.js) và độ rộng (js/breadth-adv-card.js): giá đóng cửa ngày của các coin lớn, tải ngay khi có danh sách coin để ô nhỏ có số, mỗi ngày UTC một lần.
   const openCoin = function (sym) { const row = state.rows.filter((r) => r.symbol === sym)[0]; if (row) openDetail(row.id); };
   const altCard = VST.AltseasonCard ? new VST.AltseasonCard({ body: $('cr-alt'), note: $('cr-alt-note'), onOpen: openCoin, name: function (sym) { const row = state.rows.filter((r) => r.symbol === sym)[0]; return row ? row.name : ''; } }) : null;
-  const health = { store: null, near: typeof IntersectionObserver === 'undefined', busy: false, at: 0 };
+  const health = { store: null, busy: false, at: 0 };
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('cr-bav'), note: $('cr-bav-note'),
     source: { getHistory: async function () { const st = health.store, c = st.syms.BTC.c; return st.dates.map((d, i) => ({ time: Date.parse(d) / 1000, close: c[i] })).filter((b) => b.close > 0); } },
     market: { groups: [['all', 'Tất cả', 'coin vốn hóa lớn'], ['top20', 'Top 20'], ['rest', 'Còn lại', 'coin ngoài top 20']], index: { all: ['BTC', 'Bitcoin'], top20: ['BTC', 'Bitcoin'], rest: ['BTC', 'Bitcoin'] }, prefKey: 'vst.crypto.badv.v1',
       spans: [[90, '3 tháng'], [180, '6 tháng'], [365, '1 năm']], year: '250 ngày', stale: 'không có giá 20 ngày liền' } }) : null;
-  if (!health.near) {
-    const io = new IntersectionObserver(function (es) { if (es.some((x) => x.isIntersecting)) { io.disconnect(); health.near = true; loadHealth(); } }, { rootMargin: '500px' });
-    ['cr-alt', 'cr-bav'].forEach((id) => io.observe($(id)));
-  }
 
-  // Thanh lý, quyền chọn, dòng tiền, chu kỳ Bitcoin (js/coin-flow.js, js/coin-flow-card.js): từng khối chỉ tải khi cuộn gần tới.
+  // Thanh lý, quyền chọn, dòng tiền, chu kỳ Bitcoin (js/coin-flow.js, js/coin-flow-card.js): tải luôn để ô nhỏ có số.
+  let flow = null;
   if (VST.coinFlowCards) {
     const cell = (k) => ({ body: $('cr-' + k), note: $('cr-' + k + '-note') });
-    VST.coinFlowCards.mount({ src: okxSrc, liq: cell('liq'), opt: cell('opt'), cash: cell('cash'), cycle: cell('cycle') });
+    flow = VST.coinFlowCards.mount({ now: true, src: okxSrc, liq: cell('liq'), opt: cell('opt'), cash: cell('cash'), cycle: cell('cycle') });
   }
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'crypto');
@@ -97,7 +95,7 @@ VST.auth.guard().then(function (ctx) {
   loadAll();
   startStream();
   setInterval(tick, 15000);
-  setInterval(function () { if (state.dirty) { state.dirty = false; renderMovers(); paintHeat(); renderConv(); } }, 5000);
+  setInterval(function () { if (state.dirty) { state.dirty = false; renderMovers(); paintHeat(); renderConv(); if (wall) wall.refresh(['top-100', 'toan-thi-truong', 'ban-do-nhiet', 'quy-doi']); } }, 5000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
 
   // ---------- Trạng thái ----------
@@ -187,6 +185,7 @@ VST.auth.guard().then(function (ctx) {
     begin();
     try { await fn(); okBlock(block); } catch (e) {
       fail(block, e);
+      if (wall) wall.refresh();
       state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 65000); // lỗi: thử lại sau khoảng 1 phút
     }
     end();
@@ -194,7 +193,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Giá đóng cửa ngày của tối đa 80 coin lớn (bỏ stablecoin, token gói) → hai thẻ Mùa altcoin, Độ rộng.
   async function loadHealth() {
-    if (!altCard || !bavCard || !health.near || health.busy || !state.rows.length) return;
+    if (!altCard || !bavCard || health.busy || !state.rows.length) return;
     if (health.store && health.store.day === new Date().toISOString().slice(0, 10)) return;
     if (Date.now() - health.at < 300000) return; // lỗi: 5 phút mới thử lại
     health.busy = true;
@@ -247,6 +246,7 @@ VST.auth.guard().then(function (ctx) {
       renderMarket();
       fillConvCoins();
       renderConv();
+      if (wall) wall.refresh();
     });
   }
 
@@ -362,6 +362,7 @@ VST.auth.guard().then(function (ctx) {
       if (cell.cap) cell.cap.textContent = cr.fmtBig(row.cap);
       if (c.dir) flash(c.id, cell.price, c.dir);
     });
+    if (wall && changed.some((c) => c.id === 'bitcoin' || c.id === 'ethereum')) { wall.touch('gia-btc'); wall.touch('gia-eth'); }
     state.dirty = true;
   }
 
@@ -823,6 +824,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Đang được quan tâm ----------
 
   function renderTrending(r) {
+    state.trending = r.coins;
     const list = r.coins.slice(0, 10);
     if (!list.length) { $('cr-trend').innerHTML = '<li class="state-msg is-empty">Chưa có dữ liệu.</li>'; return; }
     $('cr-trend').innerHTML = list.map(function (c, i) {
@@ -942,6 +944,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Phái sinh ----------
 
   function renderDeriv(f, oi, pairs) {
+    state.deriv = { f: f, oi: oi, pairs: pairs };
     const rows = pairs.filter((p) => f.map[p]);
     let sum = 0, n = 0;
     const body = rows.map(function (p) {
@@ -1222,5 +1225,29 @@ VST.auth.guard().then(function (ctx) {
         (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
         '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
     }).join('') : '<li class="state-msg is-empty">Chưa có cảnh báo cho ' + esc(row.symbol) + '.</li>';
+  }
+
+  // ---------- Lưới ô (js/wall.js, mặt ô ở js/crypto-tiles.js) ----------
+  // Thẻ nằm sẵn trong ô của nó, mặt ô chỉ đọc số trang đã tính. Bố cục người dùng xếp lưu riêng cho trang này: vst.crypto.wall.v1.
+  // Số hiện ở ô Quy đổi: { from, to, list } theo lựa chọn đang có trong thẻ.
+  function convTile() {
+    const row = state.byId[state.conv.coin], n = cr.parseNum(state.conv.amount), vnd = rate();
+    if (!row || n == null) return null;
+    const unit = ['USD', 'VND'].indexOf(state.conv.unit) >= 0 ? state.conv.unit : row.symbol, prices = { USD: 1, VND: vnd };
+    prices[row.symbol] = row.price;
+    const to = (u) => { const x = cr.convert(n, unit, u, prices); return x == null ? null : u === 'USD' ? cr.fmtUsd(x) : u === 'VND' ? cr.fmtVnd(x) : cr.fmtQty(x) + ' ' + u; };
+    const out = [row.symbol, 'VND', 'USD'].filter((u) => u !== unit).map((u) => [u, to(u)]).filter((x) => x[1]);
+    if (!out.length) return null;
+    return { from: cr.fmtQty(n) + ' ' + unit, to: out[0][1], list: out.slice(1).map((x) => ['Bằng ' + x[0], x[1]]).concat(vnd ? [['1 USD', cr.fmtVnd(vnd)]] : []) };
+  }
+  if (VST.Wall && VST.cryptoTiles) {
+    wall = new VST.Wall({
+      root: $('cr-wall'), prefKey: 'vst.crypto.wall.v1', groups: VST.cryptoTiles.GROUPS, phone: () => matchMedia('(max-width: 699px)').matches,
+      tiles: VST.cryptoTiles.build({ $: $, state: state, alt: altCard, breadth: bavCard, flow: flow, conv: convTile, news: () => state.newsAll.filter((it) => newsMatch(it.title)), healthErr: () => (state.rows.length ? '' : state.errors.markets || '') }),
+    });
+    // crypto.html?tile=thanh-ly: mở thẳng một ô, kể cả khi trang đang chạy trong khung.
+    const openTile = (q) => { const id = new URLSearchParams(q).get('tile'); if (id) wall.open(id); };
+    VST.pageNav = openTile;
+    openTile(location.search);
   }
 });

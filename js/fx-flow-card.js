@@ -77,6 +77,7 @@ window.VST = window.VST || {};
         const au = rows.XAU, ag = rows.XAG;
         if (!au || !ag) throw new VST.DataError('Chưa đọc được giá bạc.');
         const s = X().ratioStat(d.r.data, au.now / ag.now), rate = o.usdVnd ? o.usdVnd() : null, vn = F().goldVnd(ag.now, rate);
+        st.metal = { stat: s, rows: rows }; // mặt ô ở lưới (js/forex-tiles.js) đọc lại
         o.metal.note.textContent = both ? 'Giá lúc ' + hm(Math.min(d.live.XAU.at, d.live.XAG.at)) : 'Ngày ' + dm(ag.date) + (d.m.stale ? ' (số cũ)' : '');
         const say = s.rank >= 70 ? 'Bạc đang rẻ so với vàng khi nhìn cả lịch sử.' : s.rank <= 30 ? 'Bạc đang đắt so với vàng khi nhìn cả lịch sử.' : 'Tỷ lệ đang ở khoảng giữa của lịch sử.';
         const all = d.r.data, L = all.d.length, from = st.span === 'all' ? '' : new Date(Date.parse(all.d[L - 1]) - (+st.span) * 365.25 * 86400000).toISOString().slice(0, 10), k = all.d.findIndex((x) => x >= from), xs = all.d.slice(k), ys = all.v.slice(k);
@@ -115,7 +116,7 @@ window.VST = window.VST || {};
     pick('range', 'tr[data-p]', (x) => { if (o.openPair) o.openPair(x.dataset.p); });
 
     const ids = Object.keys(LOAD).filter((k) => o[k]), wake = (id) => { st.near[id] = true; load(id); };
-    if (typeof IntersectionObserver === 'undefined') ids.forEach(wake);
+    if (o.now || typeof IntersectionObserver === 'undefined') ids.forEach(wake); // now: tải luôn, không chờ cuộn tới (lưới ô)
     else ids.forEach((id) => { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); wake(id); } }, { rootMargin: '500px' }); io.observe(o[id].body); });
     const tick = () => { if (!document.hidden) ids.forEach(load); };
     setInterval(tick, 30000);

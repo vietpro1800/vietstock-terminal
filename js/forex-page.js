@@ -6,7 +6,6 @@ VST.auth.guard().then(function (ctx) {
 
   // Nút "?" giải thích từng khối (js/help-tips.js).
   if (VST.helpTips) VST.helpTips.mount({
-    'fxp-strip-title': 'DXY là chỉ số sức mạnh đồng USD so với rổ 6 đồng tiền (EUR, JPY, GBP, CAD, SEK, CHF), tính theo công thức ICE từ tỷ giá hiện tại. Cạnh đó là các cặp chính, vàng XAU/USD (theo giá PAXG) và USD/VND giá bán của Vietcombank.',
     'fxp-table-title': 'Tỷ giá = số đơn vị đồng thứ hai đổi được 1 đơn vị đồng thứ nhất (EUR/USD 1,08 nghĩa là 1 EUR đổi 1,08 USD). Cột % so với tỷ giá tham chiếu ECB của phiên 1 ngày, 1 tuần, 1 tháng, 1 năm trước. Bấm một dòng để xem chi tiết cặp, bấm ☆ để thêm vào nhóm Theo dõi.',
     'fxp-str-title': 'Mỗi đồng tiền chính được chấm bằng trung bình % thay đổi so với 7 đồng chính còn lại. Số dương là đồng tiền đang mạnh lên, số âm là đang yếu đi.',
     'fxp-ses-title': 'Giờ mở cửa của 4 phiên Sydney, Tokyo, London, New York, đổi sang giờ Việt Nam (đã tính giờ mùa hè). Lúc hai phiên chồng nhau, nhất là London và New York, tỷ giá thường biến động mạnh nhất.',
@@ -48,14 +47,7 @@ VST.auth.guard().then(function (ctx) {
     { area: 'NZ', bank: 'RBNZ', cur: 'NZD', name: 'New Zealand' },
     { area: 'CN', bank: 'PBoC', cur: 'CNY', name: 'Trung Quốc' },
   ];
-  const TILES = [
-    { id: 'DXY', label: 'DXY', sub: 'Chỉ số đô la Mỹ' },
-    { id: 'EURUSD', label: 'EUR/USD', sub: 'Euro' },
-    { id: 'USDJPY', label: 'USD/JPY', sub: 'Yên Nhật' },
-    { id: 'GBPUSD', label: 'GBP/USD', sub: 'Bảng Anh' },
-    { id: 'XAUUSD', label: 'XAU/USD', sub: 'Vàng thế giới' },
-    { id: 'USDVND', label: 'USD/VND', sub: 'Vietcombank' },
-  ];
+  const PRICE_TILES = ['DXY', 'EURUSD', 'USDJPY', 'GBPUSD', 'XAUUSD', 'USDVND'].map((x) => 'gia-' + x.toLowerCase()); // ô giá của lưới (js/forex-tiles.js)
   const CORR_PAIRS = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD', 'XAUUSD'];
   const CALC_PAIRS = F.PAIRS.concat(['XAUUSD']);
   const CONV_CCY = ['USD', 'VND', 'EUR', 'JPY', 'GBP', 'CHF', 'AUD', 'CAD', 'NZD', 'CNY', 'HKD', 'SGD', 'KRW', 'THB', 'INR', 'IDR',
@@ -64,6 +56,7 @@ VST.auth.guard().then(function (ctx) {
   const BLOCK_LABEL = { live: 'tỷ giá trực tiếp', ecb: 'lịch sử tỷ giá', gold: 'giá vàng thế giới', vcb: 'tỷ giá Vietcombank',
     vnGold: 'giá vàng trong nước', cal: 'lịch kinh tế', bis: 'lãi suất', news: 'tin tức' };
 
+  let wall = null; // lưới ô (js/wall.js), dựng ở cuối hàm này
   const prefs = loadPrefs();
   const state = {
     live: null,        // { rates, at, src }
@@ -91,9 +84,9 @@ VST.auth.guard().then(function (ctx) {
     loading: 0,
   };
 
-  // Vị thế quỹ (COT), bạc và tỷ lệ vàng / bạc, biên độ từng cặp (js/fx-flow.js, js/fx-flow-card.js); hai khối đầu chỉ tải khi cuộn gần tới.
+  // Vị thế quỹ (COT), bạc và tỷ lệ vàng / bạc, biên độ từng cặp (js/fx-flow.js, js/fx-flow-card.js), tải luôn để ô nhỏ có số.
   const cell = (k) => ({ body: $('fxp-' + k), note: $('fxp-' + k + '-note') });
-  const flow = VST.fxFlowCards ? VST.fxFlowCards.mount({ cot: cell('cot'), metal: cell('metal'), range: cell('range'), usdVnd: () => (state.vcb ? state.vcb.sell : null), openPair: (p) => openDetail(p), openChart: openChart }) : null;
+  const flow = VST.fxFlowCards ? VST.fxFlowCards.mount({ now: true, cot: cell('cot'), metal: cell('metal'), range: cell('range'), usdVnd: () => (state.vcb ? state.vcb.sell : null), openPair: (p) => openDetail(p), openChart: openChart }) : null;
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'forex');
   buildControls();
@@ -131,6 +124,7 @@ VST.auth.guard().then(function (ctx) {
     try { await fn(); delete state.errors[block]; } catch (e) {
       state.errors[block] = (e && e.message) || 'lỗi';
       state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 90000); // lỗi: thử lại sớm, không chờ đủ chu kỳ dài
+      if (wall) wall.refresh(); // ô ghi rõ chưa có số thay vì đứng ở trạng thái đang tải
     }
     end();
   }
@@ -354,11 +348,9 @@ VST.auth.guard().then(function (ctx) {
       const tr = e.target.closest('tr[data-sym]');
       if (tr && e.key === 'Enter' && !e.target.closest('button')) openDetail(tr.dataset.sym);
     });
-    ['fxp-strip', 'fxp-heat'].forEach(function (id) {
-      $(id).addEventListener('click', function (e) {
-        const b = e.target.closest('[data-sym]');
-        if (b) openChart(b.dataset.sym);
-      });
+    $('fxp-heat').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-sym]');
+      if (b) openChart(b.dataset.sym);
     });
     $('fxp-gold-chart').addEventListener('click', function () { openChart('XAUUSD'); });
 
@@ -423,6 +415,7 @@ VST.auth.guard().then(function (ctx) {
     renderRates();
     renderCalc();
     renderConv();
+    if (wall) wall.refresh();
     if ($('fxp-detail') && $('fxp-detail').open) renderDetail();
   }
 
@@ -453,43 +446,24 @@ VST.auth.guard().then(function (ctx) {
   // Giá live cho hàm tính thay đổi: { rates, at } (at = ngày của giá).
   function liveArg() { return state.live ? { rates: state.live.rates, at: state.live.ref || state.live.at } : null; }
 
-  function renderStrip() {
+  // Giá một ô của lưới (js/forex-tiles.js): { price, dp, chg (%), vals (đường 30 phiên), w1, m1, y1 }.
+  function tileQuote(id) {
     const live = state.live;
-    const cards = TILES.map(function (t) {
-      let price = null, chg = null, extra = '', vals = [], dp = 4;
-      if (t.id === 'DXY') {
-        price = live ? mc.dxy(live.rates) : null;
-        const ds = dxySeries(31);
-        if (price == null && ds.length) price = ds[ds.length - 1];
-        // So với phiên ECB gần nhất trước ngày của giá live.
-        if (state.series && price != null) {
-          const sn = F.snapshot(state.series, liveArg(), 'd1');
-          const prev = sn.then ? mc.dxy(sn.then) : null;
-          chg = prev ? (price / prev - 1) * 100 : null;
-        }
-        vals = ds; dp = 2;
-      } else if (t.id === 'USDVND') {
-        price = state.vcb ? state.vcb.sell : null;
-        dp = 0;
-        extra = state.vcb ? '<span class="dim">Mua ' + F.fmtNum(state.vcb.buy, 0) + '</span>' : '<span class="dim">Chưa có tỷ giá</span>';
-      } else {
-        const c = F.changes(t.id, state.series, liveArg());
-        price = c.price; chg = c.d1;
-        if (t.id === 'XAUUSD' && state.goldTick) { price = state.goldTick.price; chg = state.goldTick.chg; }
-        vals = lastN(t.id, 30);
-        dp = F.decimals(t.id);
-      }
-      const dir = chg == null ? '' : chg >= 0 ? 'up' : 'down';
-      const clickable = t.id !== 'DXY' && t.id !== 'USDVND';
-      const tag = clickable ? 'button type="button" data-sym="' + t.id + '"' : 'div';
-      return '<' + tag + ' class="fxp-card' + (clickable ? ' fxp-click' : '') + '"' + (clickable ? ' aria-label="Mở biểu đồ ' + t.label + '"' : '') + '>' +
-        '<span class="fxp-card-k"><b>' + t.label + '</b><span class="dim">' + t.sub + '</span></span>' +
-        '<span class="fxp-card-v">' + F.fmtNum(price, dp) + '</span>' +
-        '<span class="fxp-card-x">' + (chg != null ? pctHtml(chg) + ' <span class="dim">1 ngày</span>' : extra) + '</span>' +
-        spark(vals, dir) + '</' + (clickable ? 'button' : 'div') + '>';
-    }).join('');
-    $('fxp-strip').innerHTML = cards;
+    if (id === 'USDVND') return { price: state.vcb ? state.vcb.sell : null, dp: 0, chg: null, vals: [] };
+    if (id === 'DXY') {
+      const ds = dxySeries(31), price = live ? mc.dxy(live.rates) : ds.length ? ds[ds.length - 1] : null, out = { price: price, dp: 2, chg: null, vals: ds };
+      // So với phiên ECB gần nhất trước ngày của giá live.
+      if (state.series && price != null) ['d1', 'w1', 'm1', 'y1'].forEach(function (k) {
+        const sn = F.snapshot(state.series, liveArg(), k), prev = sn.then ? mc.dxy(sn.then) : null;
+        out[k === 'd1' ? 'chg' : k] = prev ? (price / prev - 1) * 100 : null;
+      });
+      return out;
+    }
+    const c = F.changes(id, state.series, liveArg()), out = { price: c.price, dp: F.decimals(id), chg: c.d1, w1: c.w1, m1: c.m1, y1: c.y1, vals: state.series ? lastN(id, 30) : [] };
+    if (id === 'XAUUSD' && state.goldTick) { out.price = state.goldTick.price; out.chg = state.goldTick.chg; }
+    return out;
   }
+  function renderStrip() { if (wall) wall.refresh(PRICE_TILES); }
 
   function renderTable() {
     syncSeg('fxp-group', state.group);
@@ -946,6 +920,7 @@ VST.auth.guard().then(function (ctx) {
       sel.value = detail.pair;
       $('fxp-al-val').value = '';
       sel.dispatchEvent(new Event('change'));
+      if (wall) wall.go('cong-cu');
       $('fxp-al').scrollIntoView({ block: 'center', behavior: 'smooth' });
       $('fxp-al-val').focus({ preventScroll: true });
     });
@@ -1014,5 +989,31 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-pair]');
       if (b) { detail.pair = b.dataset.pair; renderDetail(); }
     });
+  }
+
+  // ---------- Lưới ô (js/wall.js, mặt ô ở js/forex-tiles.js) ----------
+  // Thẻ nằm sẵn trong ô của nó, mặt ô chỉ đọc số trang đã tính. Bố cục người dùng xếp lưu riêng cho trang này: vst.forex.wall.v1.
+  if (VST.Wall && VST.forexTiles) {
+    const shortOf = (x) => (x === 'XAUUSD' ? 'Vàng' : F.label(x));
+    wall = new VST.Wall({
+      root: $('fxp-wall'), prefKey: 'vst.forex.wall.v1', groups: VST.forexTiles.GROUPS, phone: () => matchMedia('(max-width: 699px)').matches,
+      tiles: VST.forexTiles.build({
+        $: $, state: state, quote: tileQuote, live: liveArg, banks: BANKS, flow: flow, dayMonth: dayMonth,
+        strength: () => { if (!state.series) return []; const sn = F.snapshot(state.series, liveArg(), state.strP); return F.strength(sn.now, sn.then); },
+        heat: () => { if (!state.series) return null; const sn = F.snapshot(state.series, liveArg(), state.heatP), m = F.matrix(sn.now, sn.then); return { names: m.ccys, cells: m.cells, key: state.heatP }; },
+        corr: () => { if (!state.series) return null; const l = CORR_PAIRS.filter((x) => x !== 'XAUUSD' || state.goldPts); return { names: l.map(shortOf), cells: F.correlation(l, state.series, 60).m, key: 'corr' }; },
+        gold: () => { const x = goldUsd(), g = x == null ? null : F.goldVnd(x, state.vcb ? state.vcb.sell : null); return { usd: x, vnd: g, rows: state.vnGold ? F.vnGoldRows(state.vnGold, g ? g.perLuong : null, 12) : [] }; },
+        cal: (min) => mc.filterCalendar(state.events.filter((e) => F.MAJORS.indexOf(e.cur) >= 0), { minImpact: min, range: 'week', now: Date.now() }).filter((e) => e.t > Date.now() && !e.holiday),
+        meet: () => { const m = mc.nextMeetings(mcfg.meetings || [], Date.now()), k = ['Fed', 'ECB'].filter((x) => m[x]).sort((a, b) => m[a].t - m[b].t)[0]; return k ? { bank: k, t: m[k].t } : null; },
+        conv: () => { const v = calcRates(), n = F.parseNum(state.cv.amt), x = v && n != null ? F.convert(n, state.cv.from, state.cv.to, v) : null; return x == null ? null : { from: F.fmtQty(n) + ' ' + state.cv.from, to: F.fmtQty(x) + ' ' + state.cv.to }; },
+        lots: () => { const q = calcRates(), x = q && F.positionSize({ balance: F.parseNum(state.ps.bal), riskPct: F.parseNum(state.ps.risk), stopPips: F.parseNum(state.ps.stop), pair: state.ps.pair, price: F.rate(state.ps.pair, q), usdRates: q }); return x ? { pair: F.label(state.ps.pair), text: F.fmtNum(x.lots, 2) + ' lô' } : null; },
+        alerts: () => alerts.list.filter((a) => !a.firedAt).length,
+        news: () => state.newsAll.filter((it) => newsMatch(it.title)),
+      }),
+    });
+    // forex.html?tile=lich: mở thẳng một ô, kể cả khi trang đang chạy trong khung.
+    const openTile = (q) => { const id = new URLSearchParams(q).get('tile'); if (id) wall.open(id); };
+    VST.pageNav = openTile;
+    openTile(location.search);
   }
 });

@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271452"></script>
-  <script src="js/clock.js?v=20271452"></script>
-  <script src="js/pane-max.js?v=20271452"></script>
-  <script src="js/tips.js?v=20271452"></script>
-  <script src="js/sym-menu.js?v=20271452"></script>
+  <script src="js/theme.js?v=20271453"></script>
+  <script src="js/clock.js?v=20271453"></script>
+  <script src="js/pane-max.js?v=20271453"></script>
+  <script src="js/tips.js?v=20271453"></script>
+  <script src="js/sym-menu.js?v=20271453"></script>
   <title>Thị Trường Mỹ · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271452">
-  <link rel="stylesheet" href="css/mini-chart.css?v=20271452">
-  <link rel="stylesheet" href="css/market-plus.css?v=20271452">
-  <link rel="stylesheet" href="css/patterns.css?v=20271452">
+  <link rel="stylesheet" href="css/style.css?v=20271453">
+  <link rel="stylesheet" href="css/mini-chart.css?v=20271453">
+  <link rel="stylesheet" href="css/market-plus.css?v=20271453">
+  <link rel="stylesheet" href="css/patterns.css?v=20271453">
+  <link rel="stylesheet" href="css/wall.css?v=20271453">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -36,7 +37,7 @@
   </div>
 
   <!-- Hai chế độ: Thị trường (.usp-mk) và Tổng quan một mã (.usp-sm, main có lớp sym-mode). js/us-page.js -->
-  <main id="usp" class="fxp usp">
+  <main id="usp" class="fxp usp has-wall">
     <section class="panel fxp-tile ov-hero usp-hero" aria-labelledby="usp-greet">
       <div class="ov-hello">
         <h2 id="usp-greet">Phố Wall hôm nay</h2>
@@ -56,21 +57,13 @@
       <nav id="usp-chips" class="ov-chips" aria-label="Chế độ xem"></nav>
     </section>
 
-    <!-- ===== Thị trường ===== -->
-    <section class="panel fxp-tile fxp-strip-tile usp-mk" aria-labelledby="usp-strip-title">
-      <div class="fxp-head">
-        <h2 id="usp-strip-title" class="fxp-h">Chỉ số chính</h2>
-        <span id="usp-live" class="fxp-live">Đang tải…</span>
-      </div>
-      <div id="usp-strip" class="fxp-strip" aria-live="polite">
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-      </div>
-    </section>
+    <div id="usp-wall"></div>
+    <div id="usp-s-wall"></div>
 
     <section class="panel fxp-tile usp-chart-tile usp-mk" aria-labelledby="usp-chart-title">
       <div class="fxp-head">
         <h2 id="usp-chart-title" class="fxp-h">Diễn biến chỉ số</h2>
+        <span id="usp-live" class="fxp-live">Đang tải…</span>
         <div class="fxp-tools">
           <div id="usp-chart-idx" class="seg fxp-seg-scroll" role="group" aria-label="Chỉ số"></div>
           <div id="usp-chart-p" class="seg" role="group" aria-label="Khoảng thời gian"></div>
@@ -301,34 +294,38 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271452"></script>
-  <script src="js/watch-store.js?v=20271452"></script>
-  <script src="js/exchanges.js?v=20271452"></script>
-  <script src="js/auth.js?v=20271452"></script>
-  <script src="js/data.js?v=20271452"></script>
-  <script src="js/news.js?v=20271452"></script>
-  <script src="js/price-alerts.js?v=20271452"></script>
-  <script src="js/indicators.js?v=20271452"></script>
-  <script src="js/consult.js?v=20271452"></script>
-  <script src="js/help-tips.js?v=20271452"></script>
-  <script src="js/us-universe.js?v=20271452"></script>
-  <script src="js/assets.js?v=20271452"></script>
-  <script src="js/markets.js?v=20271452"></script>
-  <script src="js/us-market.js?v=20271452"></script>
-  <script src="js/pattern-card.js?v=20271452"></script>
-  <script src="js/breadth-adv.js?v=20271452"></script>
-  <script src="js/breadth-adv-card.js?v=20271452"></script>
-  <script src="js/market-timing.js?v=20271452"></script>
-  <script src="js/market-timing-card.js?v=20271452"></script>
-  <script src="js/market-health.js?v=20271452"></script>
-  <script src="js/market-health-card.js?v=20271452"></script>
-  <script src="js/rs-rating.js?v=20271452"></script>
-  <script src="js/rs-rating-card.js?v=20271452"></script>
-  <script src="js/us-health.js?v=20271452"></script>
-  <script src="js/symbol-report-view.js?v=20271452"></script>
-  <script src="js/mini-chart.js?v=20271452"></script>
-  <script src="js/us-fund.js?v=20271452"></script>
-  <script src="js/us-fund-card.js?v=20271452"></script>
-  <script src="js/us-page.js?v=20271452"></script>
+  <script src="js/config.js?v=20271453"></script>
+  <script src="js/watch-store.js?v=20271453"></script>
+  <script src="js/exchanges.js?v=20271453"></script>
+  <script src="js/auth.js?v=20271453"></script>
+  <script src="js/data.js?v=20271453"></script>
+  <script src="js/news.js?v=20271453"></script>
+  <script src="js/price-alerts.js?v=20271453"></script>
+  <script src="js/indicators.js?v=20271453"></script>
+  <script src="js/consult.js?v=20271453"></script>
+  <script src="js/help-tips.js?v=20271453"></script>
+  <script src="js/us-universe.js?v=20271453"></script>
+  <script src="js/assets.js?v=20271453"></script>
+  <script src="js/markets.js?v=20271453"></script>
+  <script src="js/us-market.js?v=20271453"></script>
+  <script src="js/pattern-card.js?v=20271453"></script>
+  <script src="js/breadth-adv.js?v=20271453"></script>
+  <script src="js/breadth-adv-card.js?v=20271453"></script>
+  <script src="js/market-timing.js?v=20271453"></script>
+  <script src="js/market-timing-card.js?v=20271453"></script>
+  <script src="js/market-health.js?v=20271453"></script>
+  <script src="js/market-health-card.js?v=20271453"></script>
+  <script src="js/rs-rating.js?v=20271453"></script>
+  <script src="js/rs-rating-card.js?v=20271453"></script>
+  <script src="js/us-health.js?v=20271453"></script>
+  <script src="js/symbol-report-view.js?v=20271453"></script>
+  <script src="js/mini-chart.js?v=20271453"></script>
+  <script src="js/us-fund.js?v=20271453"></script>
+  <script src="js/us-fund-card.js?v=20271453"></script>
+  <script src="js/overview.js?v=20271453"></script>
+  <script src="js/overview-tiles.js?v=20271453"></script>
+  <script src="js/us-tiles.js?v=20271453"></script>
+  <script src="js/wall.js?v=20271453"></script>
+  <script src="js/us-page.js?v=20271453"></script>
 </body>
 </html>

@@ -93,7 +93,7 @@ window.VST = window.VST || {};
     if (o.fin) o.fin.body.addEventListener('click', (e) => { const x = e.target.closest('button[data-per]'); if (!x) return; st.per = x.dataset.per; save(); draw('fin'); const n = o.fin.body.querySelector('button[data-per="' + st.per + '"]'); if (n) n.focus({ preventScroll: true }); });
     const near = (k, el, run) => {
       const go = () => { st.near[k] = true; run(); };
-      if (typeof IntersectionObserver === 'undefined') { go(); return; }
+      if ((o.now && k !== 'cal') || typeof IntersectionObserver === 'undefined') { go(); return; } // now: tải luôn (lưới ô), trừ khung lịch nhúng của trang ngoài
       const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '400px' }); io.observe(el);
     };
     if (o.cal) { near('cal', o.cal.body, drawCal); new MutationObserver(() => { if (st.near.cal) drawCal(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); }
