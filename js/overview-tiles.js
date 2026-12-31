@@ -191,7 +191,7 @@
     add('lanh-dao', 'tin-tuc', 'Lãnh đạo mua bán', ['w', 'w'], 'ov-ins', 1000, function (size) {
       const k = K.insider, l = k && k.rows;
       if (!l) return null;
-      const deal = l.filter((o) => o.side && (o.did || o.reg || o.nb || o.ns)); // công bố đã rõ mua hay bán bao nhiêu
+      const deal = l.filter((o) => o.side && /\d/.test(VST.InsiderCard.what(o))); // công bố đã rõ mua hay bán bao nhiêu
       return { v: num(l.length), sub: 'công bố trong ' + k.p.days + ' ngày', viz: rows((deal.length ? deal : l).slice(0, z(size, 3, 6)).map((o) => [o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     });
     return T;
