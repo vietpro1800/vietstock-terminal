@@ -292,6 +292,14 @@
 }
 .tw-tile:not(.is-open):not([data-size="l"]) .tw-v.long { font-size: 20px; }
 .tw-tile:not(.is-open)[data-size="s"] .tw-v.long { font-size: 15px; }
+@media (max-width: 1599px) { .tw-tile:not(.is-open):not([data-size="l"]) .tw-v.xl { font-size: 14px; } }
+@media (min-width: 1000px) and (max-width: 1599px) { /* ô hẹp: hai cột số, tối đa 6 số; hai danh sách tăng giảm xếp trên dưới */
+  .has-wall .tz-px:not(.n4) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; font-size: var(--fs-xs); }
+  .has-wall .tz-px:not(.n4) > div:nth-child(n + 7) { display: none; }
+  .has-wall .tz-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .has-wall .tw-tile[data-id="gia-ma"][data-size="l"] .tw-acts { flex-wrap: nowrap; }
+  .has-wall .tw-tile[data-id="gia-ma"] .tw-acts .btn { padding: 0 4px; font-size: 11px; }
+}
 @media (min-width: 1600px) { .tw-z .tz-rows, .tw-z .tz-news, .tz-px { font-size: var(--fs-md); } .tw-b .tz-rows, .tw-tile .tw-s, .tz-split { font-size: var(--fs-sm); } }
 @media (prefers-reduced-motion: reduce) { .panel.tw-tile, .tw-tile:hover, .tw-tile:active { transition: none; transform: none !important; } }
 @media print { .tw-edit, .is-open .tw-x { display: none !important; } }

@@ -97,26 +97,26 @@
       const d = F().cycle, x = d && CF.cycle(d.m.data);
       if (!x) return null;
       const h = d.h ? CF.halving(d.h, Date.now()) : null;
-      const list = [['Giá vốn trung bình', cr.fmtUsd(x.realized)], ['So với đỉnh cũ', x.fromTop > -0.005 ? 'đang ở đỉnh' : pc(x.fromTop * 100, 0), x.fromTop > -0.005 ? 'up' : 'down'], ['So đường 200 tuần', x.w200x == null ? null : nf(x.w200x, 2) + ' lần'], ['Puell', x.puell == null ? null : nf(x.puell, 2)],
+      const list = [['Giá vốn TB', cr.fmtUsd(x.realized)], ['So với đỉnh cũ', x.fromTop > -0.005 ? 'đang ở đỉnh' : pc(x.fromTop * 100, 0), x.fromTop > -0.005 ? 'up' : 'down'], ['So 200 tuần', x.w200x == null ? null : nf(x.w200x, 2) + ' lần'], ['Puell', x.puell == null ? null : nf(x.puell, 2)],
         h ? ['Halving', 'còn ' + nf(h.days) + ' ngày'] : null];
       return { v: nf(x.mvrv, 2), unit: ' lần', cls: x.mvrv < 1 ? 'down' : '', sub: 'giá so với giá vốn' + (z === 's' ? '' : ' của người nắm giữ'), viz: more(list), foot: z === 's' ? more(list) : '' };
     });
 
     // ---------- Dòng tiền và đòn bẩy ----------
-    const usd = (v) => cr.fmtBig(v) + ' USD', sgn = (v) => (v >= 0 ? '+' : '−') + cr.fmtBig(Math.abs(v));
+    const sgn = (v) => (v >= 0 ? '+' : '−') + cr.fmtBig(Math.abs(v));
     add('thanh-ly', 'dong-tien', 'Thanh lý lệnh vay', ['w', 'w'], 'cr-liq', function (z) {
       const d = F().liq;
       if (!d) return null;
       const part = d.from > d.at - 86400000 + 600000, r = CF.sumLiq(part ? d.list.filter((x) => x.t >= d.from) : d.list, d.at, 24);
       if (!r.total) return { none: true, sub: 'Chưa có lệnh nào bị thanh lý' };
-      const list = [['Mua bị quét', cr.fmtBig(r.long), 'down'], ['Bán khống bị quét', cr.fmtBig(r.short), 'up']].concat(r.bySym.slice(0, 6).map((x) => [x.sym, cr.fmtBig(x.total), x.long >= x.short ? 'down' : 'up']));
+      const list = [['Bên mua', cr.fmtBig(r.long), 'down'], ['Bên bán khống', cr.fmtBig(r.short), 'up']].concat(r.bySym.slice(0, 6).map((x) => [x.sym, cr.fmtBig(x.total), x.long >= x.short ? 'down' : 'up']));
       return { v: cr.fmtBig(r.total), unit: ' USD', sub: (part ? 'chưa đủ 24 giờ' : '24 giờ') + ', sàn OKX', tone: r.long >= r.short ? 'down' : 'up', viz: rows(list), foot: z === 's' ? rows(list) : '' };
     });
     add('quyen-chon', 'dong-tien', 'Quyền chọn', ['w', 'w'], 'cr-opt', function (z) {
       const d = F().opt, q = d && d.o;
       if (!q) return null;
       const mv = (n) => { const m = d.vol && CF.move(d.vol.now, n); return m ? '±' + nf(m, 1) + '%' : null; }, big = q.expiries.slice().sort((a, b) => b.usd - a.usd)[0];
-      const list = [['Biên độ 30 ngày', mv(30)], ['Bán / mua', q.ratio == null ? null : nf(q.ratio, 2)], big ? ['Max pain', cr.fmtUsd(big.pain)] : null, ['HĐ đang mở', usd(q.usd)]], w = mv(7);
+      const list = [['30 ngày tới', mv(30)], ['Bán / mua', q.ratio == null ? null : nf(q.ratio, 2)], big ? ['Max pain', cr.fmtUsd(big.pain)] : null, ['HĐ mở', cr.fmtBig(q.usd)]], w = mv(7);
       if (!w) return { v: nf(q.ratio, 2), sub: 'quyền bán / quyền mua ' + c.flow.state.cur, viz: more(list) };
       return { v: w, sub: 'biên độ ' + (c.flow.state.cur === 'ETH' ? 'Ethereum' : 'Bitcoin') + ' chờ đợi 7 ngày tới', viz: more(list), foot: z === 's' ? more(list) : '' };
     });
@@ -125,7 +125,7 @@
       if (!d) return null;
       const v = d.s.data.s.v, mo = CF.change(v, 30), w = CF.change(v, 7), n = d.m ? CF.netflow(d.m.data, 60) : null;
       if (!mo) return null;
-      const list = [['7 ngày', w ? sgn(w.abs) : null, w ? sg(w.abs) : ''], ['Tổng stablecoin', cr.fmtBig(v[v.length - 1])], n && n.s7 != null ? ['BTC ' + (n.s7 > 0 ? 'nạp sàn' : 'rút sàn') + ' 7 ngày', cr.fmtBig(Math.abs(n.s7)), n.s7 > 0 ? 'down' : 'up'] : null];
+      const list = [['7 ngày', w ? sgn(w.abs) : null, w ? sg(w.abs) : ''], ['Stablecoin', cr.fmtBig(v[v.length - 1])], n && n.s7 != null ? ['BTC ' + (n.s7 > 0 ? 'nạp sàn' : 'rút sàn'), cr.fmtBig(Math.abs(n.s7)), n.s7 > 0 ? 'down' : 'up'] : null];
       return { v: sgn(mo.abs), unit: ' USD', cls: sg(mo.abs), sub: 'stablecoin trong 30 ngày' + (Math.abs(mo.pct) <= 0.5 ? ', gần như đi ngang' : ''), tone: sg(mo.abs), viz: z === 'l' ? line(v.slice(-180), 'acc') : more(list), foot: z === 's' ? more(list) : '' };
     });
     add('phai-sinh', 'dong-tien', 'Phái sinh, funding', ['w', 'w'], 'cr-deriv', function (z) {
@@ -133,7 +133,7 @@
       if (!d) return null;
       const l = d.pairs.filter((p) => d.f.map[p] && d.f.map[p].rate != null).map((p) => ({ s: p.replace(/USDT$/, ''), r: d.f.map[p].rate * 100, oi: d.oi[p] && d.f.map[p].mark > 0 ? d.oi[p].oi * d.f.map[p].mark : 0 }));
       if (!l.length) return null;
-      const avg = l.reduce((a, x) => a + x.r, 0) / l.length, r4 = (v) => (v > 0 ? '+' : '') + nf(v, 4) + '%', oi = l.reduce((a, x) => a + x.oi, 0), list = (oi ? [['Hợp đồng mở', usd(oi)]] : []).concat(l.map((x) => [x.s, r4(x.r), sg(x.r * 100)]));
+      const avg = l.reduce((a, x) => a + x.r, 0) / l.length, r4 = (v) => (v > 0 ? '+' : '') + nf(v, 4) + '%', oi = l.reduce((a, x) => a + x.oi, 0), list = (oi ? [['HĐ mở', cr.fmtBig(oi)]] : []).concat(l.map((x) => [x.s, r4(x.r), sg(x.r * 100)]));
       return { v: r4(avg), cls: sg(avg * 100), sub: 'funding trung bình' + (z === 's' ? '' : ', ' + (avg > 0.02 ? 'bên mua trả phí cao' : avg > 0 ? 'nghiêng nhẹ về mua' : avg < 0 ? 'bên bán đang trả phí' : 'cân bằng')), viz: rows(list), foot: z === 's' ? rows(list) : '' };
     }, err('deriv'));
 
