@@ -14,6 +14,7 @@ window.VST = window.VST || {};
   const HISTORY_DAYS = 365 * 5 + 20;   // đủ cho kỳ 5 năm
   const PLOT_W = 600, PLOT_H = 200, VOL_H = 40;
   const PLOT_PERIODS = [['1m', '1T'], ['3m', '3T'], ['6m', '6T'], ['ytd', 'YTD'], ['1y', '1N'], ['3y', '3N'], ['5y', '5N']];
+  const INDEX_NEWS = { VNINDEX: ['VN-Index', 'VNIndex', 'VN Index'], VN30: ['VN30', 'VN30-Index'], HNX: ['HNX-Index', 'HNXIndex'], UPCOM: ['UPCoM-Index', 'UPCoM Index', 'UPCoM'] }; // báo ghi tên chỉ số khác với mã
   const SIGNAL_WINDOW = 60;            // tín hiệu trong N phiên gần nhất
   const MAX_TRADES = 6;
   const TAPE_OVERSCAN = 20;            // sổ lệnh cuộn ảo: số dòng vẽ thêm trên/dưới vùng nhìn thấy
@@ -207,7 +208,7 @@ window.VST = window.VST || {};
       if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
       if (this.o.cw) this.o.cw.open(symbol); // chứng quyền của mã (js/cw-card.js)
       if (this.o.insider) this.o.insider.setSymbol(this.kind(symbol) === 'stock' && /^[A-Z0-9]{3}$/.test(symbol) ? symbol : null); // lãnh đạo, cổ đông lớn mua bán (js/insider-card.js)
-      this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
+      this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : this.kind() === 'index' ? INDEX_NEWS[symbol] || null : null, symbol);
       this.newsView.setVisible(true);
       this.loadBars(token);
       this.loadForeign(token);
