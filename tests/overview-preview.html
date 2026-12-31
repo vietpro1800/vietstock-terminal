@@ -7,7 +7,7 @@
   <title>Xem thử trang Tổng quan (giá thật, không đăng nhập) · ThảoChi Stock</title>
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
        tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
-       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm.
+       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), pause=140 dừng hiệu ứng ô giữa chừng, now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 hoặc HPG:26@2025-06-02 (kèm ngày mua, để thử cổ tức) giả lập mã đang nắm.
        page=dashboard&jarvis=1 xem Đồ thị kỹ thuật như tài khoản quản trị với bản vẽ + ý kiến Jarvis mẫu (tests/jarvis-sample.js, không máy chủ); iq=1 thẻ Lãnh đạo mua bán có vài dòng số mẫu của HOSE; fh=1 thẻ Khối ngoại toàn thị trường có lịch sử dài bằng số giả; jarvis=paste: dán JSON { symbol, layer, view } vào ô rồi bấm Xem. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
@@ -27,7 +27,7 @@
         window.__jarvis = S.client(rows, notes); }
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
-      let html = await (await fetch((qs.get('next') ? 'next/' : '../') + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
+      let html = await (await fetch((qs.get('next') ? 'next/' : '../') + (qs.get('page') || (qs.get('next') ? 'overview-next' : 'overview')).replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
@@ -60,6 +60,8 @@
       // click=<css>|<css>: bấm lần lượt trong khung xem thử, mỗi nút đợi tới khi có mặt.
       const cl = (qs.get('click') || '').split('|').filter(Boolean); let ci = 0;
       if (cl.length) setTimeout(function () { const t = setInterval(function () { const e = d.querySelector(cl[ci]); if (e && !e.disabled) { e.click(); ci++; } if (ci >= cl.length) clearInterval(t); }, 1500); }, 3000);
+      // pause=140: dừng hiệu ứng nở / thu ô ở mili giây đó sau lần bấm cuối (để chụp giữa chừng).
+      if (qs.get('pause')) { const t = setInterval(function () { const m = d.querySelector('.tw-tile.is-moving, .tw-tile.is-closing'); if (!m || ci < cl.length) return; clearInterval(t); d.getAnimations().forEach(function (x) { if (x.effect && x.effect.getTiming().iterations === 1 && !(x instanceof w.CSSTransition)) { x.pause(); x.currentTime = +qs.get('pause'); } }); }, 10); }
       const to = qs.get('to'); let done = false; // thẻ nằm trong ô thu gọn (Tổng quan thị trường) thì mở ô đó
       if (to) setInterval(function () { const e = d.getElementById(to), h = e && e.closest('[data-tile]'); if (h && !h.classList.contains('is-open')) { if (!done) { done = true; w.VST.pageNav('?tile=' + h.dataset.tile); } } else if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
       function fakeForeign() {
