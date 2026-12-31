@@ -157,6 +157,7 @@
 @container the (min-width: 600px) { .tw-more:not(:has(> .ov-s-ins)) .ins-list summary { grid-template-columns: 58px 86px minmax(0, 1fr) minmax(0, 0.9fr); } }
 @container the (min-width: 440px) { .tw-more .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container the (max-width: 999px) {
+  .tw-more .ptk-side .ptn-lv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tw-more .ov-fg, .tw-more .mhl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tw-more .ov-fg-hist, .tw-more .mhl-hist { grid-column: 1 / -1; }
   .tw-more .bav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
