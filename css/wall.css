@@ -172,7 +172,7 @@
   .tw-more .bav-kpi b { font-size: var(--fs-md); }
 }
 @container the (max-width: 599px) {
-  .tw-more .ins-list summary { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "s a d" "s w w"; }
+  .tw-more .ins-list summary { grid-template-columns: 76px minmax(0, 1fr) auto; grid-template-areas: "s a d" "s w w"; }
   .tw-more .ov-s-ins .ins-list summary, .tw-more > .ov-s-ins .ins-list summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "a d" "w w"; }
   .tw-more .ov-fg, .tw-more .mhl, .tw-more .bav-grid, .tw-more .ov-flow, .tw-more .mtm-top, .tw-more .mtm-two, .tw-more .bul-blocks, .tw-more .ov-hot-list { grid-template-columns: minmax(0, 1fr); }
   .tw-more .bav-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
