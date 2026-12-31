@@ -174,6 +174,9 @@ window.VST = window.VST || {};
         s.setAttribute('aria-label', 'Đổi cỡ ô ' + t.title + ', đang là ô ' + SIZE_NAME[z]);
         s.title = 'Đổi cỡ (đang là ô ' + SIZE_NAME[z] + ')';
       });
+      // Hai cột nhóm chênh nhau nhiều (vd. chỉ số ít thẻ bên phải): cột ngắn giữ cỡ ô thường, không kéo ô cao lên cho bằng cột kia.
+      const cols = Array.prototype.slice.call(this.o.root.querySelectorAll('.tw-col')), units = cols.map((c) => Array.prototype.reduce.call(c.querySelectorAll('.tw-tile:not([hidden])'), (n, e) => n + ({ s: 1, w: 2, l: 4 })[e.dataset.size], 0));
+      cols.forEach((c, i) => c.classList.toggle('is-short', units[i] < Math.max.apply(null, units) * 0.65));
       this.refresh(Object.keys(this.els).filter((id) => this.html[id] == null));
       if (this.current) { if (this.els[this.current].hidden) this.close({ now: true }); else this._lay(); }
       if (was) this._flip(was, 220);
@@ -261,7 +264,9 @@ window.VST = window.VST || {};
       const row = grids.map(rowOf), g = e.parentElement, k = grids.indexOf(g), R = Math.floor(row[k] / FINE) * FINE, box = g.getBoundingClientRect(), at = e.getBoundingClientRect();
       const cols = (getComputedStyle(g).gridTemplateColumns || '').split(' ').length || 4, side = Array.prototype.some.call(g.children, (x) => x !== e && x.dataset.size === 's' && !x.hidden), want = L.spanOf(this.by[id].width || 640, box.width, cols, gap),
         n = side ? want : cols, /* không có ô nhỏ nào lấp chỗ hở bên cạnh thì ô mở lấy trọn bề ngang nhóm */ step = (box.width + gap) / cols;
-      const c = Math.min(Math.round((at.left - box.left) / step), cols - n) || 0, r = Math.round((at.top - box.top) / (row[k] + gap)) || 0, u = Math.round((R + gap) / FINE);
+      const c = Math.min(Math.round((at.left - box.left) / step), cols - n) || 0, u = Math.round((R + gap) / FINE), x0 = box.left + c * step + 2, x1 = x0 + n * step - gap - 4;
+      // Ô lớn bên cạnh bắt đầu từ hàng trên (vd. Biểu đồ giá cao 2 hàng) thì giữ nguyên chỗ, ô mở nằm ngay dưới nó.
+      const from = Array.prototype.reduce.call(g.children, (y, x) => { const b = x.getBoundingClientRect(); return x !== e && b.width && b.top < at.top - 2 && b.bottom > at.top + 2 && b.left < x1 && b.right > x0 ? Math.max(y, b.bottom + gap) : y; }, at.top), r = Math.round((from - box.top) / (row[k] + gap)) || 0;
       root.classList.add('has-open');
       grids.forEach((x, i) => { if (row[i]) x.style.gridAutoRows = i === k ? '' : row[i] + 'px'; });
       g.classList.add('is-fine');
