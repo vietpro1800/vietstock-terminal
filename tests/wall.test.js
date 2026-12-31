@@ -84,7 +84,7 @@ test('có số: mặt ô đúng số, đúng dấu, đúng đơn vị', () => {
   cards.rs.res = { rows: [{ symbol: 'GEX', rs: 99, value: 1e10, r63: 1, ex: 'hose' }, { symbol: 'VIX', rs: 98, value: 1e10, r63: 1, ex: 'hose' }] };
   cards.bulletin.b = { headline: 'VN-Index tăng nhẹ', date: '2026-12-30' };
   state.news = [{ title: 'Tin <b>một</b>', time: 1798000000, source: 'X' }];
-  cards.insider.rows = [{ s: 'FPT', side: 'buy' }]; VST.InsiderCard = { what: () => 'Đăng ký mua 1 triệu' };
+  cards.insider.rows = [{ s: 'ACB' }, { s: 'FPT', side: 'buy', reg: 1e6 }]; VST.InsiderCard = { what: () => 'Đăng ký mua 1 triệu' };
   W.refresh();
   assert(/^VN-Index1\.769,00\+1,00 \(\+0,06%\)$/.test(txt('ix-VNINDEX')), txt('ix-VNINDEX'));
   assert(txt('nhiet-ke').includes('37/100') && txt('nhiet-ke').includes('Yếu'));

@@ -6138,6 +6138,46 @@ kbd {
 .ov-s-signal .ov-row { cursor: default; }
 .ov-s-news .news-list { max-height: 420px; }
 
+/* Độ rộng thị trường: thanh 3 màu + chú giải. */
+.ov-breadth-bar { display: flex; height: 12px; overflow: hidden; border-radius: 999px; background: var(--bg-elev); gap: 2px; }
+.ov-breadth-bar i { display: block; min-width: 0; transition: width 0.4s var(--ease); }
+.ov-breadth-bar .bg-up { background: var(--up); }
+.ov-breadth-bar .bg-ref { background: var(--ref); }
+.ov-breadth-bar .bg-down { background: var(--down); }
+.ov-breadth-legend { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; }
+.ov-breadth-legend b { font-size: 20px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+
+/* Danh sách mã / tín hiệu / danh mục: mỗi hàng là một link cao ≥ 40px. */
+.ov-list { list-style: none; margin: 0 -6px; padding: 0; display: flex; flex-direction: column; }
+.ov-row {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px;
+  border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-size: 14px;
+}
+.ov-row:hover { background: var(--bg-hover); }
+.ov-sym { min-width: 44px; font-weight: 700; }
+.ov-price { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ov-pct {
+  min-width: 68px; padding: 2px 6px; border-radius: 6px; text-align: right; font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ov-pct.up { background: var(--up-soft); }
+.ov-pct.down { background: var(--down-soft); }
+.ov-badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.ov-badge.buy { background: var(--up-soft); color: var(--up); }
+.ov-badge.sell { background: var(--down-soft); color: var(--down); }
+.ov-sig-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font-size: 13px; }
+.ov-sig-date { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ov-news-wrap { min-height: 0; }
+.ov-news-list { list-style: none; margin: 0 -6px; padding: 0; max-height: 460px; overflow-y: auto; overscroll-behavior: contain; }
+.ov-news-item { display: flex; flex-direction: column; gap: 3px; padding: 9px 6px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+.ov-news-list li + li .ov-news-item { border-top: 1px solid var(--border); border-radius: 0; }
+.ov-news-item:hover { background: var(--bg-hover); }
+.ov-news-t { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+.ov-news-item:hover .ov-news-t { color: var(--accent); }
+.ov-news-item:visited .ov-news-t { color: var(--text-dim); }
+.ov-news-sum { font-size: 12px; line-height: 1.45; color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-news-meta { font-size: 11px; }
+.ov-empty { padding: 8px 6px; font-size: 13px; }
 .ov-sk { padding: 6px; }
 .ov-sk-line { height: 16px; margin: 6px 0; }
 

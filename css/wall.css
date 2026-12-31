@@ -44,7 +44,7 @@
 .tw-v.txt { font-size: 17px; line-height: 1.3; letter-spacing: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tw-v.none { color: var(--text-dim); }
 .tw-s { margin-top: 2px !important; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-dim); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.tw-s b { font-weight: 600; }
+.tw-s b { font-weight: 600; white-space: nowrap; }
 .tw-m { position: relative; height: 4px; margin-top: auto; border-radius: 2px; background: linear-gradient(90deg, var(--down), var(--ref) 50%, var(--up)); opacity: 0.8; }
 .tw-m::after { content: ''; position: absolute; top: -3px; left: var(--p); width: 4px; height: 10px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg-panel); }
 .tw-w { display: grid; gap: 8px; margin-top: 8px; }

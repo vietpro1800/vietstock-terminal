@@ -142,7 +142,7 @@
       const n = Math.min(k.k, d.length), t = VST.sectorFlow.table(VST.sectorFlow.matrix(d, VST.universe.info), n), up = t.filter((r) => r.net > 0), dn = t.filter((r) => r.net < 0).reverse(), m = up[0] || dn[0];
       if (!m) return null;
       const f = (r) => ty(r.net * 1e6), q = z(size, 3, 5), col = (l) => rows(l.slice(0, q).map((r) => [r.sector, f(r), dir(r.net)]));
-      return { v: esc(m.sector), text: true, cls: dir(m.net), sub: (up[0] ? 'hút ' : 'mất ') + f(m).replace(/^[+−]/, '') + ' trong ' + n + ' phiên', viz: col(up.slice(0, Math.ceil(q / 2)).concat(dn.slice(0, Math.floor(q / 2)))) };
+      return { v: esc(m.sector), text: true, cls: dir(m.net), sub: (up[0] ? 'hút ' : 'mất ') + f(m).replace(/^[+−]/, '') + ' trong ' + n + ' phiên', viz: col(up.slice(1, 1 + Math.ceil(q / 2)).concat(dn.slice(0, Math.floor(q / 2)))) };
     });
     add('vong-quay', 'dong-tien', 'Vòng quay vốn hóa', ['s', 's'], 'ov-turn', 800, function () {
       const d = S.turn && S.turn.daily, s = d && VST.turnover.summary(d, VST.turnover.buckets(d, '20d'));
@@ -185,13 +185,14 @@
       if (!S.news) return null;
       if (!S.news.length) return { none: true, sub: 'Chưa có tin mới' };
       const n = { s: 0, w: 2, l: 5 }[size];
-      return n ? { v: '', wide: true, text: true, list: true, viz: '<ul class="tz-news">' + S.news.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b><span>' + esc(x.source || '') + ' · ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>' }
+      return n ? { v: '', wide: true, text: true, list: true, viz: '<ul class="tz-news">' + S.news.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>' }
         : { v: String(S.news.length), sub: 'tin gần đây' };
     });
     add('lanh-dao', 'tin-tuc', 'Lãnh đạo mua bán', ['w', 'w'], 'ov-ins', 1000, function (size) {
       const k = K.insider, l = k && k.rows;
       if (!l) return null;
-      return { v: num(l.length), sub: 'công bố trong ' + k.p.days + ' ngày', viz: rows(l.slice(0, z(size, 3, 6)).map((o) => [o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
+      const deal = l.filter((o) => o.side && (o.did || o.reg || o.nb || o.ns)); // công bố đã rõ mua hay bán bao nhiêu
+      return { v: num(l.length), sub: 'công bố trong ' + k.p.days + ' ngày', viz: rows((deal.length ? deal : l).slice(0, z(size, 3, 6)).map((o) => [o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     });
     return T;
   }
