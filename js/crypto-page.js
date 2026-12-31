@@ -1239,7 +1239,7 @@ VST.auth.guard().then(function (ctx) {
     const to = (u) => { const x = cr.convert(n, unit, u, prices); return x == null ? null : u === 'USD' ? cr.fmtUsd(x) : u === 'VND' ? cr.fmtVnd(x) : cr.fmtQty(x) + ' ' + u; };
     const out = [row.symbol, 'VND', 'USD'].filter((u) => u !== unit).map((u) => [u, to(u)]).filter((x) => x[1]);
     if (!out.length) return null;
-    return { from: cr.fmtQty(n) + ' ' + unit, to: out[0][1], list: out.slice(1).map((x) => ['Bằng ' + x[0], x[1]]).concat(vnd ? [['1 USD', cr.fmtVnd(vnd)]] : []) };
+    return { from: cr.fmtQty(n) + ' ' + unit, to: out[0][1], list: out.slice(1).map((x) => [x[0], x[1]]).concat(vnd ? [['1 USD', cr.fmtVnd(vnd)]] : []) };
   }
   if (VST.Wall && VST.cryptoTiles) {
     wall = new VST.Wall({

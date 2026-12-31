@@ -22,6 +22,12 @@ window.VST = window.VST || {};
 
   // ---------- Bố cục (thuần) ----------
   // tiles: [{ id, group, size: [máy tính, điện thoại] }], groups: [{ id }]
+  /** Số dài thì chữ nhỏ lại cho vừa ô: 'long', rất dài thì 'long xl'. Đơn vị viết nhỏ hơn nên tính 0,55. */
+  function longOf(f) {
+    const n = String(f.v).replace(/<[^>]*>/g, '').length, all = n + String(f.unit || '').length * 0.55;
+    return f.text ? (n > 12 ? ' long' : '') : n > 12 ? ' long xl' : n > 8 || all > 9.5 ? ' long' : '';
+  }
+
   function base(tiles, groups, phone) {
     const size = {};
     tiles.forEach((t) => { size[t.id] = t.size[phone ? 1 : 0]; });
@@ -317,7 +323,7 @@ window.VST = window.VST || {};
       if (t.acts) t.acts.forEach((a, i) => { if (a.show) e.querySelector('[data-act="' + i + '"]').hidden = !a.show(); });
       const html = '<p class="tw-t">' + (f.title || esc(t.title)) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
         : f.none ? '<p class="tw-v none">–</p><p class="tw-s">' + esc(f.sub) + '</p>'
-          : '<p class="tw-v' + (f.text ? ' txt' : '') + (String(f.v).replace(/<[^>]*>/g, '').length > (f.text ? 12 : 8) ? ' long' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
+          : '<p class="tw-v' + (f.text ? ' txt' : '') + longOf(f) + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
             (f.foot && (z === 's' || z === 'w') ? '<div class="tw-b">' + f.foot + '</div>' : '') +
             (f.viz && z !== 's' && !on ? '<div class="tw-z">' + f.viz + '</div>' : '') +
             (f.meter != null && (z === 's' || (z === 'w' && !f.foot)) ? '<i class="tw-m" style="--p:' + Math.max(0, Math.min(100, f.meter)).toFixed(1) + '%"></i>' : ''));
