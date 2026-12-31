@@ -89,14 +89,14 @@
     }, k.err('screener'));
 
     // ---------- Tin tức, lịch, cảnh báo ----------
-    add('tin', 'tin-tuc', 'Tin chứng khoán Mỹ', ['l', 'l'], 'usp-news', (z) => H.newsFace(S.newsAll.length ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), k.err('news'));
-    add('theo-doi', 'tin-tuc', 'Danh mục theo dõi', ['w', 'w'], 'usp-watch', function (z) {
+    add('theo-doi', 'tin-tuc', 'Danh mục theo dõi', ['l', 'w'], 'usp-watch', function (z) {
       if (!S.watch.length) return { v: 'Trống', text: true, sub: 'mở một mã rồi bấm Theo dõi' };
       const l = S.watch.map((s) => ({ s: f.shown(s), q: c.change(s) })).filter((x) => x.q);
       if (!l.length) return null;
       const up = l.filter((x) => x.q.pct > 0).length, dn = l.filter((x) => x.q.pct < 0).length, it = rows(l.map((x) => [x.s + '  ' + f.price(x.q.price), f.pct(x.q.pct), sg(x.q.pct)]));
       return { v: '<i class="up">▲' + up + '</i> <i class="down">▼' + dn + '</i>', sub: 'trong ' + S.watch.length + ' mã đang theo dõi', tone: up >= dn ? 'up' : 'down', viz: it, foot: z === 's' ? it : '' };
     }, k.err('quotes'));
+    add('tin', 'tin-tuc', 'Tin chứng khoán Mỹ', ['w', 'l'], 'usp-news', (z) => H.newsFace(S.newsAll.length ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), k.err('news'));
     add('lich-bao-cao', 'tin-tuc', 'Lịch báo cáo lợi nhuận', ['s', 's'], 'usp-cal', () => ({ v: '2 tuần tới', text: true, sub: 'bấm để xem công ty nào sắp công bố' })); // khung nhúng của trang ngoài, không đọc được số
     add('canh-bao', 'tin-tuc', 'Cảnh báo giá', ['s', 's'], 'usp-al-list', function (z) {
       const l = c.alerts();
@@ -117,8 +117,8 @@
       const q = c.symQuote(), a = c.asset(S.sym), title = '<b class="tw-sym">' + esc(f.shown(S.sym)) + '</b> ' + esc(a ? a.name : '');
       if (!q) return S.symErr ? { none: true, title: title, sub: 'Chưa có số', tip: S.symErr } : { wait: true, title: title };
       const cls = sg(q.pct), t = S.quotes[S.sym], chg = t && t.prev ? q.price - t.prev : null, s = stats(), r = c.row(S.sym);
-      const list = [['1 tháng', s && f.pct(s.m1, 1), sg(s && s.m1)], ['Đầu năm', s && f.pct(s.ytd, 1), sg(s && s.ytd)], ['1 năm', s && f.pct(s.y1, 1), sg(s && s.y1)], ['Đỉnh 1N', s && f.price(s.hi)], ['Đáy 1N', s && f.price(s.lo)], r && r.mcap ? ['Vốn hóa', f.usd(r.mcap)] : null];
-      return { title: title, v: f.price(q.price), cls: cls, unit: z === 's' ? '' : '<i class="' + cls + '">' + (chg != null && z === 'l' ? (chg > 0 ? '+' : '') + f.price(chg) + ' (' + f.pct(q.pct) + ')' : f.pct(q.pct)) + '</i>',
+      const list = [['1 tháng', s && f.pct(s.m1, 1), sg(s && s.m1)], z === 'l' ? ['3 tháng', s && f.pct(s.m3, 1), sg(s && s.m3)] : null, ['Đầu năm', s && f.pct(s.ytd, 1), sg(s && s.ytd)], ['1 năm', s && f.pct(s.y1, 1), sg(s && s.y1)], ['Đỉnh 1N', s && f.price(s.hi)], ['Đáy 1N', s && f.price(s.lo)], z === 'l' && t && t.prev ? ['Đóng trước', f.price(t.prev)] : null, r && r.mcap ? ['Vốn hóa', f.usd(r.mcap)] : null, z === 'l' && s && s.avgValue && r ? ['GTGD TB', f.usd(s.avgValue)] : null];
+      return { title: title, v: f.price(q.price), cls: cls, unit: z === 's' ? '' : '<i class="' + cls + '">' + (chg != null && z === 'l' ? (chg > 0 ? '+' : '') + nf(chg, 2) + ' (' + f.pct(q.pct) + ')' : f.pct(q.pct)) + '</i>',
         sub: z === 's' ? '<b class="' + cls + '">' + f.pct(q.pct) + '</b>' : esc(c.kindText(S.sym)), viz: (z === 'l' ? '<div class="tz-stack">' : '') + k.dl(list) + (z === 'l' ? (s && s.pos != null ? '<div class="tz-band" title="Giá đang ở đâu giữa đáy và đỉnh một năm" style="--p:' + (s.pos * 100).toFixed(1) + '%"><i></i></div>' : '') + '</div>' : '') };
     }, null, { acts: [press('usp-s-chart', 'Đồ thị kỹ thuật', 'Mở Đồ thị kỹ thuật của mã này'), press('usp-s-report', 'Báo cáo 1 trang', 'Báo cáo tóm tắt mã này trong một trang'), press('usp-s-alert', 'Đặt cảnh báo', 'Báo khi giá chạm mức bạn đặt')] });
     add('gia', 'ky-thuat', 'Diễn biến giá', ['l', 'w'], 'usp-s-chartbody', function (z) {
@@ -173,7 +173,11 @@
       return i >= 0 ? { v: 'Thứ ' + (by.findIndex((x) => x.s === S.sym) + 1) + '/' + by.length, text: true, sub: 'mức tăng hôm nay trong nhóm vốn hóa lớn cùng ngành', viz: rows(o.map(it)), foot: z === 's' ? rows(o.slice(0, 5).map(it)) : '' }
         : { v: '<i class="up">▲' + up + '</i> <i class="down">▼' + o.filter((x) => x.pct < 0).length + '</i>', sub: 'trong ' + o.length + ' mã cùng loại', viz: rows(o.map(it)), foot: z === 's' ? rows(o.slice(0, 5).map(it)) : '' };
     }, k.err('screener'));
-    add('tin-ma', 'tin-tuc', 'Tin liên quan', ['l', 'w'], 'usp-s-news', (z) => H.newsFace(S.newsAll.length ? S.symNews : null, z, 'Chưa có tin nhắc tới mã này trong 7 ngày'), k.err('news'));
+    add('tin-ma', 'tin-tuc', 'Tin liên quan', ['l', 'w'], 'usp-s-news', (z) => { // mã ít được báo Việt Nam nhắc tới: nói rõ rồi hiện tin chung của thị trường Mỹ
+      if (!S.newsAll.length || !S.symNews) return null;
+      const all = S.symNews.length ? [] : c.news(), n = H.newsFace(S.symNews.length ? S.symNews : all, z, 'Chưa có tin nhắc tới mã này trong 7 ngày');
+      return !all.length ? n : z === 's' ? { none: true, sub: 'Chưa có tin' } : Object.assign(n, { sub: 'Chưa có tin nhắc tới mã này, dưới đây là tin chung' });
+    }, k.err('news'));
     return k.T;
   }
 

@@ -1080,7 +1080,7 @@ VST.auth.guard().then(function () {
       alerts: () => alerts.list.filter((a) => !a.firedAt).map((a) => { const op = pa.op(a.op); return [shown(a.symbol) + ' ' + op.label.replace(' (%)', ''), op.unit === 'pct' ? num(a.value, 2) + '%' : price(a.value) + ' $']; }),
     };
     const phone = () => matchMedia('(max-width: 699px)').matches, around = () => [document.querySelector('.usp-hero')];
-    wall = new VST.Wall({ root: $('usp-wall'), prefKey: 'vst.us.wall.v1', groups: VST.usTiles.GROUPS, phone: phone, around: around, even: true, tiles: VST.usTiles.build(o) });
+    wall = new VST.Wall({ root: $('usp-wall'), prefKey: 'vst.us.wall.v1', groups: VST.usTiles.GROUPS, onOpen: (id) => { if (id === 'lich-bao-cao' && fund) fund.cal(); }, phone: phone, around: around, even: true, tiles: VST.usTiles.build(o) });
     symWall = new VST.Wall({ root: $('usp-s-wall'), prefKey: 'vst.us.symwall.v1', groups: VST.usTiles.SYM_GROUPS, phone: phone, around: around, even: true, tiles: VST.usTiles.symbol(o) });
   }
 });

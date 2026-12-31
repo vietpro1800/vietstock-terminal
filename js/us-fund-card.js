@@ -105,6 +105,7 @@ window.VST = window.VST || {};
     let sig = '';
     return {
       state: st,
+      cal: () => { if (o.cal) { st.near.cal = true; drawCal(); } }, // ô Lịch báo cáo vừa mở: nạp khung nhúng
       symbol: (s) => { st.sym = s || null; st.data = {}; st.err = {}; sig = ''; SYM.forEach((k) => { if (!o[k]) return; o[k].tile.hidden = !s; if (s) { draw(k); load(k); } }); },
       refresh: () => { if (!st.data.fin) return; const q = quote(), k = (q.price ? q.price.toPrecision(3) : '') + '|' + (q.cap ? q.cap.toPrecision(3) : ''); if (k === sig) return; sig = k; draw('fin'); }, // chỉ vẽ lại khi giá / vốn hóa đổi đáng kể
     };
