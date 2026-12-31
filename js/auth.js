@@ -212,7 +212,7 @@ window.VST = window.VST || {};
     return m ? Number(m[1]) : 0;
   }
 
-  // Alt + Shift + 1…4 → thị trường thứ n (Thị Trường Việt Nam, Forex & Vàng, Crypto, Thị Trường Mỹ). Trả 0 nếu không phải.
+  // Alt + Shift + 1…4 → thị trường thứ n (CK Việt Nam, Vàng Forex, Coin, CK Mỹ). Trả 0 nếu không phải.
   function marketKey(e) {
     if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return 0;
     const m = /^Digit([1-4])$/.exec(e.code || '');
@@ -366,13 +366,14 @@ window.VST = window.VST || {};
     cr: '<svg class="mkt-ico" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#f7931a"/><path d="M12.6 8.6v14.8M15.8 7.2v2M15.8 22.8v2M12.6 9.2h5.2c2 0 3.4 1.2 3.4 3s-1.4 3-3.4 3h-5.2 5.8c2.2 0 3.8 1.4 3.8 3.4s-1.6 3.4-3.8 3.4h-5.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     us: '<svg class="mkt-ico" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><defs><clipPath id="mkt-us-c"><circle cx="16" cy="16" r="16"/></clipPath></defs><g clip-path="url(#mkt-us-c)"><rect width="32" height="32" fill="#fff"/><path d="M0 1.2h32M0 6.1h32M0 11h32M0 15.9h32M0 20.8h32M0 25.7h32M0 30.6h32" stroke="#b22234" stroke-width="2.45"/><rect width="16" height="17.2" fill="#3c3b6e"/><path d="M3.2 3.4h.01M8 3.4h.01M12.8 3.4h.01M5.6 7h.01M10.4 7h.01M3.2 10.6h.01M8 10.6h.01M12.8 10.6h.01M5.6 14.2h.01M10.4 14.2h.01" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g></svg>',
   };
+  // label: tên trên nút chọn thị trường và mọi chỗ của khung nhắc tới thị trường; short: tên trên nút ở điện thoại hẹp (< 420px).
   const MARKETS = [
-    { id: 'vn', label: 'Thị Trường Việt Nam', short: 'Thị Trường Việt Nam', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
-    { id: 'fx', label: 'Forex & Vàng', short: 'Forex', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
+    { id: 'vn', label: 'CK Việt Nam', short: 'CK VN', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
+    { id: 'fx', label: 'Vàng, Forex', short: 'Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
       order: ['forex', 'dashboard', 'fx-quant', 'fx-patterns', 'fx-lab', 'reader', 'macro'] },
-    { id: 'cr', label: 'Crypto', short: 'Crypto', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',
+    { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',
       order: ['crypto', 'dashboard', 'cr-quant', 'cr-patterns', 'cr-lab', 'reader'] },
-    { id: 'us', label: 'Thị Trường Mỹ', short: 'Thị Trường Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-quant'], chart: 'SPX',
+    { id: 'us', label: 'CK Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-quant'], chart: 'SPX',
       order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-quant', 'us-patterns', 'us-lab', 'us-paper'] },
   ];
 
