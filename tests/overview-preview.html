@@ -27,7 +27,7 @@
         window.__jarvis = S.client(rows, notes); }
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
-      let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
+      let html = await (await fetch('../' + (qs.get('page') || (qs.get('next') ? 'tests/next/overview-next' : 'overview')) + '.html', { cache: 'no-store' })).text();
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))

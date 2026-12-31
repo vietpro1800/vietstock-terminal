@@ -3,6 +3,8 @@
 //   const sheet = VST.reportSheet({ techOnly }) → tự dựng khung #pr-report ở cuối trang (kiểu .pr-report trong css/style.css); techOnly: ẩn ô chọn loại báo cáo.
 //   token = sheet.start(tên, câu đang tải) → sheet.ready(báo cáo của VST.techReport.analyze) | sheet.failed(lỗi); sheet.alive(token) = lượt này còn là lượt mới nhất.
 //   sheet.openIndex({ symbol, name }, { load, foreign }): báo cáo chỉ số, chỉ dùng giá và số liệu toàn thị trường; load() → { bars: nến ngày của chỉ số, index: nến VN-Index để so }, foreign = VST.ForeignSource.
+//   sheet.openStock({ symbol, name, exchange }, { load, foreign, vals, company }): báo cáo kỹ thuật của một cổ phiếu bất kỳ, không cần có trong bảng xếp hạng. vals = VST.FundamentalSource (P/E, P/B, ROE có sẵn trên web),
+//     company = số liệu FiinPro của mã hoặc Promise của nó (trang gọi tự lo quyền xem), null thì báo cáo dùng số có sẵn trên web. Cần thêm js/powerrank-any.js.
 //   VST.reportSheet.within, .printHere, .fileDate: hàm nhỏ dùng chung.
 window.VST = window.VST || {};
 
@@ -253,7 +255,21 @@ window.VST = window.VST || {};
       }
     }
 
-    return { start: start, alive: alive, ready: ready, failed: failed, close: close, isOpen: () => !box.hidden, openIndex: openIndex };
+    async function openStock(s, src) {
+      const sym = s.symbol, t = start(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
+      try {
+        const [pair, fr, val, ratio, company] = await Promise.all([src.load(), within(src.foreign.getHistory(sym, cfg.foreignSessions)), within(src.vals.getValuation(sym)), within(src.vals.getRatios(sym)), within(Promise.resolve(src.company))]);
+        if (!alive(t)) return;
+        const bars = pair.bars;
+        ready(VST.techReport.analyze(bars, { symbol: sym, code: sym, isIndex: false, name: s.name || (company && company.name) || '', exchange: s.exchange || (company && company.exchange) || '',
+          index: pair.index, company: company || null, brand: cfg.brand, cfg: cfg, foreign: fr && fr.rows, foreignSource: fr && fr.source, market: null,
+          fund: bars.length ? VST.prAny.fund(val, ratio, bars[bars.length - 1].close) : null }));
+      } catch (err) {
+        if (alive(t)) failed(err);
+      }
+    }
+
+    return { start: start, alive: alive, ready: ready, failed: failed, close: close, isOpen: () => !box.hidden, openIndex: openIndex, openStock: openStock };
   };
   VST.reportSheet.within = within;
   VST.reportSheet.printHere = printHere;
