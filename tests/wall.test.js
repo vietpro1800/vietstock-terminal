@@ -133,10 +133,10 @@ const ST = VST.symbolTiles.build({ $, view: sym, cw, insider: { rows: null }, sn
 $('ov-s-cw').hidden = true;
 const SW = new VST.Wall({ root: $('ov-s-wall'), groups: VST.symbolTiles.GROUPS, tiles: ST, prefKey: 'k2', phone: () => false });
 const st = (id) => $('ov-s-wall').querySelector('.tw-tile[data-id="' + id + '"]'), sx = (id) => st(id).querySelector('.tw-face').textContent;
-test('mọi thẻ của trang từng mã đều thành ô, trừ thẻ Giá ở đầu trang', () => {
-  const l = D.document.querySelectorAll('#ov-sym section').filter((e) => e.classList.contains('ov-tile') && !e.classList.contains('ov-s-head'));
-  eq(l.length, 18); l.forEach((s) => assert(s.closest('.tw-tile') && s.closest('.tw-tile').dataset.id === s.dataset.tile, s.className));
-  eq(new Set(ST.map((t) => t.id)).size, 18); assert(!ST.some((t) => tiles.some((x) => x.id === t.id)), 'id ô hai trang không trùng');
+test('mọi thẻ của trang từng mã đều thành ô, kể cả thẻ Giá (đứng đầu, kéo và đổi cỡ như ô khác)', () => {
+  const l = D.document.querySelectorAll('#ov-sym section').filter((e) => e.classList.contains('ov-tile'));
+  eq(l.length, 19); eq(SW.layout.groups[1][1][0], 'gia-ma'); assert(!/ov-s-head|Báo cáo 1 trang/.test(fs.readFileSync(path.join(root, 'js/overview-page.js'), 'utf8') + $('ov-sym').querySelector('.ov-s-actions').textContent)); l.forEach((s) => assert(s.closest('.tw-tile') && s.closest('.tw-tile').dataset.id === s.dataset.tile, s.className));
+  eq(new Set(ST.map((t) => t.id)).size, 19); assert(!ST.some((t) => tiles.some((x) => x.id === t.id)), 'id ô hai trang không trùng');
 });
 test('từng mã: chưa có số thì không tự đặt số; có số thì đúng số', () => {
   sym.symbol = 'HPG'; SW.sync();
@@ -155,13 +155,26 @@ test('từng mã: chưa có số thì không tự đặt số; có số thì đ�
   sn.res.forSymbol = 'VCB'; SW.refresh(); assert(!sx('bong-tuyet').includes('18'), 'số của mã cũ không được ở lại');
   ST.forEach((t) => ['s', 'w', 'l'].forEach((z) => t.face(z)));
 });
+test('ô giá: giá, mức giá trong phiên và ba nút trên ô; nút chạy việc của nó, không mở ô; bố cục đã lưu thì ô giá chen vào đầu nhóm, ô khác giữ chỗ', () => {
+  sym.stats = [['Tham chiếu', '23,98', 'ref'], ['Trần', '25,65', 'ceil'], ['Sàn', '22,35', 'floor'], ['Mở cửa', '24,00', 'up'], ['Cao', '24,10', 'up'], ['Thấp', '23,90', 'down']]; sym.vol = { vol: 2.34e7, ratio: 0.82 };
+  $('ov-s-info').textContent = 'Hòa Phát · HOSE'; SW.refresh(['gia-ma']);
+  const e = st('gia-ma'); assert(/^HPG Hòa Phát · HOSE23,99\+0,01/.test(sx('gia-ma')), sx('gia-ma'));
+  ['KL 23,40 tr, bằng 0,82 lần', 'TC23,98', 'Trần25,65', 'Sàn22,35', 'Mở24,00', 'Cao24,10', 'Thấp23,90'].forEach((x) => assert(sx('gia-ma').includes(x), x));
+  eq(e.querySelectorAll('.tw-acts button').map((b) => b.textContent), ['Đồ thị kỹ thuật', '▶ Bản tin', 'Báo cáo kỹ thuật']);
+  const hit = []; ['ov-s-chart-link', 'ov-s-motion', 'ov-s-report'].forEach((id) => { $(id).hidden = false; $(id).addEventListener('click', () => hit.push(id)); });
+  SW.refresh(['gia-ma']); e.querySelectorAll('.tw-acts button').forEach((b) => b.click()); eq(hit, ['ov-s-chart-link', 'ov-s-motion', 'ov-s-report']); eq(SW.current, null);
+  $('ov-s-motion').hidden = true; SW.refresh(['gia-ma']); eq(e.querySelectorAll('.tw-acts button').map((b) => b.hidden), [false, true, false]);
+  const old = L.base(ST.filter((t) => t.id !== 'gia-ma'), VST.symbolTiles.GROUPS, false), saved = L.nextSize(L.pin(L.move(old, 'tin-hieu', 'ky-thuat', 'gia'), 'so-lenh'), 'gia'), now = L.clean(saved, ST, VST.symbolTiles.GROUPS, false);
+  eq(now.groups[0], ['pin', ['so-lenh']]); eq(now.groups[1][1], ['gia-ma'].concat(saved.groups[1][1])); eq(now.size.gia, saved.size.gia); eq(now.size['gia-ma'], 'l');
+  sym.stats = null; SW.refresh(['gia-ma']); assert(!/\d/.test(sx('gia-ma')) && sx('gia-ma').includes('Chưa có số'), sx('gia-ma'));
+});
 test('từng mã: thẻ không áp dụng thì ẩn ô, ô đang mở bị ẩn thì tự thu', () => {
   eq(st('chung-quyen').hidden, true); $('ov-s-cw').hidden = false; SW.sync(); eq(st('chung-quyen').hidden, false);
   SW.open('chi-so'); eq(SW.current, 'chi-so'); sym.k = 'index'; SW.sync(); eq(SW.current, null);
   eq(['chi-so', 'so-lenh', 'dinh-gia-ma', 'gia', 'tin-ma'].map((id) => st(id).hidden), [true, true, true, false, false]);
 });
 test('một ô mở: các ô còn lại chảy theo hàng ngang quanh nó, không chồng nhau, không để chỗ trống, ở cả hai trang và mọi cỡ màn', () => {
-  const pages = [[tiles, T.GROUPS], [ST, VST.symbolTiles.GROUPS], [ST.filter((t) => ['gia', 'hieu-suat', 'bien-do', 'so-hai-ma', 'hoi-chan', 'mau-hinh', 'tin-hieu', 'dong-tien-ma', 'dinh-gia-ma', 'tin-ma'].includes(t.id)), VST.symbolTiles.GROUPS]];
+  const pages = [[tiles, T.GROUPS], [ST, VST.symbolTiles.GROUPS], [ST.filter((t) => ['gia-ma', 'gia', 'hieu-suat', 'bien-do', 'so-hai-ma', 'hoi-chan', 'mau-hinh', 'tin-hieu', 'dong-tien-ma', 'dinh-gia-ma', 'tin-ma'].includes(t.id)), VST.symbolTiles.GROUPS]];
   pages.forEach((pg) => [8, 4, 2].forEach((cols) => [1, 2, 3, 4, 5, 6, 7].forEach((h) => {
     const l = L.base(pg[0], pg[1], cols === 2), half = (g) => (cols > 4 && g !== 'pin' ? pg[1].find((x) => x.id === g).col : null), rest = L.rest(l, cols, half, () => true), n = cols > 2 ? cols / 2 : 2;
     eq(rest.length, pg[0].length);

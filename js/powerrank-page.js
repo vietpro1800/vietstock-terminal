@@ -1104,29 +1104,10 @@ VST.auth.guard().then(function (ctx) {
 
   // Báo cáo kỹ thuật của mã không cần xếp hạng: mã chưa có trong file, mã chưa chấm (chứng khoán, bảo hiểm), chỉ số. Giá, khối ngoại, P/E, P/B
   // lấy từ nguồn chung của web; mã có trong file FiinPro thì phần cơ bản dùng số của file.
-  async function openTechReport(sym) {
-    const ix = indexOf(sym), within = VST.reportSheet.within;
-    if (ix) { sheet.openIndex(ix, { load: () => loadBars(sym), foreign: foreignSource }); return; }
-    const token = sheet.start(sym, 'Đang tải dữ liệu giá ' + sym + ' và VN-Index…');
-    const info = VST.universe ? VST.universe.info[sym] : null, company = companyOf(sym);
-    try {
-      const [pair, fr, val, ratio] = await Promise.all([
-        loadBars(sym),
-        within(foreignSource.getHistory(sym, cfg.report.foreignSessions)),
-        within(fundSource.getValuation(sym)),
-        within(fundSource.getRatios(sym)),
-      ]);
-      if (!sheet.alive(token)) return;
-      const bars = pair.bars;
-      sheet.ready(VST.techReport.analyze(bars, {
-        symbol: sym, code: sym, isIndex: false, name: (VST.companyNames && VST.companyNames.get(sym)) || (company && company.name) || '',
-        exchange: info ? VST.exchanges.NAMES[info.exchange] : (company && company.exchange) || '',
-        index: pair.index, company: company, brand: cfg.report.brand, cfg: cfg.report,
-        foreign: fr && fr.rows, foreignSource: fr && fr.source, market: null, fund: bars.length ? VST.prAny.fund(val, ratio, bars[bars.length - 1].close) : null,
-      }));
-    } catch (err) {
-      if (sheet.alive(token)) sheet.failed(err);
-    }
+  function openTechReport(sym) {
+    const ix = indexOf(sym), info = VST.universe ? VST.universe.info[sym] : null, src = { load: () => loadBars(sym), foreign: foreignSource, vals: fundSource, company: companyOf(sym) };
+    if (ix) { sheet.openIndex(ix, src); return; }
+    sheet.openStock({ symbol: sym, name: (VST.companyNames && VST.companyNames.get(sym)) || '', exchange: info ? VST.exchanges.NAMES[info.exchange] : '' }, src);
   }
 
   // ---------- Hồ sơ doanh nghiệp (js/powerrank-profile.js) ----------
