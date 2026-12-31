@@ -94,6 +94,7 @@
 .tz-rows b { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tz-two { height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tz-two li { gap: 4px; } .tz-two span { text-overflow: clip; }
+@media (max-width: 699px) { .has-wall .tz-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 0; } } /* tên coin, mã Mỹ dài hơn mã Việt Nam: điện thoại xếp hai danh sách trên dưới */
 .tz-split { font-size: var(--fs-xs); color: var(--text-dim); }
 .tz-split + .tz-split { margin-top: 7px; }
 .tz-split .ov-breadth-bar { height: 7px; margin-top: 3px; gap: 1px; }
