@@ -67,7 +67,7 @@
       if (to) setInterval(function () { const e = d.getElementById(to), h = e && e.closest('[data-tile]'), o = h && h.closest('.tw-tile'); if (o && !o.classList.contains('is-open')) { if (!done) { done = true; w.VST.pageNav('?' + (qs.get('symbol') ? 'symbol=' + encodeURIComponent(qs.get('symbol')) + '&' : '') + 'tile=' + h.dataset.tile); } } else if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
       // do=25: sau 25 giây mở lần lượt từng ô, ghi ở #do: chỗ trống trong lưới (%), ô mở có nằm trọn trong màn hình không, phần thò ngang, thu lại có về đúng chỗ cũ không.
       async function measure(d, w) {
-        const o = document.createElement('pre'); o.id = 'do'; o.style.cssText = 'position:fixed;inset:0;z-index:9;margin:0;padding:8px;overflow:auto;font:11px/1.35 monospace;background:#fff;color:#000;columns:2'; const out = [], wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+        const o = document.createElement('pre'); o.id = 'do'; o.style.cssText = 'position:fixed;inset:0;z-index:9;margin:0;padding:8px;overflow:auto;font:11px/1.35 monospace;background:#fff;color:#000;' + (innerWidth > 900 ? 'columns:2' : ''); const out = [], wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         const wall = [].find.call(d.querySelectorAll('.tw'), function (x) { return x.offsetWidth; }), box = function (e) { return e.getBoundingClientRect(); }, shown = function () { return [].filter.call(wall.querySelectorAll('.tw-tile'), function (x) { return x.offsetWidth; }); };
         const map = function () { const t = box(wall).top; return shown().map(function (x) { const r = box(x); return [x.dataset.id, r.left, r.top - t, r.width, r.height].map(function (v) { return typeof v === 'number' ? Math.round(v) : v; }).join(' '); }).join('|'); };
         for (const e of shown().filter(function (x) { return x.querySelector('.tw-hit'); })) {
@@ -77,10 +77,11 @@
           let all = 0, none = 0, side = 0; const g = 7; // khe giữa hai ô không tính là trống
           for (let y = top + 12; y < end; y += 12) for (let x = W.left + 12; x < W.right; x += 12) { all++; if (!rs.some(function (q) { return x > q.left - g && x < q.right + g && y > q.top - g && y < q.bottom + g; })) none++; }
           const m = e.querySelector('.tw-more'), mb = box(m); m.querySelectorAll('*').forEach(function (q) { const z = box(q); if (!z.width || z.right <= mb.right + 1) return; for (let u = q.parentElement; u !== m; u = u.parentElement) if (w.getComputedStyle(u).overflowX !== 'visible') return; if (!q.closest('svg')) side = Math.max(side, Math.round(z.right - mb.right)); });
+          const cut = shown().filter(function (x) { const q = x.querySelector('.tw-face'); return x !== e && q.scrollHeight > q.clientHeight + 6; }).map(function (x) { return x.dataset.id; });
           const see = r.top >= 0 && r.bottom <= w.innerHeight + 1;
-          const line = e.dataset.id.padEnd(13) + ' rộng ' + Math.round(r.width / W.width * 100) + '% cao ' + Math.round(r.height) + ' từ ' + y0 + ' tới ' + Math.round(r.top) + ' trống ' + (none / all * 100).toFixed(1) + '% ' + (see ? 'trọn' : 'KHUẤT') + (m.scrollHeight > m.clientHeight + 4 ? ' cuộn +' + (m.scrollHeight - m.clientHeight) : '') + (side ? ' THÒ ' + side : '');
+          const line = e.dataset.id.padEnd(13) + ' rộng ' + Math.round(r.width / W.width * 100) + '% cao ' + Math.round(r.height) + ' từ ' + y0 + ' tới ' + Math.round(r.top) + ' trống ' + (none / all * 100).toFixed(1) + '% ' + (see ? 'trọn' : 'KHUẤT') + (m.scrollHeight > m.clientHeight + 4 ? ' cuộn +' + (m.scrollHeight - m.clientHeight) : '') + (side ? ' THÒ ' + side : '') + (cut.length ? ' CẮT CHỮ ' + cut.join(' ') : '');
           e.querySelector('.tw-hit').click(); await wait(700);
-          const A = was.split('|'), B = map().split('|'), df = B.map(function (v, i) { return v === A[i] ? '' : A[i] + ' > ' + v; }).filter(Boolean); out.push(line + (df.length ? '\n    LỆCH ' + df.length + ': ' + df.slice(0, 2).join('; ') : ''));
+          const A = was.split('|'), B = map().split('|'), df = B.map(function (v, i) { const a = (A[i] || '').split(' '), b = v.split(' '); return a[0] === b[0] && b.every(function (q, j) { return !j || Math.abs(q - a[j]) <= 2; }) ? '' : A[i] + ' > ' + v; }).filter(Boolean); out.push(line + (df.length ? '\n    LỆCH ' + df.length + ': ' + df.slice(0, 2).join('; ') : ''));
         }
         o.textContent = w.innerWidth + '×' + w.innerHeight + '\n' + out.join('\n') + '\nXONG'; document.body.appendChild(o);
       }

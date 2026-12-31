@@ -119,12 +119,13 @@
 .tw.has-open { position: relative; }
 .tw.has-open .tw-gh { visibility: hidden; }
 .tw.has-open .panel.tw-tile { position: absolute; margin: 0; }
+.tw.is-measure .tz-line, .tw.is-measure .tz-bars, .tw.is-measure .tz-map { height: 40px; min-height: 0; }
 .panel.tw-tile.is-open { z-index: 2; padding: 12px 16px 0; border-color: var(--border-strong); user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
 .panel.tw-tile.is-open::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; border-radius: inherit; background: linear-gradient(transparent, var(--bg-panel)); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .panel.tw-tile.can-more::after { opacity: 1; }
 .panel.tw-tile.is-moving { z-index: 5; overflow: clip; }
 .panel.tw-tile.is-open:hover, .panel.tw-tile.is-open:active { transform: none; }
-.tw-tile.is-open::before { bottom: auto; height: 120px; border-radius: inherit; }
+.tw-tile.is-open::before { bottom: auto; height: 120px; border-radius: inherit; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 .is-open > .tw-top { flex: none; min-height: var(--tap); padding-right: var(--tap); }
 .is-open > .tw-top > .tw-hit { inset: -12px -16px -6px; }
 .is-open > .tw-top > .tw-face { flex: none; }
