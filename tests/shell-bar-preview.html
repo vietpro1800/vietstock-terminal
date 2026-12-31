@@ -28,7 +28,7 @@
           if (qs.get('density')) d.documentElement.dataset.density = qs.get('density');
           const it = d.querySelector('.shell-mkt-item[data-market="' + m + '"]'), btn = d.querySelector('.shell-mkt-cur');
           if (!it) { o.textContent = 'Chưa dựng được nút'; return; }
-          it.click(); if (qs.get('open')) btn.click();
+          const st = d.getElementById('shell-status'); it.click(); st.hidden = false; st.querySelector('.dot').className = 'dot ok'; d.getElementById('shell-status-text').textContent = 'Cập nhật lúc 09:30:15'; if (qs.get('open')) btn.click();
           setTimeout(function () {
             const box = function (e) { return e.getBoundingClientRect(); }, bar = d.querySelector('.shell-bar'), nav = d.querySelector('.shell-navwrap'), r = box(btn);
             const kids = [].filter.call(bar.children, function (e) { return e.offsetWidth; }), mid = kids.map(function (e) { const q = box(e); return q.top + q.height / 2; });
