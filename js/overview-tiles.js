@@ -48,12 +48,15 @@
   }
 
   // Mặt ô của thẻ Dải định giá (VST.PeBandsCard), dùng cho VN-Index và từng mã.
+  // Xếp loại theo độ lệch chuẩn (như thẻ mở ra). Trong khoảng ±1σ mà số hiện tại vẫn cách trung bình từ 10% thì nói đúng là thấp / cao hơn bao nhiêu, không gọi là "quanh mức".
   const VZ = { p2: ['rất đắt so với', 'down'], p1: ['đắt hơn', 'down'], m: ['quanh mức', 'ref'], n1: ['rẻ hơn', 'up'], n2: ['rất rẻ so với', 'up'] };
   function valuation(card, size) {
     const r = card && card.res, B = VST.peBands;
     if (!r || r.current == null) return null;
-    const zn = VZ[B.zone(r)] || null, m = B.metric(card.metric), sp = B.span(card.span), pts = B.downsample(r.points.filter((p) => p.mult > 0), 120);
-    return { v: num(r.current, 1), unit: ' ' + m.label, cls: '', tone: zn ? zn[1] : '', sub: zn ? '<b class="' + zn[1] + '">' + zn[0] + '</b> trung bình' + (size === 's' ? '' : ' ' + num(r.mean, 1) + (sp ? ' (' + esc(sp.title.toLowerCase()) + ')' : '')) : 'Chưa đủ lịch sử để so', viz: line(pts.map((p) => p.mult), 'acc') };
+    const zn = VZ[B.zone(r)] || null, m = B.metric(card.metric), sp = B.span(card.span), ok = r.points.filter((p) => p.mult > 0), pts = B.downsample(ok, 120), gap = r.mean > 0 ? r.current / r.mean - 1 : 0, far = zn && B.zone(r) === 'm' && Math.abs(gap) >= 0.1;
+    const all = ok.map((p) => p.mult).sort((a, b) => a - b), avg = 'trung bình' + (size === 's' ? '' : ' ' + num(r.mean, 1) + (sp ? ' (' + esc(sp.title.toLowerCase()) + ')' : ''));
+    return { v: num(r.current, 1), unit: ' ' + m.label, cls: '', tone: zn ? zn[1] : '', sub: zn ? far ? '<b class="ref">' + (gap < 0 ? 'thấp' : 'cao') + ' hơn ' + num(Math.abs(gap) * 100) + '%</b> so với ' + avg : '<b class="' + zn[1] + '">' + zn[0] + '</b> ' + avg : 'Chưa đủ lịch sử để so',
+      foot: zn ? rows([['Trung vị', num(all[all.length >> 1], 1)], ['Thấp nhất', num(all[0], 1)], ['Cao nhất', num(all[all.length - 1], 1)]]) : '', viz: line(pts.map((p) => p.mult), 'acc') };
   }
 
   function build(c) {
@@ -120,7 +123,7 @@
       if (!l || !(l.today > 0)) return null;
       const r = l.ratio, cls = r == null ? '' : r >= 1.2 ? 'up' : r <= 0.8 ? 'down' : 'ref';
       return { v: (l.approx ? '≈ ' : '') + num(l.today / 1e9), unit: ' tỷ', sub: r == null ? 'Giá trị khớp lệnh' : '<b class="' + cls + '">× ' + num(r, 2) + '</b> TB20' + (l.share < 1 ? ' cùng giờ' : ''), tone: cls,
-        viz: rows(c.hot(z(size, 3, 6)).map((x) => [x.symbol, x.pct == null ? '–' : pct(x.pct), dir(x.pct || 0)])) };
+        viz: rows(c.hot(10).map((x) => [x.symbol, x.pct == null ? '–' : pct(x.pct), dir(x.pct || 0)])) };
     });
     add('khoi-ngoai', 'dong-tien', 'Khối ngoại', ['w', 'w'], 'ov-foreign', function () {
       const f = (S.fRows || []).filter((r) => !r.missing), l = last(f);
@@ -132,7 +135,7 @@
       const t = S.impactTop;
       if (!t || !(t.up.length || t.down.length)) return null;
       const u = t.up[0], d = t.down[0], m = !d || (u && u.points >= -d.points) ? u : d;
-      const n = z(size, 3, 5), col = (l, cls) => rows(l.slice(0, n).map((x) => [x.symbol, signed(x.points, 2), cls]));
+      const n = 8, col = (l, cls) => rows(l.slice(0, n).map((x) => [x.symbol, signed(x.points, 2), cls]));
       return { v: esc(m.symbol) + ' ' + signed(m.points, 2), cls: dir(m.points), sub: 'điểm ' + (t.ix === 'VN30' ? 'VN30' : 'VN-Index') + (m === u ? ', kéo mạnh nhất' : ', đè mạnh nhất'), viz: '<div class="tz-two">' + col(t.up, 'up') + col(t.down, 'down') + '</div>' };
     });
     add('nganh', 'dong-tien', 'Dòng tiền theo ngành', ['w', 's'], 'ov-flow', function (size) {
@@ -150,8 +153,8 @@
       if (!d || !d.length) return null;
       const n = Math.min(k.k, d.length), t = VST.sectorFlow.table(VST.sectorFlow.matrix(d, VST.universe.info), n), up = t.filter((r) => r.net > 0), dn = t.filter((r) => r.net < 0).reverse(), m = up[0] || dn[0];
       if (!m) return null;
-      const f = (r) => ty(r.net * 1e6), q = z(size, 3, 5), col = (l) => rows(l.slice(0, q).map((r) => [r.sector, f(r), dir(r.net)]));
-      return { v: esc(m.sector), text: true, cls: dir(m.net), sub: (up[0] ? 'hút ' : 'mất ') + f(m).replace(/^[+−]/, '') + ' trong ' + n + ' phiên', viz: col(up.slice(1, 1 + Math.ceil(q / 2)).concat(dn.slice(0, Math.floor(q / 2)))) };
+      const f = (r) => ty(r.net * 1e6);
+      return { v: esc(m.sector), text: true, cls: dir(m.net), sub: (up[0] ? 'hút ' : 'mất ') + f(m).replace(/^[+−]/, '') + ' trong ' + n + ' phiên', viz: rows(t.filter((r) => r !== m && r.net).sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 10).map((r) => [r.sector, f(r), dir(r.net)])) };
     });
     add('vong-quay', 'dong-tien', 'Vòng quay vốn hóa', ['s', 's'], 'ov-turn', function () {
       const d = S.turn && S.turn.daily, s = d && VST.turnover.summary(d, VST.turnover.buckets(d, '20d'));
@@ -163,7 +166,7 @@
       if (!S.radarSyms.length) return null;
       const live = c.sess().live, n = S.feed.length;
       if (!live && !n) return { v: 'Nghỉ', text: true, sub: 'quét 9:00 đến 14:45', tone: '' };
-      return { v: String(n), sub: size === 's' ? 'sự kiện' : 'sự kiện, đang quét ' + S.radarSyms.length + ' mã', cls: '', viz: rows(S.feed.slice(0, z(size, 3, 6)).map((e) => [e.symbol, e.label])) };
+      return { v: String(n), sub: size === 's' ? 'sự kiện' : 'sự kiện, đang quét ' + S.radarSyms.length + ' mã', cls: '', viz: rows(S.feed.slice(0, 10).map((e) => [e.symbol, e.label])) };
     });
 
     // ---------- Định giá ----------
@@ -171,7 +174,7 @@
     add('rs', 'dinh-gia', 'Sức mạnh giá RS', ['w', 's'], 'ov-rsr', function (size) {
       const k = K.rs;
       if (!k || !k.res) return null;
-      const l = VST.rsRating.pick(k.res, { view: 'top', min: k.hasVal ? 5e9 : 0, max: z(size, 4, 7) });
+      const l = VST.rsRating.pick(k.res, { view: 'top', min: k.hasVal ? 5e9 : 0, max: 11 });
       if (!l.length) return null;
       return { v: esc(l[0].symbol) + ' ' + l[0].rs, sub: 'mạnh nhất' + (size === 's' ? '' : ', GTGD từ 5 tỷ'), viz: rows(l.slice(1).map((r) => [r.symbol, String(r.rs)])) };
     });
@@ -187,7 +190,7 @@
     add('tin', 'tin-tuc', 'Tin thị trường', ['l', 'l'], 'ov-news', function (size) {
       if (!S.news) return null;
       if (!S.news.length) return { none: true, sub: 'Chưa có tin mới' };
-      const n = { s: 0, w: 2, l: 5 }[size];
+      const n = { s: 0, w: 8, l: 14 }[size];
       return n ? { v: '', wide: true, text: true, list: true, viz: '<ul class="tz-news">' + S.news.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>' }
         : { v: String(S.news.length), sub: 'tin gần đây' };
     });
@@ -195,7 +198,7 @@
       const k = K.insider, l = k && k.rows;
       if (!l) return null;
       const deal = l.filter((o) => o.side && /\d/.test(VST.InsiderCard.what(o))); // công bố đã rõ mua hay bán bao nhiêu
-      return { v: num(l.length), sub: 'công bố trong ' + k.p.days + ' ngày', viz: rows((deal.length ? deal : l).slice(0, z(size, 3, 6)).map((o) => [o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
+      return { v: num(l.length), sub: 'công bố trong ' + k.p.days + ' ngày', viz: rows((deal.length ? deal : l).slice(0, 10).map((o) => [o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     });
     return T;
   }

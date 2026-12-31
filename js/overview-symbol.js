@@ -742,6 +742,7 @@ window.VST = window.VST || {};
         const ex = X ? X.of(sym, base, this.rt ? X.today() : X.dayOf(last.time)) : base; // sàn vào phiên đang hiện giá
         const lim = VST.priceboard.priceLimits(q.prev, ex);
         stats.push(['Trần', num(lim.ceil, 2), 'ceil'], ['Sàn', num(lim.floor, 2), 'floor']);
+        stats.lim = lim;
       }
       stats.push(['Mở cửa', num(last.open, 2), dirClass(last.open - q.prev)], ['Cao', num(last.high, 2), dirClass(last.high - q.prev)],
         ['Thấp', num(last.low, 2), dirClass(last.low - q.prev)]);

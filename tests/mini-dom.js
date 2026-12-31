@@ -6,7 +6,7 @@ module.exports = function (html) {
   const dec = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (x, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]);
   const enc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   class Node {
-    constructor(tag, text) { this.tag = tag; this.text = text; this.kids = []; this.attrs = {}; this.parentElement = null; this.ls = {}; this.scrollTop = 0; this.style = {}; this.open = false; }
+    constructor(tag, text) { this.tag = tag; this.text = text; this.kids = []; this.attrs = {}; this.parentElement = null; this.ls = {}; this.scrollTop = 0; this.style = Object.defineProperty({}, 'setProperty', { value(k, v) { this[k] = v; } }); this.open = false; }
     get tagName() { return this.tag.toUpperCase(); }
     get children() { return this.kids.filter((k) => k.tag); }
     get childNodes() { return this.kids; } get nodeType() { return this.tag ? 1 : 3; } get nodeValue() { return this.tag ? null : this.text; } get parentNode() { return this.parentElement; }

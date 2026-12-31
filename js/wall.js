@@ -3,13 +3,14 @@
 //   VST.wallLayout (hàm thuần, kiểm thử tests/wall.test.js): bố cục { groups: [[id nhóm, [id ô]]], size: { id: 's' | 'w' | 'l' } } — clean, move, pin, unpin, nextSize, flat, rest, flow, choose.
 //   VST.Wall (giao diện): new VST.Wall({ root, groups: [{ id, name, col }], tiles, prefKey, phone: () => bool, around: () => [phần tử ngoài lưới cần trượt theo khi trang cuộn], onOpen(id), onClose(id) })
 //     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run, show: () => bool }] }]
-//     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), meter (0–100), tone, title (HTML thay tên ô) }
+//     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), foot (HTML vài dòng số lấp phần trống dưới ô nhỏ và ô ngang), meter (0–100), tone, title (HTML thay tên ô) }
 //     refresh([id…]) vẽ lại mặt ô (bỏ trống = mọi ô), open(id), close(), current. Mỗi lúc chỉ một ô mở: bấm ô khác thì ô cũ tự thu lại.
 // Cỡ ô: s = 1 × 1, w = 2 × 1 (ngang), l = 2 × 2. Section chi tiết luôn nằm trong ô của nó (display: none khi chưa mở) nên thẻ vẫn tải và vẽ số như cũ.
 // Ô mở (.is-open): rộng nửa trang (điện thoại: hết bề ngang), cao vừa nội dung nhưng không quá màn hình đang xem, phần dài hơn cuộn trong ô.
 //   Lúc có ô mở, cả trang là một lưới chung (8 cột, máy tính bảng 4, điện thoại 2): các ô còn lại chảy từ trái sang phải rồi xuống dòng quanh ô mở, không theo nhóm nữa, tên nhóm tạm ẩn.
 //   choose() thử mọi hàng đặt ô mở, chọn chỗ ít trống nhất, gần chỗ cũ và nằm trong màn hình; chỗ hở còn lại thì nới ô bên cạnh cho kín. Thu lại thì bỏ hết, về đúng lưới theo nhóm.
 //   Nội dung thẻ đổi độ dài thì ResizeObserver xếp lại.
+// Máy tính: lưới ngắn hơn màn hình thì các hàng cao thêm cho tới sát đáy (css/wall.css, --rows = số hàng của nhóm). Danh sách trong ô (.tz-rows, .tz-news, .foot) tự hiện đủ số dòng vừa chiều cao, dòng không vừa thì ẩn cả dòng.
 // Hiệu ứng: ô lớn dần từ đúng khung cũ (clip-path), số chính bay lên thành tiêu đề, các ô khác trượt sang chỗ mới cùng lúc, đồ thị quét dần từ trái; đóng thì ngược lại. Máy bật "giảm chuyển động": đổi ngay.
 // Bố cục người dùng xếp (ghim, đổi chỗ, đổi cỡ) lưu localStorage prefKey, chỉ trên máy đó.
 window.VST = window.VST || {};
@@ -145,9 +146,11 @@ window.VST = window.VST || {};
     });
     return best;
   }
+  // Số hàng của một nhóm khi xếp các cỡ ô vào lưới n cột.
+  function rowsOf(sizes, n) { const b = board(n); sizes.forEach((z, i) => b.fit('t' + i, Math.min(W[z], n), H[z])); return b.m.length; }
   function flat(l) { return l.groups.reduce((a, g) => a.concat(g[1]), []); }
 
-  VST.wallLayout = { base: base, clean: clean, move: move, pin: pin, unpin: unpin, nextSize: nextSize, flat: flat, groupOf: groupOf, rest: rest, flow: flow, choose: choose, PIN: PIN, SIZES: SIZES };
+  VST.wallLayout = { base: base, clean: clean, move: move, pin: pin, unpin: unpin, nextSize: nextSize, flat: flat, groupOf: groupOf, rest: rest, flow: flow, choose: choose, rowsOf: rowsOf, PIN: PIN, SIZES: SIZES };
   if (typeof document === 'undefined') return;
 
   // ---------- Giao diện ----------
@@ -229,6 +232,7 @@ window.VST = window.VST || {};
         g[1].forEach((id) => { this.els[id].hidden = !this._shown(id); });
         const some = g[1].some((id) => !this.els[id].hidden);
         sec.hidden = !some && !this.editing;
+        sec.style.setProperty('--rows', L.rowsOf(g[1].filter((id) => !this.els[id].hidden).map((id) => this.layout.size[id]), g[0] === PIN ? 8 : 4) || 1);
         grid.dataset.hint = g[0] === PIN && this.editing && !g[1].length ? 'Kéo ô vào đây để ghim lên đầu trang' : '';
         sec.classList.toggle('is-first', first && some);
         if (some) first = false;
@@ -301,8 +305,9 @@ window.VST = window.VST || {};
       const html = '<p class="tw-t">' + (f.title || esc(t.title)) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
         : f.none ? '<p class="tw-v none">–</p><p class="tw-s">' + esc(f.sub) + '</p>'
           : '<p class="tw-v' + (f.text ? ' txt' : '') + (String(f.v).replace(/<[^>]*>/g, '').length > (f.text ? 12 : 8) ? ' long' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
+            (f.foot && (z === 's' || z === 'w') ? '<div class="tw-b">' + f.foot + '</div>' : '') +
             (f.viz && z !== 's' && !on ? '<div class="tw-z">' + f.viz + '</div>' : '') +
-            (f.meter != null && z === 's' ? '<i class="tw-m" style="--p:' + Math.max(0, Math.min(100, f.meter)).toFixed(1) + '%"></i>' : ''));
+            (f.meter != null && (z === 's' || (z === 'w' && !f.foot)) ? '<i class="tw-m" style="--p:' + Math.max(0, Math.min(100, f.meter)).toFixed(1) + '%"></i>' : ''));
       this.drawn[id] = z;
       if (this.html[id] === html) return;
       const old = this.val[id];
@@ -345,7 +350,7 @@ window.VST = window.VST || {};
       const grids = Array.prototype.filter.call(root.querySelectorAll('.tw-grid'), (g) => g.offsetHeight), box = root.getBoundingClientRect(), R = Math.min.apply(null, grids.map((g) => {
         const t = Array.prototype.find.call(g.children, (x) => x.offsetHeight > 0);
         return t ? (t.dataset.size === 'l' ? (t.offsetHeight - gap) / 2 : t.offsetHeight) : Infinity;
-      })), y0 = Math.min.apply(null, grids.map((g) => g.getBoundingClientRect().top)) - box.top, step = (box.width + gap) / cols;
+      }).concat(cols > 4 ? parseFloat((getComputedStyle(grids[0]).gridAutoRows || '').replace(/^[^\d]*/, '')) || Infinity : Infinity)), y0 = Math.min.apply(null, grids.map((g) => g.getBoundingClientRect().top)) - box.top, step = (box.width + gap) / cols;
       const side = {};
       this.o.groups.forEach((g) => { side[g.id] = cols > 4 ? g.col : null; });
       const list = L.rest(this.layout, cols, (g) => (g === PIN ? null : side[g]), (k) => !this.els[k].hidden), me = list.find((p) => p.id === id), others = list.filter((p) => p !== me);
@@ -374,6 +379,10 @@ window.VST = window.VST || {};
       root.classList.remove('is-measure');
       const sum = row.slice(f.r, end).reduce((q, v) => q + v, 0) + gap * (f.h - 1), more = Math.max(need, Math.min(max, sum)) - sum;
       for (let i = f.r; i < end; i++) row[i] += more / f.h;
+      // Máy tính: các hàng ngoài ô mở cao thêm cho lưới kín tới đáy màn hình như lúc chưa mở.
+      const host = root.closest('main'), left = cols > 4 ? vh - (host ? parseFloat(getComputedStyle(host).paddingBottom) || 0 : 0) - (box.top + window.scrollY) - y0 - row.reduce((q, v) => q + v + gap, -gap) : 0;
+      const rest = row.map((v, i) => i).filter((i) => i < f.r || i >= end), grow = rest.length ? rest : row.map((v, i) => i);
+      if (left > 0) grow.forEach((i) => { row[i] += left / grow.length; });
       const y = [0];
       row.forEach((v, i) => y.push(y[i] + v + gap));
       const put = (x, p) => Object.assign(x.style, { left: at(p.x, 0), top: y0 + y[p.y] + 'px', width: at(p.w, gap), height: y[p.y + p.h] - y[p.y] - gap + 'px' });
@@ -597,10 +606,10 @@ window.VST = window.VST || {};
       });
       root.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('tw-more')) this._more(); }, { capture: true, passive: true });
       ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { this.touched = true; }, { capture: true, passive: true }));
-      let w = window.innerWidth, late = 0;
+      let w = window.innerWidth, h = window.innerHeight, late = 0;
       window.addEventListener('resize', () => { // xoay máy, kéo cửa sổ: xếp lại ô đang mở
-        if (window.innerWidth === w) return;
-        w = window.innerWidth;
+        if (window.innerWidth === w && (w < 1000 || window.innerHeight === h)) return; // điện thoại: thanh địa chỉ ẩn / hiện thì thôi
+        w = window.innerWidth; h = window.innerHeight;
         clearTimeout(late);
         late = setTimeout(() => { if (this.current && root.offsetWidth) { this._stop(); this._lay(); } }, 120);
       });
