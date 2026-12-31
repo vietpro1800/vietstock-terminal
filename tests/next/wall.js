@@ -225,7 +225,7 @@ window.VST = window.VST || {};
       if (on && f.wide) f.v = f.sub = ''; // tin, bản tin: nội dung đã nằm ngay dưới
       const html = '<p class="tw-t">' + esc(t.title) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
         : f.none ? '<p class="tw-v none">–</p><p class="tw-s">' + esc(f.sub) + '</p>'
-          : '<p class="tw-v' + (f.text ? ' txt' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
+          : '<p class="tw-v' + (f.text ? ' txt' : '') + (String(f.v).replace(/<[^>]*>/g, '').length > (f.text ? 12 : 8) ? ' long' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
             (f.viz && z !== 's' && !on ? '<div class="tw-z">' + f.viz + '</div>' : '') +
             (f.meter != null && z === 's' ? '<i class="tw-m" style="--p:' + Math.max(0, Math.min(100, f.meter)).toFixed(1) + '%"></i>' : ''));
       if (this.html[id] === html) return;
@@ -259,7 +259,8 @@ window.VST = window.VST || {};
         return t ? (t.dataset.size === 'l' ? (t.offsetHeight - gap) / 2 : t.offsetHeight) : 0;
       };
       const row = grids.map(rowOf), g = e.parentElement, k = grids.indexOf(g), R = Math.floor(row[k] / FINE) * FINE, box = g.getBoundingClientRect(), at = e.getBoundingClientRect();
-      const cols = (getComputedStyle(g).gridTemplateColumns || '').split(' ').length || 4, n = L.spanOf(this.by[id].width || 640, box.width, cols, gap), step = (box.width + gap) / cols;
+      const cols = (getComputedStyle(g).gridTemplateColumns || '').split(' ').length || 4, side = Array.prototype.some.call(g.children, (x) => x !== e && x.dataset.size === 's' && !x.hidden), want = L.spanOf(this.by[id].width || 640, box.width, cols, gap),
+        n = side ? want : cols, /* không có ô nhỏ nào lấp chỗ hở bên cạnh thì ô mở lấy trọn bề ngang nhóm */ step = (box.width + gap) / cols;
       const c = Math.min(Math.round((at.left - box.left) / step), cols - n) || 0, r = Math.round((at.top - box.top) / (row[k] + gap)) || 0, u = Math.round((R + gap) / FINE);
       root.classList.add('has-open');
       grids.forEach((x, i) => { if (row[i]) x.style.gridAutoRows = i === k ? '' : row[i] + 'px'; });
