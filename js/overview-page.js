@@ -1,7 +1,8 @@
-// Trang Tổng quan (overview.html): lưới bento gồm lời chào + trạng thái phiên, thẻ chỉ số có đường giá nhỏ,
+// Trang Tổng quan (overview.html): lời chào + trạng thái phiên, rồi lưới ô nhỏ (js/wall.js, mặt ô js/overview-tiles.js), bấm ô thì nở ra thẻ đủ chức năng:
+// chỉ số (ô dẫn sang Đồ thị kỹ thuật),
 // độ rộng HOSE/HNX/UPCoM/VN30 (giá cả sàn VST.MarketSnapshotSource + realtime SSI), tác động lên VN-Index | VN30 (js/impact.js),
 // Radar sự kiện trong phiên (js/radar.js), khối ngoại toàn thị trường 20 phiên (rê chuột / chạm cột xem giá trị), Tin thị trường (news-crawler, bộ nhớ đệm chung
-// của khung — tải sẵn lúc vào web) và lối tắt tới các trang. Hàm tính nằm ở js/overview.js.
+// của khung — tải sẵn lúc vào web). Mọi thẻ tải số ngay lúc mở trang để ô nhỏ có số, không chờ bấm. Hàm tính nằm ở js/overview.js.
 // Ô tìm kiếm trong thẻ lời chào chọn một mã → chế độ "tổng quan mã" (js/overview-symbol.js) thay cho các thẻ thị trường;
 // hàng chip chuyển giữa Thị trường và các mã xem gần đây (lưu localStorage vst.overview.v1). overview.html?symbol=HPG mở thẳng mã.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
@@ -28,7 +29,6 @@ VST.auth.guard().then(function (ctx) {
   const bt = VST.backtest;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  const SPARK_W = 120, SPARK_H = 36;
   const STORE_KEY = 'vst.overview.v1';
   const MAX_RECENT = 5; // số mã gần đây hiện ở hàng chip
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
@@ -59,7 +59,7 @@ VST.auth.guard().then(function (ctx) {
   const mtmCard = VST.MarketTimingCard ? new VST.MarketTimingCard({ body: $('ov-mtm'), note: $('ov-mtm-note'), source: source, onData: function () { if (hthCard) hthCard.update(); } }) : null;
   // Nhiệt kế thị trường (js/market-health-card.js): gộp xu hướng, nhịp, độ rộng từ các thẻ trên, không tải thêm.
   const hthCard = VST.MarketHealthCard ? new VST.MarketHealthCard({ body: $('ov-mhl'), note: $('ov-mhl-note'),
-    target: { trend: 'ov-mtm', timing: 'ov-mtm', breadth: 'ov-ma', push: 'ov-bav', highs: 'ov-bav' },
+    target: { trend: 'ov-mtm', timing: 'ov-mtm', breadth: 'ov-ma', push: 'ov-bav', highs: 'ov-bav' }, onGo: function (id) { const el = $(id), c = el && el.closest('[data-tile]'); if (wall && c) wall.go(c.dataset.tile); },
     collect: function () {
       if (bavCard && !bavCard.cnt && bavCard.error) return { error: 'Chưa có số liệu độ rộng thị trường: ' + bavCard.error };
       if (!bavCard || !bavCard.cnt || !mtmCard || (!mtmCard.res && !mtmCard.error)) return null;
@@ -94,6 +94,7 @@ VST.auth.guard().then(function (ctx) {
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   let watchlist = loadWatchlist();
   // Trạng thái thẻ nhỏ trong lời chào (mã đang nắm, danh mục theo dõi): khai báo sớm vì renderHero chạy ngay khi mở trang.
+  let wall = null; // lưới ô (VST.Wall), dựng sau khi có đủ các thẻ
   const held = { busy: false, at: 0, px: {} };
   const wsum = { busy: false, at: 0, key: '', px: {} };
   // Danh mục sửa ở trang khác (Bảng giá, Đồ thị kỹ thuật…): lượt làm mới sau dùng danh sách mới cho Radar và giá realtime.
@@ -299,14 +300,25 @@ VST.auth.guard().then(function (ctx) {
   const foreignCard = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex'), ownBtn: $('ov-foreign-own') });
   const turnCard = new VST.TurnoverCard({ body: $('ov-turn'), seg: $('ov-turn-seg'), id: 'market', defaultRange: '20d',
     onRange: function () { loadTurnover(); } });
+  // Lưới ô: giữ mọi thẻ như cũ trong bảng nổi, ô chỉ đọc kết quả của thẻ. Bố cục người dùng xếp lưu vst.overview.wall.v1.
+  wall = new VST.Wall({
+    root: $('ov-wall'), sheet: $('ov-sheet'), prefKey: 'vst.overview.wall.v1', groups: VST.overviewTiles.GROUPS,
+    phone: function () { return matchMedia('(max-width: 699px)').matches; },
+    tiles: VST.overviewTiles.build({
+      $: $, state: state, sparkDays: ocfg.sparkDays, indices: cfg.priceboard.indices, bars: function (s) { return state.bars[s]; }, sess: function () { return ov.session(Date.now()); },
+      cards: { health: hthCard, fear: fgCard, timing: mtmCard, ma: maCard, breadth: bavCard, sector: sflCard, flow: flowCard, val: vbCard, rs: rsCard, bulletin: bulCard, insider: insCard },
+      by: function () { return state.by; }, liquidity: function () { return state.liq; }, hot: function (n) { return ov.hotList(boardRows(), 'value', n); },
+      run: { motion: $('ov-motion') && !$('ov-motion').hidden ? function () { $('ov-motion').click(); } : null, report: techBtn ? function () { techBtn.click(); } : null },
+    }),
+  });
   renderHero();
   renderSkeletons();
-  renderShortcuts();
   loadNews();
   loadForeign();
   loadTurnover();
   const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
   openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
+  if (!urlSymbol) openTile(location.search);
   load();
   setInterval(renderHero, 30000);
   setInterval(function () {
@@ -338,10 +350,19 @@ VST.auth.guard().then(function (ctx) {
   // Khung mở lại overview.html?symbol=HPG khi trang đang chạy: đổi mã ngay, không tải lại trang.
   VST.pageNav = function (search) {
     const s = (new URLSearchParams(search).get('symbol') || '').trim().toUpperCase();
-    if (/^[A-Z0-9]{2,12}$/.test(s)) openSymbol(s);
+    if (/^[A-Z0-9]{2,12}$/.test(s)) { openSymbol(s); return; }
+    openTile(search);
   };
+  // overview.html?tile=so-hai: mở thẳng một ô (id ở js/overview-tiles.js).
+  function openTile(search) {
+    const id = new URLSearchParams(search).get('tile');
+    if (!id) return;
+    if (state.symbol) openSymbol(null);
+    wall.open(id);
+  }
 
   function openSymbol(sym) {
+    wall.close({ now: true });
     state.symbol = sym;
     $('notice').hidden = true;
     document.querySelector('main.ov').classList.toggle('sym-mode', !!sym);
@@ -464,19 +485,8 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderSkeletons() {
-    $('ov-indices').style.setProperty('--n', cfg.priceboard.indices.length);
-    $('ov-indices').innerHTML = cfg.priceboard.indices.map((ix) =>
-      '<div class="panel ov-ix" data-s="' + esc(ix.symbol) + '"><span class="ov-ix-name">' + esc(ix.name) + '</span>' +
-      '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-spark"></div></div>').join('');
     const sk = '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>';
     ['ov-news', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
-  }
-
-  // Lối tắt: các trang tài khoản được mở trong VST.auth.PAGES (trừ Tổng quan).
-  function renderShortcuts() {
-    $('ov-shortcuts').innerHTML = VST.auth.allowedPages(ctx.profile).filter((p) => p.id !== 'overview').map((p) =>
-      '<a class="panel ov-short" href="' + esc(p.id) + '.html"><b>' + esc(p.label) + '</b>' +
-      '<span>' + esc(p.desc || '') + '</span></a>').join('');
   }
 
   // ---------- Dữ liệu ----------
@@ -531,13 +541,14 @@ VST.auth.guard().then(function (ctx) {
       fgCard.setIndexLive(state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX); // phiên đang chạy
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
-      if (sflCard) sflCard.start();
-      if (insCard) insCard.start();
+      if (sflCard) sflCard.start(true);
+      if (insCard) insCard.start(true);
       if (mtmCard) mtmCard.start(true);
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       state.failAt = Date.now();
       failWaiting();
+      wall.refresh();
       showNotice(messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
     } finally {
@@ -687,26 +698,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Vẽ ----------
 
   function render() {
-    renderIndices();
     renderMarket();
-  }
-
-  function renderIndices() {
-    $('ov-indices').innerHTML = cfg.priceboard.indices.map(function (ix) {
-      const bars = state.bars[ix.symbol];
-      const q = ov.quote(bars);
-      if (!q) {
-        return '<div class="panel ov-ix" data-s="' + esc(ix.symbol) + '"><span class="ov-ix-name">' + esc(ix.name) + '</span>' +
-          '<span class="dim">Chưa có dữ liệu</span></div>';
-      }
-      const cls = dirClass(q.chg);
-      const sp = ov.spark(bars.slice(-ocfg.sparkDays).map((b) => b.close), SPARK_W, SPARK_H);
-      return '<a class="panel ov-ix ' + cls + '" href="dashboard.html?symbol=' + encodeURIComponent(ix.symbol) + '">' +
-        '<span class="ov-ix-name">' + esc(ix.name) + '</span>' +
-        '<b class="ov-ix-val">' + num(q.price, 2) + '</b>' +
-        '<span class="ov-ix-chg">' + signed(q.chg, 2) + ' (' + pct(q.pct) + ')</span>' +
-        sparkSvg(sp) + '</a>';
-    }).join('');
+    wall.refresh(cfg.priceboard.indices.map((ix) => 'ix-' + ix.symbol)); // các ô khác tự vẽ lại khi thẻ của nó đổi
   }
 
   function renderMarket() {
@@ -920,6 +913,7 @@ VST.auth.guard().then(function (ctx) {
       const br = ov.breadth(group.symbols.map((s) => ({ symbol: s, q: quoteOf(s) })));
       vn30 = { up: br.up, down: br.down, flat: br.flat, ceil: 0, floor: 0, total: br.total, listed: group.symbols.length, value: 0 };
     }
+    state.by = Object.assign({}, by, { vn30: vn30 }); // cho mặt ô
     const traded = EXCHANGES.reduce((a, x) => a + by[x[0]].total, 0);
     const liveCount = rows.filter((r) => state.live[r.symbol]).length;
     note.textContent = b.sameDay ? 'Phiên ' + shortDate(b.date) + (liveCount ? ' · realtime' : '')
@@ -991,6 +985,7 @@ VST.auth.guard().then(function (ctx) {
     const nowSec = Math.floor(Date.now() / 1000);
     const share = b.session === t.date && !t.closed && VST.consult && VST.config.consult
       ? VST.consult.sessionFraction(nowSec, nowSec, VST.config.consult.scan) : 1;
+    state.liq = { today: liq.all.today, ratio: liq.all.ratio == null ? null : liq.all.ratio / share, share: share, approx: approx }; // cho mặt ô
     const cell = (name, x) => {
       const r = x.ratio != null && share < 1 ? x.ratio / share : x.ratio;
       const cls = r == null ? '' : r >= 1.2 ? ' up' : r <= 0.8 ? ' down' : ' ref';
@@ -1057,6 +1052,7 @@ VST.auth.guard().then(function (ctx) {
       info = 'Trọng số ước lượng từ ' + fit.days + ' phiên' + (fit.r2 != null ? ' (R² ' + num(fit.r2, 2) + ')' : '');
     }
     const t = VST.impact.top(res.list, ocfg.impact.top);
+    state.impactTop = { ix: ixSym, up: t.up, down: t.down }; // cho mặt ô
     if (!t.up.length && !t.down.length) {
       el.innerHTML = '<p class="state-msg is-empty">Chưa có giá phiên này.</p>';
       foot.textContent = info;
@@ -1244,13 +1240,6 @@ VST.auth.guard().then(function (ctx) {
       '<b class="ov-sym">' + esc(r.symbol) + '</b>' + extra +
       '<span class="ov-price ' + cls + '">' + (q ? num(q.price, 2) : '–') + '</span>' +
       '<span class="ov-pct ' + cls + '">' + (q && q.pct != null ? pct(q.pct) : '–') + '</span></a></li>';
-  }
-
-  function sparkSvg(sp, w, h) {
-    w = w || SPARK_W; h = h || SPARK_H;
-    if (!sp) return '<svg class="ov-spark" aria-hidden="true"></svg>';
-    return '<svg class="ov-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
-      '<path class="a" d="' + sp.area + '"/><path class="l" d="' + sp.line + '" vector-effect="non-scaling-stroke"/></svg>';
   }
 
   // ---------- Tín hiệu ----------
