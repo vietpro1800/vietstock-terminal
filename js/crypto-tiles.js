@@ -1,6 +1,6 @@
 // Mặt ô của trang Coin (lưới ô js/wall.js): mỗi thẻ rút về một số chính + một dòng phụ + một hình nhỏ. Chỉ đọc số trang và các thẻ đã tính, không gọi mạng.
 // Thiếu số thì trả null: lưới ghi "đang tải", hoặc "Chưa có số" khi nguồn hỏng (bad), không tự đặt số.
-// VST.cryptoTiles.build(c) → danh sách ô cho VST.Wall. c = { $, state, alt (AltseasonCard), breadth (BreadthAdvCard), flow (VST.coinFlowCards), conv() → { from, to }, news(), healthErr() }. Kiểm thử: node tests/wall-world.test.js.
+// VST.cryptoTiles.build(c) → danh sách ô cho VST.Wall. c = { $, state, alt (AltseasonCard), breadth (BreadthAdvCard), flow (VST.coinFlowCards), conv() → { from, to }, closes(coin) → giá đóng cửa 30 ngày (khi nguồn không trả đường giá 7 ngày), news(), healthErr() }. Kiểm thử: node tests/wall-world.test.js.
 (function (root) {
   'use strict';
   const VST = (root.VST = root.VST || {});
@@ -23,11 +23,11 @@
       face: function (z) {
         const r = S.rows.find((x) => x.symbol === sym);
         if (!r || r.price == null) return null;
-        const cls = sg(r.chg24h), v = (Array.isArray(r.spark) ? r.spark : []).concat(r.price), s = cr.stats(r) || {};
+        const cls = sg(r.chg24h), v = (Array.isArray(r.spark) && r.spark.length > 3 ? r.spark : c.closes ? c.closes(sym) : []).concat(r.price), s = cr.stats(r) || {};
         const cell = (k, x, k2) => (x == null || x === '—' ? '' : '<div><dt>' + k + '</dt><dd class="' + (k2 || '') + '">' + x + '</dd></div>');
-        const chart = v.length > 3 ? line(v, sg(r.chg7d) || 'ref') : '';
+        const chart = v.length > 3 ? line(v, sg(v[v.length - 1] - v[0]) || 'ref') : '';
         return { v: cr.fmtPrice(r.price), unit: ' USD', sub: r.chg24h == null ? '' : '<b class="' + cls + '">' + pc(r.chg24h) + '</b> 24 giờ', tone: cls, foot: more([['1 giờ', pc(r.chg1h), sg(r.chg1h)], ['7 ngày', pc(r.chg7d), sg(r.chg7d)], ['Vốn hóa', cr.fmtBig(r.cap)]]),
-          viz: z === 'l' ? '<dl class="tz-px">' + cell('1 giờ', pc(r.chg1h), sg(r.chg1h)) + cell('7 ngày', pc(r.chg7d), sg(r.chg7d)) + cell('Vốn hóa', cr.fmtBig(r.cap)) + cell('Khối lượng 24 giờ', cr.fmtBig(r.vol)) + cell('Cao 24 giờ', cr.fmtPrice(r.high24)) + cell('Thấp 24 giờ', cr.fmtPrice(r.low24)) + '</dl>' +
+          viz: z === 'l' ? '<dl class="tz-px">' + cell('1 giờ', pc(r.chg1h), sg(r.chg1h)) + cell('7 ngày', pc(r.chg7d), sg(r.chg7d)) + cell('Vốn hóa', cr.fmtBig(r.cap)) + cell('KL 24 giờ', cr.fmtBig(r.vol)) + cell('Cao 24 giờ', cr.fmtPrice(r.high24)) + cell('Thấp 24 giờ', cr.fmtPrice(r.low24)) + '</dl>' +
             (chart ? '<div class="tz-fill">' + chart + '</div>' : '') : chart };
       },
     });
@@ -36,11 +36,11 @@
       const g = S.global;
       if (!g || !(g.cap > 0)) return null;
       const b = cr.breadth(S.rows, 'chg24h'), h = S.rows.length ? cr.capHistory(S.rows, S.marketsAt || Date.now()) : null, v = h && h.values.length > 3 ? h.values : null;
-      const list = [['Khối lượng 24 giờ', cr.fmtBig(g.vol)], ['Bitcoin chiếm', g.btcDom == null ? null : nf(g.btcDom, 1) + '%'], ['Ethereum chiếm', g.ethDom == null ? null : nf(g.ethDom, 1) + '%'],
+      const list = [['KL 24 giờ', cr.fmtBig(g.vol)], ['Bitcoin chiếm', g.btcDom == null ? null : nf(g.btcDom, 1) + '%'], ['Ethereum chiếm', g.ethDom == null ? null : nf(g.ethDom, 1) + '%'],
         ['Coin lớn tăng / giảm', b.total ? b.up + ' / ' + b.down : null, b.up >= b.down ? 'up' : 'down']];
       const chart = v ? line(v, sg((v[v.length - 1] / v[0] - 1) * 100) || 'ref') : '';
       return { v: cr.fmtBig(g.cap), unit: ' USD', sub: g.capChg24h == null ? 'tổng vốn hóa' : '<b class="' + sg(g.capChg24h) + '">' + pc(g.capChg24h) + '</b> 24 giờ', tone: sg(g.capChg24h), foot: more(list),
-        viz: z === 'l' ? '<dl class="tz-px n4">' + list.filter((x) => x[1] != null).map((x) => '<div><dt>' + x[0] + '</dt><dd class="' + (x[2] || '') + '">' + x[1] + '</dd></div>').join('') + '</dl>' + (chart ? '<div class="tz-fill">' + chart + '</div>' : '') : chart || more(list) };
+        viz: z === 'l' ? '<dl class="tz-px n4">' + list.filter((x) => x[1] != null).map((x) => '<div><dt>' + x[0] + '</dt><dd class="' + (x[2] || '') + '">' + x[1] + '</dd></div>').join('') + '</dl>' + (chart ? '<div class="tz-fill">' + chart + '</div>' : '<div class="tz-fill">' + rows(cr.categoryPerf(S.rows).filter((x) => x.chg24h != null).slice(0, 12).map((x) => [x.name, pc(x.chg24h, 1), sg(x.chg24h)])) + '</div>') : chart || more(list) };
     }, err('global'));
     coin('ETH', 'Ethereum', ['w', 's']);
     add('top-100', 'thi-truong', 'Top 100 coin', ['w', 'w'], 'cr-rows', function (z) {
@@ -98,7 +98,7 @@
       if (!x) return null;
       const h = d.h ? CF.halving(d.h, Date.now()) : null;
       const list = [['Giá vốn trung bình', cr.fmtUsd(x.realized)], ['So với đỉnh cũ', x.fromTop > -0.005 ? 'đang ở đỉnh' : pc(x.fromTop * 100, 0), x.fromTop > -0.005 ? 'up' : 'down'], ['So đường 200 tuần', x.w200x == null ? null : nf(x.w200x, 2) + ' lần'], ['Puell', x.puell == null ? null : nf(x.puell, 2)],
-        h ? ['Giảm nửa thưởng đào', 'còn ' + nf(h.days) + ' ngày'] : null];
+        h ? ['Halving', 'còn ' + nf(h.days) + ' ngày'] : null];
       return { v: nf(x.mvrv, 2), unit: ' lần', cls: x.mvrv < 1 ? 'down' : '', sub: 'giá so với giá vốn' + (z === 's' ? '' : ' của người nắm giữ'), viz: more(list), foot: z === 's' ? more(list) : '' };
     });
 
@@ -109,14 +109,14 @@
       if (!d) return null;
       const part = d.from > d.at - 86400000 + 600000, r = CF.sumLiq(part ? d.list.filter((x) => x.t >= d.from) : d.list, d.at, 24);
       if (!r.total) return { none: true, sub: 'Chưa có lệnh nào bị thanh lý' };
-      const list = [['Lệnh mua bị quét', cr.fmtBig(r.long), 'down'], ['Lệnh bán khống bị quét', cr.fmtBig(r.short), 'up']].concat(r.bySym.slice(0, 6).map((x) => [x.sym, cr.fmtBig(x.total), x.long >= x.short ? 'down' : 'up']));
+      const list = [['Mua bị quét', cr.fmtBig(r.long), 'down'], ['Bán khống bị quét', cr.fmtBig(r.short), 'up']].concat(r.bySym.slice(0, 6).map((x) => [x.sym, cr.fmtBig(x.total), x.long >= x.short ? 'down' : 'up']));
       return { v: cr.fmtBig(r.total), unit: ' USD', sub: (part ? 'chưa đủ 24 giờ' : '24 giờ') + ', sàn OKX', tone: r.long >= r.short ? 'down' : 'up', viz: rows(list), foot: z === 's' ? rows(list) : '' };
     });
     add('quyen-chon', 'dong-tien', 'Quyền chọn', ['w', 'w'], 'cr-opt', function (z) {
       const d = F().opt, q = d && d.o;
       if (!q) return null;
       const mv = (n) => { const m = d.vol && CF.move(d.vol.now, n); return m ? '±' + nf(m, 1) + '%' : null; }, big = q.expiries.slice().sort((a, b) => b.usd - a.usd)[0];
-      const list = [['Biên độ 30 ngày', mv(30)], ['Quyền bán / quyền mua', q.ratio == null ? null : nf(q.ratio, 2)], big ? ['Người mua thiệt nhất', cr.fmtUsd(big.pain)] : null, ['Hợp đồng đang mở', usd(q.usd)]], w = mv(7);
+      const list = [['Biên độ 30 ngày', mv(30)], ['Bán / mua', q.ratio == null ? null : nf(q.ratio, 2)], big ? ['Max pain', cr.fmtUsd(big.pain)] : null, ['HĐ đang mở', usd(q.usd)]], w = mv(7);
       if (!w) return { v: nf(q.ratio, 2), sub: 'quyền bán / quyền mua ' + c.flow.state.cur, viz: more(list) };
       return { v: w, sub: 'biên độ ' + (c.flow.state.cur === 'ETH' ? 'Ethereum' : 'Bitcoin') + ' chờ đợi 7 ngày tới', viz: more(list), foot: z === 's' ? more(list) : '' };
     });
@@ -125,7 +125,7 @@
       if (!d) return null;
       const v = d.s.data.s.v, mo = CF.change(v, 30), w = CF.change(v, 7), n = d.m ? CF.netflow(d.m.data, 60) : null;
       if (!mo) return null;
-      const list = [['7 ngày', w ? sgn(w.abs) : null, w ? sg(w.abs) : ''], ['Tổng stablecoin', cr.fmtBig(v[v.length - 1])], n && n.s7 != null ? ['Bitcoin ' + (n.s7 > 0 ? 'nạp lên sàn' : 'rút khỏi sàn') + ' 7 ngày', cr.fmtBig(Math.abs(n.s7)), n.s7 > 0 ? 'down' : 'up'] : null];
+      const list = [['7 ngày', w ? sgn(w.abs) : null, w ? sg(w.abs) : ''], ['Tổng stablecoin', cr.fmtBig(v[v.length - 1])], n && n.s7 != null ? ['BTC ' + (n.s7 > 0 ? 'nạp sàn' : 'rút sàn') + ' 7 ngày', cr.fmtBig(Math.abs(n.s7)), n.s7 > 0 ? 'down' : 'up'] : null];
       return { v: sgn(mo.abs), unit: ' USD', cls: sg(mo.abs), sub: 'stablecoin trong 30 ngày' + (Math.abs(mo.pct) <= 0.5 ? ', gần như đi ngang' : ''), tone: sg(mo.abs), viz: z === 'l' ? line(v.slice(-180), 'acc') : more(list), foot: z === 's' ? more(list) : '' };
     });
     add('phai-sinh', 'dong-tien', 'Phái sinh, funding', ['w', 'w'], 'cr-deriv', function (z) {

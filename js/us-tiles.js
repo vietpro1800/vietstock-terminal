@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const VST = (root.VST = root.VST || {});
-  const GROUPS = [{ id: 'chi-so', name: 'Chỉ số', col: 0 }, { id: 'suc-khoe', name: 'Sức khỏe thị trường', col: 1 }, { id: 'co-phieu', name: 'Cổ phiếu', col: 0 }, { id: 'tin-tuc', name: 'Tin tức, lịch, cảnh báo', col: 1 }];
+  const GROUPS = [{ id: 'chi-so', name: 'Chỉ số', col: 0 }, { id: 'suc-khoe', name: 'Sức khỏe thị trường', col: 1 }, { id: 'co-phieu', name: 'Cổ phiếu', col: 0 }, { id: 'tin-tuc', name: 'Tin tức, theo dõi, cảnh báo', col: 1 }];
   const SYM_GROUPS = [{ id: 'ky-thuat', name: 'Giá và kỹ thuật', col: 0 }, { id: 'co-ban', name: 'Cơ bản', col: 1 }, { id: 'tin-tuc', name: 'Cùng ngành, tin tức', col: 1 }];
 
   function kit(c) {
@@ -81,24 +81,24 @@
       const it = (x) => [x.name, f.pct(x.v), sg(x.v)];
       return { v: esc(l[0].name), text: true, sub: '<b class="' + sg(l[0].v) + '">' + f.pct(l[0].v) + '</b>, mạnh nhất ' + d.text + (d.bench == null || z === 's' ? '' : ', S&amp;P 500 ' + f.pct(d.bench)), viz: rows(l.slice(1).map(it)), foot: z === 's' ? rows(l.slice(1, 6).map(it)) : '' };
     }, k.err('quotes'));
-    add('noi-bat', 'co-phieu', 'Cổ phiếu nổi bật', ['w', 'w'], 'usp-movers', function (z) {
+    add('noi-bat', 'co-phieu', 'Cổ phiếu nổi bật', ['l', 'w'], 'usp-movers', function (z) {
       if (!S.screener) return null;
       const r = c.scope('sp500'), up = M.movers(r, 'gainers', 12).filter((x) => x.pct > 0), dn = M.movers(r, 'losers', 12).filter((x) => x.pct < 0), m = up[0] || dn[0], it = (x) => [x.ticker, f.pct(x.pct, 1), sg(x.pct)];
       if (!m) return null;
       return { v: esc(m.ticker), text: true, sub: '<b class="' + sg(m.pct) + '">' + f.pct(m.pct, 1) + '</b>, ' + (up[0] ? 'tăng' : 'giảm') + ' mạnh nhất S&amp;P 500', tone: sg(m.pct), viz: '<div class="tz-two">' + rows(up.slice(1).map(it)) + rows(dn.map(it)) + '</div>', foot: z === 's' ? rows(dn.slice(0, 4).map(it)) : '' };
     }, k.err('screener'));
-    add('theo-doi', 'co-phieu', 'Danh mục theo dõi', ['w', 'w'], 'usp-watch', function (z) {
+
+    // ---------- Tin tức, lịch, cảnh báo ----------
+    add('tin', 'tin-tuc', 'Tin chứng khoán Mỹ', ['l', 'l'], 'usp-news', (z) => H.newsFace(S.newsAll.length ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), k.err('news'));
+    add('theo-doi', 'tin-tuc', 'Danh mục theo dõi', ['w', 'w'], 'usp-watch', function (z) {
       if (!S.watch.length) return { v: 'Trống', text: true, sub: 'mở một mã rồi bấm Theo dõi' };
       const l = S.watch.map((s) => ({ s: f.shown(s), q: c.change(s) })).filter((x) => x.q);
       if (!l.length) return null;
       const up = l.filter((x) => x.q.pct > 0).length, dn = l.filter((x) => x.q.pct < 0).length, it = rows(l.map((x) => [x.s + '  ' + f.price(x.q.price), f.pct(x.q.pct), sg(x.q.pct)]));
       return { v: '<i class="up">▲' + up + '</i> <i class="down">▼' + dn + '</i>', sub: 'trong ' + S.watch.length + ' mã đang theo dõi', tone: up >= dn ? 'up' : 'down', viz: it, foot: z === 's' ? it : '' };
     }, k.err('quotes'));
-
-    // ---------- Tin tức, lịch, cảnh báo ----------
-    add('tin', 'tin-tuc', 'Tin chứng khoán Mỹ', ['l', 'l'], 'usp-news', (z) => H.newsFace(S.newsAll.length ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), k.err('news'));
-    add('lich-bao-cao', 'tin-tuc', 'Lịch báo cáo lợi nhuận', ['w', 's'], 'usp-cal', () => ({ v: 'Hai tuần tới', text: true, sub: 'bấm để xem công ty nào sắp công bố' })); // khung nhúng của trang ngoài, không đọc được số
-    add('canh-bao', 'tin-tuc', 'Cảnh báo giá', ['w', 's'], 'usp-al-list', function (z) {
+    add('lich-bao-cao', 'tin-tuc', 'Lịch báo cáo lợi nhuận', ['s', 's'], 'usp-cal', () => ({ v: '2 tuần tới', text: true, sub: 'bấm để xem công ty nào sắp công bố' })); // khung nhúng của trang ngoài, không đọc được số
+    add('canh-bao', 'tin-tuc', 'Cảnh báo giá', ['s', 's'], 'usp-al-list', function (z) {
       const l = c.alerts();
       return { v: String(l.length), sub: l.length ? 'cảnh báo đang chờ' : 'chưa đặt cảnh báo nào', viz: rows(l), foot: z === 's' ? rows(l) : '' };
     });

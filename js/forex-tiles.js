@@ -1,12 +1,12 @@
 // Mặt ô của trang Forex & Vàng (lưới ô js/wall.js): mỗi thẻ rút về một số chính + một dòng phụ + một hình nhỏ. Chỉ đọc số trang và các thẻ đã tính, không gọi mạng.
 // Thiếu số thì trả null: lưới ghi "đang tải", hoặc "Chưa có số" khi nguồn hỏng (bad), không tự đặt số.
 // VST.forexTiles.build(c) → danh sách ô cho VST.Wall. c = { $, state, quote(id) → { price, dp, chg, vals, d1, w1, m1, y1 }, strength() → [{ ccy, value }], heat() / corr() → { names, cells, key }, gold() → { usd, vnd, rows },
-//   banks, cal(ít nhất mấy sao) → sự kiện sắp tới, meet() → { bank, t }, flow (VST.fxFlowCards), conv() → { from, to }, lots() → { text, pair }, alerts() → số cảnh báo đang chờ, news() }. Kiểm thử: node tests/wall-world.test.js.
+//   banks, cal(ít nhất mấy sao) → sự kiện sắp tới, calPast() → sự kiện đã qua trong tuần, mới nhất trước, meet() → { bank, t }, flow (VST.fxFlowCards), conv() → { from, to }, lots() → { text, pair }, alerts() → số cảnh báo đang chờ, news() }. Kiểm thử: node tests/wall-world.test.js.
 (function (root) {
   'use strict';
   const VST = (root.VST = root.VST || {});
   const GROUPS = [{ id: 'ty-gia', name: 'Tỷ giá', col: 0 }, { id: 'vang', name: 'Vàng, bạc', col: 1 }, { id: 'bien-dong', name: 'Mạnh yếu và biến động', col: 0 },
-    { id: 'lai-suat', name: 'Lãi suất, lịch, dòng tiền', col: 1 }, { id: 'tin-tuc', name: 'Tin tức, công cụ', col: 1 }];
+    { id: 'lai-suat', name: 'Tin tức, lịch, lãi suất', col: 1 }];
 
   function build(c) {
     const $ = c.$, S = c.state, H = VST.overviewTiles._, F = VST.forex, mc = VST.macro, X = VST.fxFlow;
@@ -26,7 +26,7 @@
       face: function (z) {
         const q = c.quote(id);
         if (!q || q.price == null) return null;
-        if (id === 'USDVND') return { v: F.fmtNum(q.price, 0), unit: unit, sub: 'Vietcombank bán ra', foot: more([['Mua vào', S.vcb.buy ? F.fmtNum(S.vcb.buy, 0) : null], ['Chênh mua bán', S.vcb.buy ? F.fmtNum(q.price - S.vcb.buy, 0) + ' đ' : null]]) };
+        if (id === 'USDVND') return { v: F.fmtNum(q.price, 0), unit: unit, sub: 'Vietcombank bán ra', foot: more([['Mua vào', S.vcb.buy ? F.fmtNum(S.vcb.buy, 0) : null], ['Chênh mua bán', S.vcb.buy ? F.fmtNum(q.price - S.vcb.buy, 0) + ' đ' : null]]), viz: rows((S.vcb.list || []).slice(0, 10).map((x) => [x.code + '/VND', F.fmtNum(x.sell, x.sell < 1000 ? 2 : 0)])) };
         const g = id === 'XAUUSD' && S.goldTick, cls = sg(q.chg), long = [['1 tuần', q.w1], ['1 tháng', q.m1], ['1 năm', q.y1]].map((x) => (x[1] == null ? null : [x[0], pc(x[1], 1), sg(x[1])]));
         const cell = (k, v, k2) => (v == null ? '' : '<div><dt>' + k + '</dt><dd class="' + (k2 || '') + '">' + v + '</dd></div>');
         const big = '<dl class="tz-px">' + long.filter(Boolean).map((x) => cell(x[0], x[1], x[2])).join('') + (g && g.high ? cell('Cao 24 giờ', F.fmtNum(g.high, 2)) + cell('Thấp 24 giờ', F.fmtNum(g.low, 2)) : '') + '</dl>';
@@ -87,9 +87,9 @@
       return { v: name(m.pair), text: true, sub: '<b>' + x(m) + '</b> mức thường ngày', viz: rows(r.list.slice(1).map((q) => [name(q.pair), x(q), k(q)])), foot: z === 's' ? more(r.list.slice(1, 5).map((q) => [name(q.pair), x(q), k(q)])) : '' };
     }, err(['ecb']));
     add('tuong-quan', 'bien-dong', 'Tương quan 60 phiên', ['s', 's'], 'fxp-corr', function () {
-      const m = c.corr(), b = m && peak(m, (v, i, j) => i < j);
+      const m = c.corr(), b = m && peak(m, (v, i, j) => i < j && v > 0), o = m && peak(m, (v, i, j) => i < j && v < 0);
       if (!b) return null;
-      return { v: F.fmtNum(b.v, 2), sub: esc(b.a) + ' và ' + esc(b.b), viz: mini(m) };
+      return { v: F.fmtNum(b.v, 2), sub: esc(b.a) + ' và ' + esc(b.b) + ' cùng chiều nhất', foot: o ? rows([['Ngược chiều nhất', F.fmtNum(o.v, 2), 'down'], [o.a + ' và ' + o.b, '']]) : '', viz: mini(m) };
     }, err(['ecb']));
     add('phien', 'bien-dong', 'Phiên giao dịch', ['s', 'w'], 'fxp-ses', function (z) {
       const s = F.sessions(Date.now()), on = s.list.filter((x) => x.isOpen), next = s.list.slice().sort((a, b) => a.open - b.open)[0];
@@ -97,12 +97,16 @@
       return { v: on.length ? esc(on.map((x) => x.name).join(', ')) : 'Đang nghỉ', text: true, cls: on.length ? 'up' : 'ref', sub: on.length ? 'đang mở cửa' : s.marketOpen ? esc(next.name) + ' mở lúc ' + next.openVn : 'nghỉ cuối tuần', foot: z === 's' ? rows(all) : '', viz: rows(all) };
     });
 
-    // ---------- Lãi suất, lịch, dòng tiền ----------
-    add('lich', 'lai-suat', 'Lịch kinh tế', ['l', 'w'], 'fxp-cal', function (z) {
+    // ---------- Tin tức, lịch, lãi suất, dòng tiền ----------
+    add('tin', 'lai-suat', 'Tin Forex & Vàng', ['l', 'l'], 'fxp-news', (z) => H.newsFace(S.newsAll ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), err(['news']));
+    add('lich', 'lai-suat', 'Lịch kinh tế', ['w', 'w'], 'fxp-cal', function (z) {
       if (!S.events.length) return null;
       const big = c.cal(3), l = c.cal(2), m = big[0] || l[0];
-      if (!m) return { none: true, sub: 'Tuần này không còn sự kiện nào' };
       const t = (e) => mc.vnTime(e.t) + ' ' + c.dayMonth(e.t), n = (e) => mc.viTitle(e.title) || e.title;
+      if (!m) { // cuối tuần, tuần nghỉ lễ: đã hết sự kiện thì nhắc lại các sự kiện vừa qua
+        const past = c.calPast();
+        return past.length ? { v: 'Hết sự kiện', text: true, sub: 'tuần này đã công bố', viz: rows(past.slice(0, 14).map((e) => [e.cur + ' · ' + n(e), t(e)])) } : { none: true, sub: 'Tuần này không có sự kiện nào' };
+      }
       return { v: esc(n(m)), text: true, sub: esc(m.cur) + ', ' + t(m) + (z === 's' ? '' : ', ' + (big[0] ? 'sự kiện lớn kế tiếp' : 'sự kiện kế tiếp')), tone: big[0] ? 'ref' : '', viz: rows(l.filter((e) => e !== m).slice(0, 14).map((e) => [e.cur + ' · ' + n(e), t(e)])) };
     }, () => (S.events.length ? '' : S.calErr));
     add('lai-suat', 'lai-suat', 'Lãi suất ngân hàng trung ương', ['w', 'w'], 'fxp-rates', function () {
@@ -119,12 +123,10 @@
       return { v: esc(m.a.name), text: true, sub: '<b class="' + way(m.s.net) + '">' + (m.s.net >= 0 ? 'mua' : 'bán khống') + ' ròng ' + F.fmtNum(Math.abs(m.s.net) / 1000) + ' nghìn</b> hợp đồng', tone: way(m.s.net), viz: rows(l.filter((x) => x !== m).map((x) => [x.a.name, k(x.s.net), way(x.s.net)])) };
     });
 
-    // ---------- Tin tức, công cụ ----------
-    add('tin', 'tin-tuc', 'Tin Forex & Vàng', ['w', 'l'], 'fxp-news', (z) => H.newsFace(S.newsAll ? c.news() : null, z, 'Chưa có tin trong 7 ngày'), err(['news']));
-    add('cong-cu', 'tin-tuc', 'Quy đổi và công cụ', ['w', 'w'], 'fxp-cv-out', function (z) {
+    add('cong-cu', 'lai-suat', 'Quy đổi và công cụ', ['w', 'w'], 'fxp-cv-out', function (z) {
       const v = c.conv(), l = c.lots(), n = c.alerts();
       if (!v) return null;
-      const list = [l ? ['Khối lượng lệnh ' + l.pair, l.text] : null, ['Cảnh báo giá đang chờ', String(n)]].filter(Boolean);
+      const list = [l ? ['Lệnh ' + l.pair, l.text] : null, ['Cảnh báo đang chờ', String(n)]].filter(Boolean);
       return { v: v.to, sub: esc(v.from), foot: z === 's' ? rows(list) : '', viz: rows(list) };
     }, err(['live']));
     return T;
