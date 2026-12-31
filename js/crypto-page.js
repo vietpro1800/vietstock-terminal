@@ -203,6 +203,7 @@ VST.auth.guard().then(function (ctx) {
       health.store = await new VST.CoinCloseSource().load(list, function (d, n) { if (!health.store) ['cr-alt', 'cr-bav'].forEach(function (id) { const p = $(id).querySelector('.state-msg'); if (p) p.textContent = 'Đang tải giá ngày ' + d + '/' + n + ' coin…'; }); });
       altCard.setStore(health.store);
       bavCard.setStore(health.store);
+      if (wall) wall.refresh(['gia-btc', 'gia-eth']); // có giá 30 ngày cho đường giá khi nguồn dự phòng không có
     } catch (e) { altCard.setStore(null, e.message); bavCard.setStore(null, e.message); }
     health.busy = false;
   }

@@ -93,7 +93,7 @@
 .tz-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tz-rows b { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tz-two { height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tz-two li { gap: 4px; } .tz-two span { overflow: visible; }
+.tz-two li { gap: 4px; } .tz-two span { text-overflow: clip; }
 .tz-split { font-size: var(--fs-xs); color: var(--text-dim); }
 .tz-split + .tz-split { margin-top: 7px; }
 .tz-split .ov-breadth-bar { height: 7px; margin-top: 3px; gap: 1px; }
@@ -234,6 +234,7 @@
 .tw-more :is(.fxp-head, .cr-head) > :is(.fxp-h, .cr-h) .hlp-btn { margin-left: 0; }
 .tw-more :is(.fxp-table-wrap, .cr-table-wrap, .fxp-cal-body, .fxp-news-list, .cr-news-list) { max-height: none !important; } /* ô mở tự cuộn, không cuộn lồng */
 .tw-more .cf-body:has(> .is-loading) { min-height: 0; }
+.tw-more .cf-tile > .cf-body { flex: none; overflow: visible; } /* ô mở cao theo nội dung và tự cuộn */
 .tw-more .fxp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tz-mx { height: 100%; min-height: 40px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; }
 .tz-mx i { border-radius: 2px; }
