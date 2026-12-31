@@ -196,10 +196,21 @@ VST.auth.guard().then(function (ctx) {
       const at = (k) => { const v = d.fg && VST.fearGreed.at(fgCard.res, k); return v ? v.value : null; }, f = state.fRows && ov.foreign(state.fRows);
       return VST.motionData.market(d, { now: Date.now(), share: share(), fg: { prev: at(1), week: at(5), month: at(21) }, net20: f && state.fRows.filter((r) => !r.missing).length >= 20 ? f.sum20 : null, approx: !(state.board && state.board.sameDay), long: fgCard.index }); // nến thẻ chỉ số chỉ ~80 phiên, MA200 cần nến dài của thẻ Sợ hãi & Tham lam
     } }), say);
+    // Nhóm ngành của mã trong đúng phiên đang xem: giá cả sàn của thẻ Độ rộng + 20 phiên trước của thẻ Tiền vào / ra theo ngành (có sẵn trong máy, thiếu thì tải). Chưa có giá cả sàn hay chưa đủ mã có giá thì trả null, bản tin bỏ cảnh này.
+    const sectorDay = async function (r, date) {
+      const info = VST.universe ? VST.universe.info : {}, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), ready = () => state.board && state.board.session === date && Object.keys(state.board.rows).length;
+      if (!r.sector) return null;
+      for (let i = 0; i < 32 && !ready(); i++) await nap(250);
+      if (!ready()) return null;
+      const past = closedDates().filter((d) => d < date).slice(-20), src = new VST.SectorFlowSource({ snap: snapSrc });
+      const days = await Promise.race([src.load(past).catch(() => []), nap(9000).then(() => [])]), b = state.board;
+      let have = 0, all = 0; if (!b.sameDay) Object.keys(b.rows).forEach((s) => { if (info[s] && info[s].sector === r.sector) { const v = lastValue(b.rows[s]); all += v; if (state.live[s]) have += v; } });
+      return VST.motionData.sectorDay({ rows: boardRows(), info: info, symbol: r.symbol, sector: r.sector, days: days, date: date, live: r.live, share: share(), cover: b.sameDay ? 1 : all > 0 ? have / all : 0, index: r.index });
+    };
     VST.openMotion.bind($('ov-s-motion'), () => (state.symbol ? { kind: 'symbol', name: state.symbol, collect: async function () {
       const r = await symView.motionData(), last = ov.dateKey(r.bars[r.bars.length - 1].time), row = !r.live && state.board && state.board.session === last && state.board.sameDay ? boardRows().find((x) => x.symbol === r.symbol) : null;
       const n = {}; if (VST.universe) VST.universe.all.forEach((s) => { const i = VST.universe.info[s]; if (i && i.sector) n[i.sector] = (n[i.sector] || 0) + 1; });
-      return VST.motionData.symbol(r, { now: Date.now(), share: share(), sectors: Object.keys(n).map((k) => ({ name: k, n: n[k], pct: null })), value: row ? row.value : null });
+      return VST.motionData.symbol(r, { now: Date.now(), share: share(), sectors: Object.keys(n).map((k) => ({ name: k, n: n[k], pct: null })), value: row ? row.value : null, sectorDay: await sectorDay(r, last).catch(() => null) });
     } } : null), say);
   }
   // Báo cáo kỹ thuật (nút ở thẻ Bản tin thị trường: VN-Index, nút ở ô giá: mã đang xem): cùng lớp phủ và cùng số liệu với Xếp hạng cơ bản (js/report-sheet.js), chỉ nạp khi bấm lần đầu.
