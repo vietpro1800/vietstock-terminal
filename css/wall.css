@@ -79,7 +79,8 @@
 .tz-rows li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .tz-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tz-rows b { flex: none; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tz-two { height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tz-two { height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tz-two li { gap: 4px; } .tz-two span { overflow: visible; }
 .tz-split { font-size: var(--fs-xs); color: var(--text-dim); }
 .tz-split + .tz-split { margin-top: 7px; }
 .tz-split .ov-breadth-bar { height: 7px; margin-top: 3px; gap: 1px; }
@@ -165,6 +166,7 @@ html.tws-open body { padding-right: var(--tws-bar, 0); }
 }
 /* Màn rộng: hai cột nhóm cạnh nhau, chiều cao ô theo màn hình để vừa một trang (5 hàng ô). */
 @media (min-width: 1000px) {
+  .tw-group[data-g="pin"] .tw-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } /* nhóm ghim rộng cả trang: ô vẫn cùng cỡ với ô ở hai cột dưới */
   .tw { --tw-row: clamp(112px, calc((100vh - 280px) / 5), 176px); }
   .tw-cols { flex-direction: row; align-items: stretch; gap: 18px; }
   .tw-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }

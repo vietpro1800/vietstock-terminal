@@ -5853,7 +5853,7 @@ kbd {
 }
 
 /* ---------- Trang Tổng quan (overview.html): lưới bento ---------- */
-/* Điện thoại: 1 cột (chỉ số, lối tắt 2 cột); từ 768px lưới 4 cột; từ 1200px 6 cột. */
+/* Lưới của các thẻ Tổng quan một mã: điện thoại 1 cột, từ 768px 4 cột, từ 1200px 6 cột. Trang thị trường là lưới ô ở css/wall.css. */
 .ov { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); }
 .ov-tile { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .ov-h { font-size: 15px; font-weight: 700; }
@@ -6138,29 +6138,6 @@ kbd {
 .ov-s-signal .ov-row { cursor: default; }
 .ov-s-news .news-list { max-height: 420px; }
 
-/* Thẻ chỉ số: 2 cột trên điện thoại, đường giá nhỏ phía dưới. */
-.ov-indices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); }
-.ov-ix {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 12px; text-decoration: none; color: var(--text);
-  transition: border-color 0.15s, transform 0.15s var(--ease);
-}
-a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-.ov-ix:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.ov-ix-name { font-size: 12px; color: var(--text-dim); font-weight: 600; }
-.ov-ix-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ov-ix-chg { font-size: 12px; font-variant-numeric: tabular-nums; }
-.ov-ix.up .ov-ix-chg { color: var(--up); }
-.ov-ix.down .ov-ix-chg { color: var(--down); }
-.ov-ix.ref .ov-ix-chg { color: var(--ref); }
-.ov-spark { display: block; width: 100%; height: 36px; margin-top: 6px; overflow: visible; }
-.ov-spark .l { fill: none; stroke: var(--text-dim); stroke-width: 1.5; stroke-linejoin: round; }
-.ov-spark .a { fill: var(--accent-soft); opacity: 0.6; }
-.up .ov-spark .l, .ov-spark.up .l { stroke: var(--up); }
-.up .ov-spark .a { fill: var(--up-soft); }
-.down .ov-spark .l { stroke: var(--down); }
-.down .ov-spark .a { fill: var(--down-soft); }
-.ref .ov-spark .l { stroke: var(--ref); }
-
 /* Độ rộng thị trường: thanh 3 màu + chú giải. */
 .ov-breadth-bar { display: flex; height: 12px; overflow: hidden; border-radius: 999px; background: var(--bg-elev); gap: 2px; }
 .ov-breadth-bar i { display: block; min-width: 0; transition: width 0.4s var(--ease); }
@@ -6185,7 +6162,6 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 }
 .ov-pct.up { background: var(--up-soft); }
 .ov-pct.down { background: var(--down-soft); }
-.ov-watch .ov-spark { width: 64px; height: 22px; margin: 0; flex: none; }
 .ov-badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .ov-badge.buy { background: var(--up-soft); color: var(--up); }
 .ov-badge.sell { background: var(--down-soft); color: var(--down); }
@@ -6204,17 +6180,6 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-empty { padding: 8px 6px; font-size: 13px; }
 .ov-sk { padding: 6px; }
 .ov-sk-line { height: 16px; margin: 6px 0; }
-.ov-sk-spark { height: 36px; margin-top: 6px; }
-
-/* Lối tắt tới các trang. */
-.ov-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); }
-.ov-short {
-  display: flex; flex-direction: column; gap: 4px; min-height: 76px; padding: 12px;
-  color: var(--text); text-decoration: none; transition: border-color 0.15s, transform 0.15s var(--ease);
-}
-.ov-short:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-.ov-short b { font-size: 14px; }
-.ov-short span { font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 
 /* --- Độ rộng 3 sàn + VN30 --- */
 .ov-tag { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6480,11 +6445,10 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 
 @media (min-width: 768px) {
   .ov { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; gap: 14px; }
-  .ov:not(.sym-mode) { grid-auto-flow: row dense; } /* thẻ nhỏ lấp chỗ trống cạnh thẻ Radar rộng */
   .rdr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; flex: 1; }
   .rdr-feed { padding-left: 16px; border-left: 1px solid var(--border); }
   .rdr-list { max-height: 440px; }
-  .ov-tile.ov-hero, .ov-indices, .ov-shortcuts { grid-column: 1 / -1; }
+  .ov-tile.ov-hero { grid-column: 1 / -1; }
   /* Một hàng: lời chào | chip Thị trường + mã gần đây (khoảng giữa, sát ô tìm) | ô tìm kiếm gọn. */
   .ov-hero { flex-direction: row; align-items: center; padding: 14px 18px; gap: 16px; }
   .ov-hello { flex: none; order: 0; }
@@ -6495,17 +6459,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-plot { height: 220px; }
   .ov-hero h2 { font-size: 26px; }
-  .ov-indices { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 14px; }
-  .ov-ix:last-child:nth-child(odd) { grid-column: auto; }
-  .ov-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .ov-tile { grid-column: span 2; }
-  .ov-breadth-tile, .ov-impact-tile { grid-column: span 2; }
-  /* Mã trên đường MA cao 2 hàng: cạnh Độ rộng + Tác động (hàng 1) và Khối ngoại + Vòng quay vốn hóa (hàng 2);
-     biểu đồ diễn biến giãn lấp phần cao thêm. */
-  .ov-ma-tile { grid-row: span 2; }
-  .ov-ma-tile .ov-ma { flex: 1 1 auto; }
-  .ov-ma-tile .ov-ma-chart { flex: 1 1 auto; height: auto; min-height: 150px; }
-  .ov-radar-tile, .ov-news-tile { grid-column: span 4; }
   /* Sợ hãi & Tham lam rộng hết hàng, ngay dưới dải chỉ số. */
   .ov-tile.ov-fg-tile { grid-column: 1 / -1; }
   /* Dải định giá rộng hết hàng (biểu đồ dài như Bloomberg). */
@@ -6516,12 +6470,6 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 }
 @media (min-width: 1200px) {
   .ov { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1600px; margin: 0 auto; }
-  /* Hàng 1–2: Độ rộng | Tác động | Mã trên MA (cao 2 hàng); hàng 2: Khối ngoại | Vòng quay vốn hóa.
-     Hàng 3: Radar (4 cột) | Tin thị trường (2 cột); danh sách tin cuộn bên trong, cao theo Radar. */
-  .ov-news-tile { grid-column: span 2; }
-  .ov-news-tile .ov-news-wrap { position: relative; flex: 1 1 auto; min-height: 320px; }
-  .ov-news-tile .ov-news-list { position: absolute; inset: 0; max-height: none; }
-  .ov-shortcuts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   /* Tổng quan mã: Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột; biểu đồ giãn cao bằng hàng. */
   .ov-tile.ov-s-head, .ov-tile.ov-s-flow, .ov-tile.ov-s-chart { grid-column: span 2; }
   .ov-s-chart .ov-s-plot { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
