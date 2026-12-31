@@ -50,7 +50,8 @@ window.VST = window.VST || {};
       });
     }
 
-    start() { this.ready = true; this.load(); }
+    // now = true: tải ngay, không chờ thẻ vào khung nhìn (thẻ nằm trong lưới ô của Tổng quan).
+    start(now) { this.ready = true; if (now) this.visible = true; this.load(); }
 
     tick() {
       if (!this.ready || !this.visible || this.loading) return;

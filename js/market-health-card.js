@@ -1,6 +1,6 @@
 // Thẻ "Nhiệt kế thị trường" (Tổng quan thị trường, ngay trên Bản tin): điểm 0–100, tỷ trọng cổ phiếu tham khảo, 5 phần (bấm để tới thẻ chi tiết), diễn biến điểm so với VN-Index.
 // Hàm tính js/market-health.js; số liệu lấy từ thẻ Độ rộng nâng cao (cnt) và Nhịp thị trường (res), không gọi mạng riêng.
-// new VST.MarketHealthCard({ body, note, collect: () => { index, series, timing } | null, target: { trend: id thẻ… } }); .update() khi số liệu đổi.
+// new VST.MarketHealthCard({ body, note, collect: () => { index, series, timing } | null, target: { trend: id thẻ… }, onGo(id thẻ) thay cho cuộn trang tới thẻ }); .update() khi số liệu đổi.
 window.VST = window.VST || {};
 
 (function () {
@@ -16,6 +16,7 @@ window.VST = window.VST || {};
       this.ix = o.index || 'VN-Index'; // tên chỉ số (thị trường khác truyền vào)
       o.body.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-go]');
+        if (b && this.o.onGo) { this.o.onGo(b.dataset.go); return; }
         const t = b && document.getElementById(b.dataset.go);
         if (t) t.closest('section').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
       });
