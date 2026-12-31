@@ -92,6 +92,9 @@
         <div id="ov-s-note" class="ov-s-note"></div>
       </section>
 
+      <!-- Lưới ô của mã (js/wall.js, mặt ô js/overview-symbol-tiles.js): mỗi thẻ bên dưới được đưa vào ô của nó; bấm ô thì ô nở ra tại chỗ. -->
+      <div id="ov-s-wall"></div>
+
       <section class="panel ov-tile ov-s-flow" aria-labelledby="ov-s-flow-title">
         <div class="ov-head"><h2 id="ov-s-flow-title" class="ov-h">Dòng tiền trong phiên</h2></div>
         <div id="ov-s-flowbody" class="ov-flow"></div>
@@ -217,9 +220,8 @@
       </section>
     </div>
 
-    <!-- Lưới ô thị trường (js/wall.js, mặt ô js/overview-tiles.js, css/wall.css): mỗi thẻ .ov-mkt.panel bên dưới được đưa vào bảng nổi #ov-sheet và thu thành một ô trong lưới; bấm ô thì nở ra. -->
+    <!-- Lưới ô thị trường (js/wall.js, mặt ô js/overview-tiles.js, css/wall.css): mỗi thẻ .ov-mkt.panel bên dưới được đưa vào ô của nó; bấm ô thì ô nở ra tại chỗ, đẩy các ô quanh nó xuống. -->
     <div id="ov-wall" class="ov-mkt"></div>
-    <div id="ov-sheet" class="ov-mkt" hidden></div>
 
     <!-- Nhiệt kế thị trường 0–100 (js/market-health.js, js/market-health-card.js): gộp số liệu các thẻ Nhịp thị trường, Mã trên đường MA, Độ rộng nâng cao. -->
     <section class="ov-mkt panel ov-tile ov-mhl-tile" aria-labelledby="ov-mhl-title">
@@ -471,6 +473,7 @@
   <script src="js/motion-open.js?v=20271440"></script>
   <script src="js/wall.js?v=20271440"></script>
   <script src="js/overview-tiles.js?v=20271440"></script>
+  <script src="js/overview-symbol-tiles.js?v=20271440"></script>
   <script src="js/overview-page.js?v=20271440"></script>
 </body>
 </html>

@@ -46,7 +46,7 @@ window.VST = window.VST || {};
       let p = {}; try { p = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* bỏ qua */ }
       const ok = (l, v, d) => (l.some((x) => x[0] === v) ? v : d);
       this.p = { days: ok(DAYS, p.days, 30), act: ok(ACT, p.act, ''), ex: ok(EX, p.ex, ''), by: ok(BY, p.by, 'd') };
-      this.near = typeof IntersectionObserver === 'undefined';
+      this.near = !!o.now || typeof IntersectionObserver === 'undefined'; // o.now: tải ngay, thẻ nằm trong ô thu gọn
       if (!this.near) { const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect(); this.near = true; this.load(); }, { rootMargin: '400px' }); io.observe(o.body); }
       o.body.addEventListener('click', (e) => this.click(e));
       o.body.addEventListener('input', (e) => { if (e.target.dataset.q == null) return; this.q = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 9); this.more = PAGE; this.list(true); });

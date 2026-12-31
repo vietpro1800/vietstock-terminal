@@ -176,6 +176,8 @@ window.VST = window.VST || {};
       this.turn = undefined;
       this.peers = undefined;
       this.flowTrades = [];
+      this.tapeList = [];
+      this.fl = null;
       this.flowDay = null;
       this.flowTotal = null;
       this.flowBase = null;
@@ -766,10 +768,12 @@ window.VST = window.VST || {};
       const fc = this.flowCfg;
       const f = ov.flow(this.flowList(), fc);
       const a = f.active;
+      this.fl = f; // mặt ô (js/overview-symbol-tiles.js)
       const base = this.flowBase;
       const today = ov.dateKey(Math.floor(Date.now() / 1000));
       const day = base && base.trades.length ? base.day : this.flowDay;
       const label = day && day !== today ? 'Phiên ' + dayLabel(day) : 'Trong phiên';
+      f.day = day && day !== today ? day : null;
       let note;
       if (!a.count) note = this.intra === undefined || this.ticksBusy ? 'Đang tải dữ liệu từ đầu phiên…'
         : 'Chưa có lệnh khớp trong phiên (chỉ tính trong giờ giao dịch).';
@@ -1036,9 +1040,10 @@ window.VST = window.VST || {};
 
     renderConsult() {
       const el = $('ov-s-consultbody');
+      this.cs = null;
       if (!this.bars) { el.innerHTML = skeleton(4); return; }
       const ccfg = this.cfg.consult;
-      const r = VST.consult.analyze(this.bars, ccfg, { now: Math.floor(Date.now() / 1000) });
+      const r = this.cs = VST.consult.analyze(this.bars, ccfg, { now: Math.floor(Date.now() / 1000) });
       if (!r) { el.innerHTML = '<p class="dim">Chưa đủ ' + VST.consult.MIN_BARS + ' phiên để phân tích.</p>'; return; }
       const sum = r.cards[r.cards.length - 1];
       el.innerHTML = '<div class="ov-cs-top"><span class="an-verdict ' + VERDICT_CLASS[r.verdict] + '">' + esc(r.verdict) + '</span>' +
@@ -1156,6 +1161,7 @@ window.VST = window.VST || {};
 
     renderSignals() {
       const list = $('ov-s-signals'), note = $('ov-s-signalnote');
+      this.sigs = null;
       const strategies = this.o.strategies.filter((s) => !VST.backtest.STRATEGIES[s.id].needsVn30);
       if (!strategies.length) {
         note.textContent = '';
@@ -1164,7 +1170,7 @@ window.VST = window.VST || {};
       }
       note.textContent = SIGNAL_WINDOW + ' phiên gần nhất · ' + strategies.map((s) => VST.backtest.STRATEGIES[s.id].name).join(', ');
       if (!this.bars) { list.innerHTML = '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>'; return; }
-      const sigs = this.bars.length > 1 ? VST.signals.find(this.bars, strategies, SIGNAL_WINDOW, { index: this.index && this.index.bars }) : [];
+      const sigs = this.sigs = this.bars.length > 1 ? VST.signals.find(this.bars, strategies, SIGNAL_WINDOW, { index: this.index && this.index.bars }) : [];
       const q = this.quote();
       list.innerHTML = sigs.length ? sigs.slice(0, 8).map((sig) => {
         const st = VST.backtest.STRATEGIES[sig.strategy];

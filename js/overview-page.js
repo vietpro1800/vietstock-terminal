@@ -68,7 +68,8 @@ VST.auth.guard().then(function (ctx) {
     } }) : null;
   // Sức mạnh giá RS (js/rs-rating-card.js): cùng bảng giá toàn thị trường, GTGD phiên từ giá cả sàn để lọc thanh khoản.
   const rsCard = VST.RsRatingCard ? new VST.RsRatingCard({ body: $('ov-rsr'), note: $('ov-rsr-note'),
-    values: function () { const o = {}; if (state.board) boardRows().forEach(function (r) { o[r.symbol] = r.value; }); return o; },
+    // Phiên đang chạy: hạng RS tính theo giá đã chốt nên lọc bằng GTGD phiên đã chốt; đầu phiên chưa mã nào đủ 5 tỷ thì thẻ sẽ trống.
+    values: function () { const o = {}, b = state.board; if (b && !b.sameDay) Object.keys(b.rows).forEach(function (s) { o[s] = b.rows[s].value; }); else if (b) boardRows().forEach(function (r) { o[r.symbol] = r.value; }); return o; },
     index: function () { return (state.bars.VNINDEX || []).map(function (b) { return { date: ov.dateKey(b.time), close: b.close }; }); },
     onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
@@ -94,7 +95,7 @@ VST.auth.guard().then(function (ctx) {
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   let watchlist = loadWatchlist();
   // Trạng thái thẻ nhỏ trong lời chào (mã đang nắm, danh mục theo dõi): khai báo sớm vì renderHero chạy ngay khi mở trang.
-  let wall = null; // lưới ô (VST.Wall), dựng sau khi có đủ các thẻ
+  let wall = null, symWall = null; // lưới ô thị trường, lưới ô của một mã (VST.Wall), dựng sau khi có đủ các thẻ
   const held = { busy: false, at: 0, px: {} };
   const wsum = { busy: false, at: 0, key: '', px: {} };
   // Danh mục sửa ở trang khác (Bảng giá, Đồ thị kỹ thuật…): lượt làm mới sau dùng danh sách mới cho Radar và giá realtime.
@@ -138,7 +139,7 @@ VST.auth.guard().then(function (ctx) {
     admin: !!(ctx.profile && ctx.profile.role === 'admin'),
     priceOf: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q ? q.price : null; },
   });
-  const cwCard = VST.CwCard && $('ov-s-cw') && VST.auth.canOpen(ctx.profile, 'warrants') ? new VST.CwCard({ tile: $('ov-s-cw'), title: $('ov-s-cw-title'), body: $('ov-s-cwbody'), source: source, cfg: cfg.warrants }) : null;
+  const cwCard = VST.CwCard && $('ov-s-cw') && VST.auth.canOpen(ctx.profile, 'warrants') ? new VST.CwCard({ now: true, tile: $('ov-s-cw'), title: $('ov-s-cw-title'), body: $('ov-s-cwbody'), source: source, cfg: cfg.warrants }) : null;
   // Lãnh đạo, cổ đông lớn mua bán (js/insider-card.js): thẻ cả thị trường và thẻ của mã đang xem; giá trị ước tính theo giá cả sàn đang có.
   const insPx = { at: 0, map: {} };
   const insPrice = function (s) {
@@ -147,7 +148,7 @@ VST.auth.guard().then(function (ctx) {
   };
   const insCard = VST.InsiderCard && $('ov-ins') ? new VST.InsiderCard({ body: $('ov-ins'), note: $('ov-ins-note'), price: insPrice,
     onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
-  const insSym = VST.InsiderCard && $('ov-s-ins') ? new VST.InsiderCard({ body: $('ov-s-ins'), note: $('ov-s-ins-note'), tile: $('ov-s-ins-tile'), mode: 'symbol',
+  const insSym = VST.InsiderCard && $('ov-s-ins') ? new VST.InsiderCard({ body: $('ov-s-ins'), note: $('ov-s-ins-note'), tile: $('ov-s-ins-tile'), mode: 'symbol', now: true,
     price: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q && q.price > 0 ? q.price : insPrice(s); } }) : null;
   const symView = new VST.SymbolOverview({
     insider: insSym,
@@ -300,16 +301,22 @@ VST.auth.guard().then(function (ctx) {
   const foreignCard = new VST.ForeignCard({ body: $('ov-foreign'), seg: $('ov-foreign-seg'), exSeg: $('ov-foreign-ex'), ownBtn: $('ov-foreign-own') });
   const turnCard = new VST.TurnoverCard({ body: $('ov-turn'), seg: $('ov-turn-seg'), id: 'market', defaultRange: '20d',
     onRange: function () { loadTurnover(); } });
-  // Lưới ô: giữ mọi thẻ như cũ trong bảng nổi, ô chỉ đọc kết quả của thẻ. Bố cục người dùng xếp lưu vst.overview.wall.v1.
+  // Lưới ô: thẻ nằm sẵn trong ô của nó, mặt ô chỉ đọc kết quả của thẻ. Bố cục người dùng xếp lưu vst.overview.wall.v1 (từng mã: vst.overview.symwall.v1, chung mọi mã).
+  const phone = function () { return matchMedia('(max-width: 699px)').matches; }, main = document.querySelector('main.ov');
   wall = new VST.Wall({
-    root: $('ov-wall'), sheet: $('ov-sheet'), prefKey: 'vst.overview.wall.v1', groups: VST.overviewTiles.GROUPS,
-    phone: function () { return matchMedia('(max-width: 699px)').matches; },
+    root: $('ov-wall'), prefKey: 'vst.overview.wall.v1', groups: VST.overviewTiles.GROUPS,
+    phone: phone, around: function () { return [main.querySelector('.ov-hero')]; },
     tiles: VST.overviewTiles.build({
       $: $, state: state, sparkDays: ocfg.sparkDays, indices: cfg.priceboard.indices, bars: function (s) { return state.bars[s]; }, sess: function () { return ov.session(Date.now()); },
       cards: { health: hthCard, fear: fgCard, timing: mtmCard, ma: maCard, breadth: bavCard, sector: sflCard, flow: flowCard, val: vbCard, rs: rsCard, bulletin: bulCard, insider: insCard },
       by: function () { return state.by; }, liquidity: function () { return state.liq; }, hot: function (n) { return ov.hotList(boardRows(), 'value', n); },
       run: { motion: $('ov-motion') && !$('ov-motion').hidden ? function () { $('ov-motion').click(); } : null, report: techBtn ? function () { techBtn.click(); } : null },
     }),
+  });
+  symWall = new VST.Wall({
+    root: $('ov-s-wall'), prefKey: 'vst.overview.symwall.v1', groups: VST.symbolTiles.GROUPS,
+    phone: phone, around: function () { return [main.querySelector('.ov-hero'), main.querySelector('.ov-s-head')]; },
+    tiles: VST.symbolTiles.build({ $: $, view: symView, cw: cwCard, insider: insSym, snow: snow }),
   });
   renderHero();
   renderSkeletons();
@@ -318,7 +325,7 @@ VST.auth.guard().then(function (ctx) {
   loadTurnover();
   const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
   openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
-  if (!urlSymbol) openTile(location.search);
+  if (!urlSymbol) openTile(location.search); else if (state.symbol) symWall.open(new URLSearchParams(location.search).get('tile'));
   load();
   setInterval(renderHero, 30000);
   setInterval(function () {
@@ -350,10 +357,10 @@ VST.auth.guard().then(function (ctx) {
   // Khung mở lại overview.html?symbol=HPG khi trang đang chạy: đổi mã ngay, không tải lại trang.
   VST.pageNav = function (search) {
     const s = (new URLSearchParams(search).get('symbol') || '').trim().toUpperCase();
-    if (/^[A-Z0-9]{2,12}$/.test(s)) { openSymbol(s); return; }
+    if (/^[A-Z0-9]{2,12}$/.test(s)) { const t = new URLSearchParams(search).get('tile'); if (s !== state.symbol || !t) openSymbol(s); if (t) symWall.open(t); return; }
     openTile(search);
   };
-  // overview.html?tile=so-hai: mở thẳng một ô (id ở js/overview-tiles.js).
+  // overview.html?tile=so-hai: mở thẳng một ô (id ở js/overview-tiles.js); ?symbol=HPG&tile=hoi-chan: ô của mã (js/overview-symbol-tiles.js).
   function openTile(search) {
     const id = new URLSearchParams(search).get('tile');
     if (!id) return;
@@ -363,6 +370,7 @@ VST.auth.guard().then(function (ctx) {
 
   function openSymbol(sym) {
     wall.close({ now: true });
+    if (!sym) symWall.close({ now: true }); // đổi sang mã khác thì ô đang mở giữ nguyên, chỉ thay số
     state.symbol = sym;
     $('notice').hidden = true;
     document.querySelector('main.ov').classList.toggle('sym-mode', !!sym);
@@ -370,6 +378,7 @@ VST.auth.guard().then(function (ctx) {
       state.recent = [sym].concat(state.recent.filter((s) => s !== sym)).slice(0, MAX_RECENT);
       saveRecent();
       symView.open(sym);
+      symWall.sync(); // chỉ số, hợp đồng tương lai: ẩn ô không áp dụng
     } else if (state.lastLoad) {
       setStatus('ok', 'Cập nhật ' + clock(state.lastLoad));
     }

@@ -47,6 +47,15 @@
       '"></i><i class="bg-down" style="width:' + w(b.down - b.floor) + '"></i><i class="bg-floor" style="width:' + w(b.floor) + '"></i></div></div>';
   }
 
+  // Mặt ô của thẻ Dải định giá (VST.PeBandsCard), dùng cho VN-Index và từng mã.
+  const VZ = { p2: ['rất đắt so với', 'down'], p1: ['đắt hơn', 'down'], m: ['quanh mức', 'ref'], n1: ['rẻ hơn', 'up'], n2: ['rất rẻ so với', 'up'] };
+  function valuation(card, size) {
+    const r = card && card.res, B = VST.peBands;
+    if (!r || r.current == null) return null;
+    const zn = VZ[B.zone(r)] || null, m = B.metric(card.metric), sp = B.span(card.span), pts = B.downsample(r.points.filter((p) => p.mult > 0), 120);
+    return { v: num(r.current, 1), unit: ' ' + m.label, cls: '', tone: zn ? zn[1] : '', sub: zn ? '<b class="' + zn[1] + '">' + zn[0] + '</b> trung bình' + (size === 's' ? '' : ' ' + num(r.mean, 1) + (sp ? ' (' + esc(sp.title.toLowerCase()) + ')' : '')) : 'Chưa đủ lịch sử để so', viz: line(pts.map((p) => p.mult), 'acc') };
+  }
+
   function build(c) {
     const $ = c.$, S = c.state, K = c.cards;
     const sec = (id) => { const e = $(id); return e ? e.closest('section') : null; };
@@ -158,13 +167,7 @@
     });
 
     // ---------- Định giá ----------
-    const VZ = { p2: ['rất đắt so với', 'down'], p1: ['đắt hơn', 'down'], m: ['quanh mức', 'ref'], n1: ['rẻ hơn', 'up'], n2: ['rất rẻ so với', 'up'] };
-    add('dinh-gia', 'dinh-gia', 'Dải định giá VN-Index', ['w', 's'], 'ov-vb', 1160, function (size) {
-      const r = K.val && K.val.res, B = VST.peBands;
-      if (!r || r.current == null) return null;
-      const zn = VZ[B.zone(r)] || null, m = B.metric(K.val.metric), sp = B.span(K.val.span), pts = B.downsample(r.points.filter((p) => p.mult > 0), 120);
-      return { v: num(r.current, 1), unit: ' ' + m.label, cls: '', tone: zn ? zn[1] : '', sub: zn ? '<b class="' + zn[1] + '">' + zn[0] + '</b> trung bình' + (size === 's' ? '' : ' ' + num(r.mean, 1) + (sp ? ' (' + esc(sp.title.toLowerCase()) + ')' : '')) : 'Chưa đủ lịch sử để so', viz: line(pts.map((p) => p.mult), 'acc') };
-    });
+    add('dinh-gia', 'dinh-gia', 'Dải định giá VN-Index', ['w', 's'], 'ov-vb', 1160, (size) => valuation(K.val, size));
     add('rs', 'dinh-gia', 'Sức mạnh giá RS', ['w', 's'], 'ov-rsr', 1000, function (size) {
       const k = K.rs;
       if (!k || !k.res) return null;
@@ -197,6 +200,6 @@
     return T;
   }
 
-  VST.overviewTiles = { build: build, GROUPS: GROUPS, _: { line: line, bars: bars, rows: rows, split: split, signed: signed, ty: ty } };
+  VST.overviewTiles = { build: build, GROUPS: GROUPS, _: { line: line, bars: bars, rows: rows, split: split, signed: signed, ty: ty, num: num, pct: pct, dir: dir, esc: esc, dm: dm, valuation: valuation } };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.overviewTiles;
 })(typeof window !== 'undefined' ? window : globalThis);
