@@ -44,6 +44,7 @@
       const d = f.contentDocument;
       d.open(); d.write(html); d.close();
       const w = f.contentWindow;
+      w.history.pushState = function () { throw new Error('khung xem thử không có địa chỉ riêng'); }; // Back trong khung dựng bằng document.write sẽ làm trắng trang; thử nút Back ở tests/wall-preview.html
       // msg=1: hộp báo (alert) và lỗi ghi ra console hiện thành chữ dưới trang, để đọc được bằng công cụ.
       if (qs.get('msg')) { const o = document.createElement('pre'); o.id = 'msg'; o.setAttribute('role', 'log'); o.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;max-height:40%;overflow:auto;background:#fff;color:#000;font:12px monospace;z-index:9;white-space:pre-wrap'; document.body.appendChild(o);
         const put = function (k, x) { o.textContent += k + ': ' + ((x && x.stack) || x) + '\n'; }; w.alert = function (x) { put('alert', x); }; const ce = w.console.error; w.console.error = function () { put('lỗi', arguments[0]); ce.apply(this, arguments); };

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Thử nút Back với lưới ô (js/wall.js) trong iframe có địa chỉ thật, giống khung ứng dụng: số giả, không cần đăng nhập.
+     tests/wall-preview.html : trang ngoài + iframe; Back phải đóng bảng đang mở, không rời trang. -->
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thử lưới ô (số giả)</title>
+  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/wall.css">
+  <style>body { margin: 0; } iframe { width: 100%; height: 88vh; border: 0; } #log { margin: 6px 12px; }</style>
+</head>
+<body>
+  <script>
+    if (!new URLSearchParams(location.search).get('in')) {
+      if (!location.hash) history.replaceState(null, '', location.pathname + '#mot');
+      document.body.innerHTML = '<p id="log"></p><button id="go" class="btn btn-sm">Sang trang khác</button><iframe title="Lưới ô" src="wall-preview.html?in=1"></iframe>';
+      document.getElementById('go').onclick = function () { location.hash = 'hai'; };
+      setInterval(function () {
+        const d = document.querySelector('iframe').contentDocument, s = d && d.getElementById('sheet');
+        document.getElementById('log').textContent = location.hash + ' · mốc ' + history.length + ' · bảng ' + (s && !s.hidden ? 'đang mở: ' + d.getElementById('tws-title').textContent : 'đóng');
+      }, 200);
+    } else {
+      document.body.innerHTML = '<main style="padding:12px"><div id="wall"></div><div id="sheet" hidden></div><div id="src"></div></main>';
+      const js = document.createElement('script');
+      js.src = '../js/wall.js';
+      js.onload = function () {
+        const tiles = ['Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu'].map(function (t, i) {
+          const el = document.createElement('section'); el.className = 'panel'; el.innerHTML = '<h2>Ô ' + t + '</h2><p>' + 'Nội dung chi tiết. '.repeat(60) + '</p>'; document.getElementById('src').appendChild(el);
+          return { id: 'o' + i, group: i < 3 ? 'a' : 'b', title: 'Ô ' + t, el: el, size: [i % 3 ? 's' : 'w', 's'], face: function () { return { v: String(i * 11), sub: 'số giả' }; } };
+        });
+        window.wall = new VST.Wall({ root: document.getElementById('wall'), sheet: document.getElementById('sheet'), prefKey: 'vst.wall.preview', groups: [{ id: 'a', name: 'Nhóm A', col: 0 }, { id: 'b', name: 'Nhóm B', col: 1 }], phone: function () { return matchMedia('(max-width: 699px)').matches; }, tiles: tiles });
+      };
+      document.body.appendChild(js);
+    }
+  </script>
+</body>
+</html>
