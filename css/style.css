@@ -723,7 +723,9 @@ html.auth-checking::after {
   html[data-density="compact"] body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(td, th):not(.vt-pad td) { padding-top: 3px; padding-bottom: 3px; }
   html[data-density="compact"] .shell-tab { min-height: 32px; margin: 3px 1px; padding: 0 10px; font-size: 13px; }
   html[data-density="compact"] .shell-mkt-cur { min-height: 32px; }
-  html[data-density="compact"] .shell-mkt-cur .mkt-ico { width: 24px; height: 24px; }
+  html[data-density="compact"] .shell-mkt-cur .mkt-ico { width: 20px; height: 20px; }
+  html[data-density="compact"] .shell-mkt-txt { line-height: 1.1; }
+  html[data-density="compact"] .shell-mkt-txt b { font-size: var(--fs-sm); }
   html[data-density="compact"] .ub-link, html[data-density="compact"] .ub-btn { min-height: 30px; }
   html[data-density="compact"] .ub-accent-btn { width: 30px; }
   html[data-density="compact"] .shell-fx-btn { width: 32px; height: 32px; }
@@ -3436,20 +3438,27 @@ body.shell {
   }
 }
 
-/* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ Chứng khoán VN | Forex & Vàng | Coin.
+/* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ CK Việt Nam | Vàng, Forex | Coin | CK Mỹ.
    Hàng tab bên phải ô này chỉ là các trang của thị trường đang chọn. */
 .shell-mkt { order: 0; position: relative; flex: none; }
 .shell-mkt[hidden] { display: none; }
-/* Nút: chỉ logo tròn của thị trường đang chọn (như TradingView), vùng bấm vuông var(--tap), không chữ; tên đầy đủ trong bảng chọn. */
+/* Nút: logo tròn | "Thị trường" (dòng nhỏ) trên tên | mũi tên. Có chữ để không nhầm với nút đổi ngôn ngữ. */
 .shell-mkt-cur {
-  width: var(--tap); height: var(--tap); min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  max-width: 100%; height: var(--tap); min-height: var(--tap); display: inline-flex; align-items: center; gap: 7px;
+  padding: 0 8px 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--tint); color: var(--text);
+  font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
+.shell-mkt-txt { min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+.shell-mkt-txt small { font-size: 10px; color: var(--text-dim); }
+.shell-mkt-txt b { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: 600; }
+.shell-mkt-txt .shell-mkt-short { display: none; }
+.shell-mkt-chev { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--text-dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.shell-mkt.open .shell-mkt-chev { transform: rotate(180deg); }
 /* Logo thị trường (VST.auth.MARKET_ICONS): hình tròn phủ kín, không viền. */
 .mkt-ico { flex: none; width: 20px; height: 20px; display: block; border-radius: 50%; }
-.shell-mkt-cur .mkt-ico { width: 28px; height: 28px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); transition: transform 0.15s; }
-.shell-mkt.open .shell-mkt-cur .mkt-ico { box-shadow: 0 0 0 2px var(--accent); }
-@media (hover: hover) { .shell-mkt-cur:hover .mkt-ico { transform: scale(1.06); } }
+.shell-mkt-cur .mkt-ico { width: 26px; height: 26px; }
+.shell-mkt.open .shell-mkt-cur { border-color: var(--accent); }
+@media (hover: hover) { .shell-mkt-cur:hover { background: var(--bg-hover); } }
 .shell-mkt-cur:focus-visible { outline: none; box-shadow: var(--ring); }
 /* Bảng chọn: nằm ngay dưới ô (padding-top giữ liền vùng rê chuột). */
 .shell-mkt-menu { position: absolute; z-index: 40; top: 100%; left: 0; min-width: 220px; padding-top: var(--sp-1); }
@@ -3496,6 +3505,8 @@ body.shell {
 .shell-more[hidden] { display: none; }
 @media (max-width: 767px) {
   body.shell.has-dock .shell-navwrap { display: none; }
+  body.shell.has-dock .shell-bar { flex-wrap: nowrap; } /* hàng tab đã ẩn: thanh khung luôn 1 hàng, thiếu chỗ thì tên thị trường co lại trước */
+  body.shell.has-dock .shell-mkt { flex: 0 1 auto; min-width: 0; }
   body.shell.has-dock .shell-ticker { padding-bottom: 0; }
   /* Thông báo nổi của khung nằm trên menu dưới + thanh trạng thái thị trường, không bị che. */
   body.shell.has-dock .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
@@ -4480,8 +4491,10 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .shell-bar .shell-fx-btn, .shell-user .ub-signout { width: 36px; height: 36px; min-height: 36px; }
   .shell-user { gap: 4px; }
   .shell-user .ub-accent-btn { width: 30px; }
-  .shell-mkt { min-width: 64px; }
-  .shell-mkt-cur { padding: 0 6px 0 10px; gap: 2px; }
+  .shell-mkt-cur { padding: 0 5px 0 4px; gap: 4px; }
+  .shell-mkt-cur .mkt-ico { width: 22px; height: 22px; }
+  .shell-mkt-txt small, .shell-mkt-txt .shell-mkt-long { display: none; }
+  .shell-mkt-txt .shell-mkt-short { display: block; }
 }
 .shell-theme-btn svg { width: 20px; height: 20px; stroke-width: 1.7; }
 .shell-theme-btn:hover { color: var(--text); }

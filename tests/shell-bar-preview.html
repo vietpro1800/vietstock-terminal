@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử thanh trên cùng của khung (không đăng nhập) · ThảoChi Stock</title>
+  <!-- Chạy index.html thật, chỉ bỏ qua đăng nhập; các trang con để trống, không ghi gì vào máy:
+       tests/shell-bar-preview.html?m=vn|fx|cr|us&w=390&h=300&open=1&theme=light&density=compact (open = mở bảng chọn thị trường)
+       all=1: xếp chồng cả bốn thị trường. Dòng chữ dưới mỗi khung: bề rộng nút, thanh có nằm một hàng không, chỗ còn cho hàng tab. -->
+  <style>html, body { margin: 0; background: #777; } iframe { display: block; width: 100%; border: 0; background: #000; } p { margin: 0 0 10px; font: 12px monospace; background: #fff; }</style>
+</head>
+<body>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), all = qs.get('all');
+      let html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '').replace(/<script src="js\/(pwa|warm)\.js[^>]*><\/script>/g, '')
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '"><script>(' + quiet + ')()<\/script>')
+        .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')()<\/script>'; });
+      (all ? ['vn', 'fx', 'cr', 'us'] : [qs.get('m') || 'vn']).forEach(function (m) {
+        const f = document.createElement('iframe'), o = document.createElement('p');
+        f.title = 'Xem thử ' + m; if (+qs.get('w')) f.style.width = +qs.get('w') + 'px'; f.style.height = (+qs.get('h') || (all ? 230 : innerHeight - 20)) + 'px';
+        document.body.append(f, o);
+        const d = f.contentDocument, w = f.contentWindow; d.open(); d.write(html); d.close();
+        setTimeout(function () {
+          if (qs.get('theme')) d.documentElement.dataset.theme = qs.get('theme');
+          if (qs.get('density')) d.documentElement.dataset.density = qs.get('density');
+          const it = d.querySelector('.shell-mkt-item[data-market="' + m + '"]'), btn = d.querySelector('.shell-mkt-cur');
+          if (!it) { o.textContent = 'Chưa dựng được nút'; return; }
+          it.click(); if (qs.get('open')) btn.click();
+          setTimeout(function () {
+            const box = function (e) { return e.getBoundingClientRect(); }, bar = d.querySelector('.shell-bar'), nav = d.querySelector('.shell-navwrap'), r = box(btn);
+            const kids = [].filter.call(bar.children, function (e) { return e.offsetWidth; }), mid = kids.map(function (e) { const q = box(e); return q.top + q.height / 2; });
+            const cut = [].some.call(btn.querySelectorAll('b'), function (b) { return b.scrollWidth > b.clientWidth; });
+            o.textContent = m + ' · màn ' + w.innerWidth + ' · nút ' + Math.round(r.width) + '×' + Math.round(r.height) + (cut ? ' CẮT CHỮ' : '') + ' · thanh cao ' + Math.round(box(bar).height) +
+              (Math.max.apply(null, mid) - Math.min.apply(null, mid) > 8 ? ' (nhiều hàng)' : ' (một hàng)') + (d.documentElement.scrollWidth > w.innerWidth || box(kids[kids.length - 1]).right > w.innerWidth ? ' THÒ NGANG' : '') + ' · hàng tab ' + Math.round(box(nav).width) + ' · tên đọc: ' + btn.getAttribute('aria-label');
+          }, 600);
+        }, 2500);
+      });
+      // Chạy trước mọi script của khung: không ghi localStorage, không nạp trang con.
+      function quiet() {
+        Storage.prototype.setItem = function () {};
+        Object.defineProperty(HTMLIFrameElement.prototype, 'src', { set: function () {}, get: function () { return ''; } });
+      }
+      function stub() {
+        VST.auth.client = null; VST.auth.signOut = function () {};
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: VST.auth.PAGES.map(function (p) { return p.id; }) } }); };
+      }
+    })();
+  </script>
+</body>
+</html>
