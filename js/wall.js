@@ -254,12 +254,14 @@ window.VST = window.VST || {};
       const flat = Math.min.apply(null, units) < Math.max.apply(null, units) * 0.35;
       cols.forEach((c, i) => c.classList.toggle('is-short', !flat && units[i] < Math.max.apply(null, units) * 0.65));
       if (cols[0]) cols[0].parentElement.classList.toggle('is-flat', flat);
+      const lines = []; // các hàng nhóm khi bỏ chia cột: chiều cao theo số hàng ô
       this.layout.groups.slice(1).forEach((g) => {
         const sec = this.o.root.querySelector('.tw-group[data-g="' + g[0] + '"]'), l = g[1].filter((id) => !this.els[id].hidden).map((id) => this.layout.size[id]), full = flat && l.reduce((n, x) => n + W[x] * H[x], 0) >= 8;
         sec.classList.toggle('is-full', full);
         sec.classList.toggle('is-lone', flat && l.length === 1);
-        if (full) sec.style.setProperty('--rows', L.rowsOf(l, 8));
+        if (l.length) { const n = L.rowsOf(l, full ? 8 : 4); if (full || !lines.length || lines[lines.length - 1].k !== 1) lines.push({ k: full ? 2 : 1, n: n }); else Object.assign(lines[lines.length - 1], { k: 2, n: Math.max(n, lines[lines.length - 1].n) }); }
       });
+      if (cols[0]) cols[0].parentElement.style.setProperty('--lines', lines.map((x) => 'minmax(auto, ' + x.n + 'fr)').join(' ') || 'auto');
       this.flat = flat;
       this.refresh(Object.keys(this.els).filter((id) => this.html[id] == null));
       if (this.current) { if (this.els[this.current].hidden) this.close({ now: true }); else this._lay(this.touched); }

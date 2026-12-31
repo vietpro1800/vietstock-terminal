@@ -169,7 +169,7 @@
       if (!l.length) return { v: 'Chưa có', text: true, sub: 'công bố nào gần đây' };
       const d = new Date(); d.setFullYear(d.getFullYear() - 1);
       const y = l.filter((o) => o.d >= d.toISOString().slice(0, 10)), n = (k) => y.filter((o) => o.side === k).length, reg = y.filter((o) => o.k === 'reg').length, side = n('buy') + n('sell'); // l gồm cả công bố các năm trước
-      return { v: num(y.length), sub: 'công bố trong một năm', foot: more([side || !reg ? null : ['Đăng ký giao dịch', num(reg)], side || y.length === reg ? null : ['Báo kết quả', num(y.length - reg)], n('buy') ? ['Công bố mua', num(n('buy')), 'up'] : null, n('sell') ? ['Công bố bán', num(n('sell')), 'down'] : null]), viz: rows(l.slice(0, 10).map((o) => [dm(o.d) + (o.who ? ' ' + o.who : ''), VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
+      return { v: num(y.length), sub: 'công bố trong một năm', foot: more([side || !reg ? null : ['Đăng ký giao dịch', num(reg)], side || y.length === reg ? null : ['Báo kết quả', num(y.length - reg)], n('buy') ? ['Công bố mua', num(n('buy')), 'up'] : null, n('sell') ? ['Công bố bán', num(n('sell')), 'down'] : null]), viz: rows(l.slice(0, 10).map((o) => [dm(o.d) || o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     }, stock);
     return T;
   }

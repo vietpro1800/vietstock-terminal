@@ -211,10 +211,10 @@
   .tw-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .tw-col .tw-group { order: 0; flex: var(--rows, 1) 1 auto; }
   .tw-col.is-short .tw-group { flex: none; }
-  .tw-cols.is-flat { flex-wrap: wrap; gap: var(--sp-2) 18px; }
+  .tw-cols.is-flat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: var(--lines, auto); gap: var(--sp-2) 18px; }
   .is-flat > .tw-col { display: contents; }
-  .is-flat .tw-group { flex: 1 1 calc(50% - 9px); }
-  .is-flat .tw-group.is-full { flex-basis: 100%; }
+  .is-flat .tw-group { order: var(--o, 0); }
+  .is-flat .tw-group.is-full { grid-column: 1 / -1; }
   .tw-group.is-full .tw-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .tw-group.is-lone .tw-tile { grid-column: 1 / -1; }
 }
