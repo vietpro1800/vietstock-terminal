@@ -230,7 +230,7 @@
           oa.a = 1; oa.r = 5; oa.c = 'soft'; oa.x = oa.y = oa.z = 0; Q.dot(i, qt, oa, r); const g = PQ(oa.x, oa.y, oa.z);
           if (!e || !g) continue;
           const w = Math.sin(Math.PI * p), px = mix(g.x, e.x, p) + w * (r[1] - 0.5) * 900, py = mix(g.y, e.y, p) + w * (r[2] - 0.5) * 900, q = Math.max(1.1, mix(Math.min(9, oa.r * g.s), rad * e.s, p) + w * 5 * r[3]) * 3.1, a = mix(on(lt, 0, 0.2) , al, p);
-          if (a > 0.01) { x.globalAlpha = a; x.drawImage(spr[c1], px - q, py - q, 2 * q, 2 * q); }
+          if (a > 0.01) { if (oa.c !== c1 && p < 0.5) { x.globalAlpha = a * (1 - 2 * p); x.drawImage(spr[oa.c], px - q, py - q, 2 * q, 2 * q); x.globalAlpha = a * 2 * p; } else x.globalAlpha = a; x.drawImage(spr[c1], px - q, py - q, 2 * q, 2 * q); } // đổi màu dần theo đường bay
           continue;
         }
         if (tp < 1) {

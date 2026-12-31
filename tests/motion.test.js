@@ -1,7 +1,7 @@
 // Bản tin động: gom số (js/motion-data.js), các cảnh (js/motion-market.js, js/motion-symbol.js) vẽ trên canvas giả, nút mở (js/motion-open.js), trình xem (js/motion-player.js).
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const J = (f) => path.join(__dirname, '..', 'js', f);
-['motion.js', 'motion-market.js', 'motion-symbol.js', 'motion-data.js'].forEach((f) => require(J(f)));
+['flow.js', 'motion.js', 'motion-market.js', 'motion-symbol.js', 'motion-data.js'].forEach((f) => require(J(f)));
 require('./motion-sample.js');
 const M = VST.motionNews, D = VST.motionData, copy = (o) => JSON.parse(JSON.stringify(o));
 let n = 0; const test = (name, f) => { f(); n++; console.log('  ✓ ' + name); };
@@ -40,7 +40,7 @@ const sample = (kind, v) => { const d = copy(MAU[kind]); if (kind === 'market') 
 
 test('đủ số thì đủ cảnh, mở đầu và kết thúc cố định', () => {
   assert.deepStrictEqual(run('market', sample('market')).names, ['intro', 'index', 'breadth', 'value', 'sector', 'impact', 'foreign', 'fg', 'end']);
-  assert.deepStrictEqual(run('symbol', sample('symbol')).names, ['intro', 'price', 'volume', 'compare', 'foreign', 'fund', 'fg', 'end']);
+  assert.deepStrictEqual(run('symbol', sample('symbol')).names, ['intro', 'sectorday', 'name', 'price', 'volume', 'compare', 'foreign', 'fund', 'fg', 'end']);
 });
 test('trường hợp khó vẽ được cả dọc lẫn ngang, thiếu số thì bỏ cảnh', () => {
   ['crash', 'boom', 'live'].forEach((v) => run('market', sample('market', v)));
@@ -71,6 +71,13 @@ test('cảnh đầu một mã: mọi chấm tụ thành tên mã, không còn qu
   const px = fs.readFileSync(J('motion-symbol.js'), 'utf8'); assert.ok(/wordPts/.test(px) && !/M\.look/.test(px)); assert.ok(U.canvas(10, 10).getContext);
 });
 
+test('cảnh nhóm ngành đứng trước tên mã; không có số ngành thì phim như cũ', () => {
+  const r = run('symbol', sample('symbol')); [r.words, r.wide].forEach((w) => { assert.ok(/Ngành Thực phẩm & Đồ uống/.test(w)); assert.ok(/Tiền giao dịch 627 tỷ, giảm 11%/.test(w), w.slice(0, 900)); assert.ok(/so với trung bình 20 phiên trước/.test(w) && /Tiền vào ròng 203 tỷ/.test(w)); });
+  const d = sample('symbol'); d.sectorDay = null; const o = run('symbol', d); assert.deepStrictEqual(o.names.slice(0, 2), ['intro', 'price']); assert.ok(!/Tiền giao dịch/.test(o.words));
+  const u = run('symbol', sample('symbol', 'upcom')); assert.ok(u.names.includes('sectorday') && /Tiền ra ròng 3,4 tỷ/.test(u.words) && !/so với trung bình/.test(u.words)); // chưa đủ phiên để so
+  const k = sample('symbol'); k.live = '10:35'; k.share = 0.3; assert.ok(/20 phiên trước, cùng giờ/.test(run('symbol', k).words));
+});
+
 // ---------- Gom số ----------
 const T0 = Date.UTC(2026, 11, 30) / 1000, DAY = 86400, NOW = Date.UTC(2026, 11, 30, 3, 35);
 const days = (k) => { const a = []; for (let t = T0; a.length < k; t -= DAY) if (new Date(t * 1000).getUTCDay() % 6) a.unshift(t); return a; };
@@ -79,6 +86,17 @@ const bul = () => ({
   breadth: { hose: { up: 100, down: 120, flat: 60, ceil: 3, floor: 2 }, hnx: { up: 0, down: 0, flat: 0, ceil: 0, floor: 0 }, upcom: { up: 90, down: 80, flat: 300, ceil: 9, floor: 4 } },
   value: { today: 9e12, avg20: 10e12 }, impact: { up: [{ symbol: 'VIC', points: 1.5 }], down: [{ symbol: 'GAS', points: -0.5 }] }, sectors: [{ sector: 'Ngân hàng', pct: 1.2, value: 3e12, n: 27 }, { sector: 'Trống', pct: null, value: 0, n: 3 }],
   foreign: { net: -2e11, buy: 1e12, sell: 1.2e12, streak: -3, top: null }, fg: { value: 23.4, label: 'Sợ hãi tột độ' },
+});
+test('nhóm ngành: % bình quân theo GTGD, tiền vào ra theo chiều giá, so trung bình 20 phiên trước', () => {
+  global.window = globalThis; require(J('sector-flow.js')); const info = {}, rows = []; const add = (s, sec, ref, price, ty, ceil) => { info[s] = { sector: sec }; rows.push({ symbol: s, ref: ref, price: price, value: ty * 1e9, ceil: ceil || ref * 1.07, floor: ref * 0.93 }); };
+  add('AAA', 'Thép', 10, 11, 30, 11); add('BBB', 'Thép', 20, 19, 10); add('CCC', 'Thép', 5, 5, 10); add('DDD', 'Dầu', 5, 6, 999); for (let i = 0; i < 9; i++) add('E' + i, 'Thép', 10, 10, 11 + i); rows.push({ symbol: 'FFF', ref: 1, price: null, value: 0 }); info.FFF = { sector: 'Thép' };
+  const past = Array.from({ length: 22 }, (_, i) => ({ date: '2026-12-' + String(i + 1).padStart(2, '0'), s: { AAA: [100, i < 2 ? 9e6 : 50000], BBB: [-50, 50000], DDD: [1, 7e6] } })), ix = [{ time: T0 - DAY, close: 1000 }, { time: T0, close: 1010 }];
+  const o = { rows: rows, info: info, symbol: 'CCC', sector: 'Thép', days: past, date: '2026-12-30', live: false, share: 1, cover: 1, index: ix }, d = D.sectorDay(o), tot = 50 + 135;
+  assert.ok(Math.abs(d.pct - (30 * 10 - 10 * 5) / tot) < 1e-9 && Math.abs(d.value - tot) < 1e-9); assert.deepStrictEqual([d.up, d.down, d.flat, d.inn, d.out, d.net, d.days, d.avg], [1, 1, 10, 30, 10, 20, 20, 100]); assert.strictEqual(d.index.toFixed(2), '1.00');
+  assert.strictEqual(d.top.length, 9); assert.ok(d.top.some((q) => q.s === 'CCC') && d.top[0].s === 'AAA' && d.top[0].lim === 'ceil'); // mã đang xem luôn có mặt dù giao dịch ít
+  const w = (q) => D.sectorDay(Object.assign({}, o, q)); assert.strictEqual(w({ days: past.slice(0, 10) }).avg, null); assert.strictEqual(w({ live: true, share: 0.3 }).avg, 30); assert.strictEqual(w({ live: true, share: 0.05 }).avg, null);
+  assert.strictEqual(w({ cover: 0.5 }), null); assert.strictEqual(w({ sector: '' }), null); assert.strictEqual(w({ symbol: 'FFF' }), null); assert.strictEqual(w({ rows: rows.slice(0, 2), symbol: 'AAA' }), null);
+  assert.strictEqual(w({ index: [] }).index, null);
 });
 test('thị trường: đổi đơn vị sang tỷ đồng và %, giá cuối là giá đang hiện', () => {
   const d = D.market(bul(), { fg: { prev: 21, week: null, month: 15 }, net20: -4.4e12 });
