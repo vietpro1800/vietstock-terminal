@@ -139,7 +139,7 @@
         this.match = stockMatcher(sym, this.names);
       }
       const name = (this.label || sym) + (this.names && this.names.length ? ' (' + this.names[this.names.length - 1] + ')' : '');
-      const hits = this.items.filter((it) => this.match(it.title + ' ' + it.summary));
+      const hits = this.hits = this.items.filter((it) => this.match(it.title + ' ' + it.summary)); // js/overview-symbol-tiles.js đọc lại
       if (this.days) {
         this.head.textContent = hits.length
           ? hits.length + ' tin nhắc tới ' + name + ' trong ' + this.days + ' ngày qua'

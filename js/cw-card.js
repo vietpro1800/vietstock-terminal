@@ -1,6 +1,6 @@
 // Thẻ "Chứng quyền <mã>" trong Tổng quan một mã (overview.html). Chỉ hiện với cổ phiếu có chứng quyền (VST.config.warrants.unders)
 // và tài khoản được mở trang Chứng quyền; chỉ tải (3 tệp JS + nến các mã CW) khi thẻ sắp vào khung nhìn.
-// new VST.CwCard({ tile, title, body, source, cfg: VST.config.warrants }) → open(mã)
+// new VST.CwCard({ tile, title, body, source, cfg: VST.config.warrants, now (true: tải ngay, không chờ vào khung nhìn) }) → open(mã); rows = các mã đã tính
 (function () {
   const VST = (window.VST = window.VST || {});
   const MAX = 6, FILES = ['js/warrants-data.js', 'js/warrants.js'];
@@ -18,12 +18,12 @@
 
   class CwCard {
     constructor(o) {
-      this.o = o; this.symbol = null; this.done = null; this.visible = typeof IntersectionObserver === 'undefined';
+      this.o = o; this.symbol = null; this.done = null; this.rows = null; this.visible = !!o.now || typeof IntersectionObserver === 'undefined';
       if (!this.visible) new IntersectionObserver((es) => { this.visible = es.some((e) => e.isIntersecting); if (this.visible) this.load(); }, { rootMargin: '200px' }).observe(o.tile);
       o.body.addEventListener('click', (e) => { const b = e.target.closest('[data-cw]'); if (b) VST.nav.open('warrants.html?cw=' + b.dataset.cw); });
     }
     open(symbol) {
-      this.symbol = symbol; this.done = null;
+      this.symbol = symbol; this.done = null; this.rows = null;
       const has = this.o.cfg.unders.indexOf(symbol) >= 0;
       this.o.tile.hidden = !has;
       if (!has) return;
@@ -53,6 +53,7 @@
       } catch (e) { if (sym === this.symbol) { this.done = null; this.o.body.innerHTML = '<p class="state-msg is-error">Chưa tải được chứng quyền. Kiểm tra mạng rồi mở lại mã.</p>'; } }
     }
     render(rows, time, got) {
+      this.rows = rows;
       const W = VST.warrants, d = new Date((time + 25200) * 1000), dm = String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');
       const total = rows.reduce((a, r) => a + r.value, 0), top = rows.slice().sort((a, b) => b.value - a.value).slice(0, MAX), itm = rows.filter((r) => r.state === 'itm').length;
       this.o.body.innerHTML = '<p class="ov-s-sub dim">' + rows.length + ' mã đang niêm yết, ' + itm + ' mã trong giá, giao dịch ' + money(total) + ' phiên ' + dm + '.' + (got && got.by !== 'vnd' ? ' Chưa lấy được điều khoản mới, đang dùng bảng ngày ' + W.fmtDate(got.date) + '.' : '') + ' Các mã sôi động nhất:</p>' +

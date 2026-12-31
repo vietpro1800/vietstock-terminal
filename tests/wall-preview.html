@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Thử lưới ô (số giả)</title>
-  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="next/wall.css">
+  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/wall.css">
   <style>body { margin: 0; } iframe { width: 100%; height: 88vh; border: 0; } #log { margin: 6px 12px; }</style>
 </head>
 <body>
@@ -22,7 +22,7 @@
     } else {
       document.body.innerHTML = '<main style="padding:12px"><div id="wall"></div><div id="src"></div></main>';
       const js = document.createElement('script');
-      js.src = 'next/wall.js';
+      js.src = '../js/wall.js';
       js.onload = function () {
         const tiles = ['Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu'].map(function (t, i) {
           const el = document.createElement('section'); el.className = 'panel'; el.innerHTML = '<h2>Ô ' + t + '</h2><p>' + 'Nội dung chi tiết. '.repeat(60) + '</p>'; document.getElementById('src').appendChild(el);

@@ -224,7 +224,6 @@
 }
 
 /* Thẻ Chứng quyền trong Tổng quan mã (js/cw-card.js) */
-.ov-tile.ov-s-cw { grid-column: 1 / -1; }
 .ov-tile.ov-s-cw[hidden] { display: none; }
 .ov-cw tbody tr { cursor: pointer; }
 .ov-cw tbody tr:hover td { background: var(--row-hover); }

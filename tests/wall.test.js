@@ -38,6 +38,7 @@ test('đọc bản đã lưu: bỏ ô lạ, ô trùng, nhóm lạ; ô mới về
 
 // ---------- Giao diện trên overview.html thật ----------
 G.document = D.document; G.localStorage = D.localStorage; G.innerWidth = 1400; G.innerHeight = 900;
+G.scrollBy = () => {}; G.dispatchEvent = (e) => { (wins[e.type] || []).forEach((f) => f(e)); }; G.Event = G.Event || class { constructor(t) { this.type = t; } };
 G.matchMedia = () => ({ matches: false });
 const wins = {}; G.addEventListener = (t, f) => { (wins[t] = wins[t] || []).push(f); };
 let hist = 1; G.history = { get length() { return hist; }, pushState() { hist++; }, back() { (wins.popstate || []).forEach((f) => f()); } };
@@ -46,7 +47,7 @@ const P = Object.getPrototypeOf(D.document.createElement('div'));
 Object.defineProperty(P, 'offsetParent', { get() { return this.parentElement; } });
 D.document.documentElement.style.setProperty = () => {};
 delete require.cache[require.resolve('../js/wall.js')];
-require('../js/wall.js'); require('../js/overview-tiles.js');
+require('../js/wall.js'); require('../js/overview-tiles.js'); require('../js/overview-symbol-tiles.js');
 VST.news.timeAgo = () => '5 phút trước'; // thật: js/news.js khi có document
 const $ = (id) => D.document.getElementById(id), T = VST.overviewTiles, day = 86400;
 const bars = (n, f) => Array.from({ length: n }, (x, i) => ({ time: 1798000000 + i * day, close: f(i), open: f(i), high: f(i), low: f(i), volume: 1 }));
@@ -55,19 +56,19 @@ const state = { news: null, feed: [], radarSyms: [], fRows: null, turn: null, la
 let liq = null, by = null, ran = [];
 const tiles = T.build({ $, state, sparkDays: 60, indices: [{ symbol: 'VNINDEX', name: 'VN-Index' }, { symbol: 'VN30', name: 'VN30' }, { symbol: 'UPCOM', name: 'UPCoM' }], bars: (s) => B[s], cards, by: () => by, liquidity: () => liq,
   hot: () => [{ symbol: 'HPG', pct: 0.012 }], sess: () => ({ live: false }), run: { motion: () => ran.push('phim'), report: () => ran.push('báo cáo') } });
-const W = new VST.Wall({ root: $('ov-wall'), sheet: $('ov-sheet'), groups: T.GROUPS, tiles, prefKey: 'k', phone: () => false });
+const W = new VST.Wall({ root: $('ov-wall'), groups: T.GROUPS, tiles, prefKey: 'k', phone: () => false });
 const tile = (id) => $('ov-wall').querySelector('.tw-tile[data-id="' + id + '"]'), txt = (id) => tile(id).querySelector('.tw-face').textContent;
 
 test('mọi thẻ thị trường của trang đều thành ô, không thẻ nào bị bỏ sót', () => {
   const sections = D.document.querySelectorAll('.ov-mkt').filter((e) => e.classList.contains('ov-tile'));
   eq(sections.length, 18);
-  sections.forEach((s) => assert(s.dataset.tile && s.closest('.tws-body'), s.className));
+  sections.forEach((s) => assert(s.dataset.tile && s.closest('.tw-tile').dataset.id === s.dataset.tile, s.className));
   eq(new Set(tiles.map((t) => t.id)).size, 21);
   assert(!html.includes('ov-shortcuts'));
 });
 test('chưa có số: ô ghi đang tải hoặc Chưa có số, không tự đặt số', () => {
   tiles.forEach((t) => { if (t.id !== 'radar') assert(!/\d/.test(txt(t.id).replace(t.title, '')), t.id + ': ' + txt(t.id)); });
-  eq(tile('so-hai').querySelectorAll('.skeleton').length, 2);
+  eq(tile('so-hai').querySelectorAll('.tw-face .skeleton').length, 2);
   $('ov-fg').innerHTML = '<p class="state-msg is-error">Nguồn lỗi</p>'; W.refresh(['so-hai']);
   assert(txt('so-hai').includes('Chưa có số')); eq(tile('so-hai').title, 'Nguồn lỗi');
 });
@@ -102,15 +103,23 @@ test('có số: mặt ô đúng số, đúng dấu, đúng đơn vị', () => {
   // Mọi cỡ ô đều vẽ được (đổi cỡ khi sắp xếp).
   tiles.forEach((t) => ['s', 'w', 'l'].forEach((z) => t.face(z)));
 });
-test('bấm ô thì mở đúng thẻ, Back và Esc đóng, nút việc chạy mà không mở ô', () => {
+test('bấm ô thì chính ô đó nở ra tại chỗ; bấm lại, bấm ô khác, Back và Esc đều thu lại', () => {
+  const open = () => D.document.querySelectorAll('.tw-tile.is-open').map((e) => e.dataset.id);
+  assert(!html.includes('ov-sheet'));
   tile('so-hai').querySelector('.tw-hit').click();
-  eq(W.current, 'so-hai'); eq($('ov-sheet').hidden, false); eq(D.document.querySelector('.is-open').dataset.tile, 'so-hai'); eq(hist, 2);
-  wins.popstate.forEach((f) => f());
-  eq(W.current, null); eq($('ov-sheet').hidden, true); eq(D.document.querySelector('.is-open'), null);
-  W.open('nhip'); W.step(1); assert(W.current && W.current !== 'nhip'); D.document.root.dispatch('keydown', { key: 'Escape' }); eq(W.current, null);
-  W.open('ma'); W.close({ now: true }); eq($('ov-sheet').hidden, true);
+  eq(W.current, 'so-hai'); eq(open(), ['so-hai']); eq(hist, 2); eq(tile('so-hai').querySelector('.tw-hit').getAttribute('aria-expanded'), 'true');
+  tile('nhip').querySelector('.tw-hit').click(); eq(open(), ['nhip']); eq(hist, 2); // đổi ô: ô cũ thu lại, không thêm mốc Back
+  $('ov-mtm').click(); eq(W.current, 'nhip'); // bấm trong thẻ đang mở không thu ô
+  wins.popstate.forEach((f) => f()); eq(W.current, null); eq(open(), []);
+  W.open('nhip'); tile('nhip').querySelector('.tw-hit').click(); eq(W.current, null); eq(tile('nhip').querySelector('.tw-hit').getAttribute('aria-expanded'), 'false');
+  W.open('nhip'); D.document.root.dispatch('keydown', { key: 'Escape', target: D.document.body }); eq(W.current, null);
+  W.open('ma'); W.edit(true); eq(open(), []); W.edit(false);
   tile('ban-tin').querySelector('[data-act="0"]').click(); tile('ban-tin').querySelector('[data-act="1"]').click();
   eq(ran, ['phim', 'báo cáo']); eq(W.current, null);
+});
+test('ô mở rộng vừa đủ thẻ: ít nhất 2 cột, không quá số cột của nhóm', () => {
+  eq([400, 560, 600, 1160].map((w) => L.spanOf(w, 695, 4, 10)), [3, 3, 4, 4]); eq(L.spanOf(300, 695, 4, 10), 2);
+  eq(L.spanOf(1000, 1400, 8, 10), 6); eq(L.spanOf(900, 370, 2, 8), 2);
 });
 test('sắp xếp: ghim, đổi cỡ, lưu lại, về mặc định; đang sắp xếp thì bấm ô không mở', () => {
   W.edit(true);
@@ -119,6 +128,41 @@ test('sắp xếp: ghim, đổi cỡ, lưu lại, về mặc định; đang sắ
   const s = JSON.parse(D.mem.k); eq(s.groups[0], ['pin', ['radar']]); eq(s.size.radar, 'w');
   W.reset(); eq(tile('radar').closest('.tw-group').dataset.g, 'dong-tien'); assert(!('k' in D.mem)); W.edit(false);
   eq($('ov-wall').querySelector('.tw-group[data-g="pin"]').hidden, true);
+});
+
+// ---------- Tổng quan một mã ----------
+const sym = { symbol: null, k: 'stock', kind() { return this.k; }, period: '6m', cfg: { backtest: { indexSymbol: 'VNINDEX' } }, quote() { return VST.overview.quote(this.bars); }, turnDaily: () => [], tapeList: [] };
+const cw = { rows: null }, sn = { res: null };
+const ST = VST.symbolTiles.build({ $, view: sym, cw, insider: { rows: null }, snow: sn });
+$('ov-s-cw').hidden = true;
+const SW = new VST.Wall({ root: $('ov-s-wall'), groups: VST.symbolTiles.GROUPS, tiles: ST, prefKey: 'k2', phone: () => false });
+const st = (id) => $('ov-s-wall').querySelector('.tw-tile[data-id="' + id + '"]'), sx = (id) => st(id).querySelector('.tw-face').textContent;
+test('mọi thẻ của trang từng mã đều thành ô, trừ thẻ Giá ở đầu trang', () => {
+  const l = D.document.querySelectorAll('#ov-sym section').filter((e) => e.classList.contains('ov-tile') && !e.classList.contains('ov-s-head'));
+  eq(l.length, 18); l.forEach((s) => assert(s.closest('.tw-tile') && s.closest('.tw-tile').dataset.id === s.dataset.tile, s.className));
+  eq(new Set(ST.map((t) => t.id)).size, 18); assert(!ST.some((t) => tiles.some((x) => x.id === t.id)), 'id ô hai trang không trùng');
+});
+test('từng mã: chưa có số thì không tự đặt số; có số thì đúng số', () => {
+  sym.symbol = 'HPG'; SW.sync();
+  ST.forEach((t) => assert(!/\d/.test(sx(t.id).replace(t.title, '')), t.id + ': ' + sx(t.id)));
+  sym.bars = bars(400, (i) => 20 + i * 0.01); sym.index = { bars: bars(400, () => 1700) };
+  sym.fl = Object.assign(VST.overview.flow([{ price: 24, vol: 1e6, side: 'M' }, { price: 24, vol: 5e5, side: 'B' }], { big: 1e9, huge: 5e9 }), { day: '2026-12-30' });
+  sym.fund = { ratio: { roe: 0.142, shares: 7.6e9, dividendYield: 0.01 }, val: { pe: 12.34, pb: 1.51 } };
+  sym.peers = { rows: [{ symbol: 'HPG', roe: 0.142 }], rank: 1, count: 12, sector: 'Thép' };
+  sym.cs = { verdict: 'THEO DÕI', cards: [{ label: 'QUÉT', score: 0.5 }, { label: 'TỔNG HỢP', score: 0.62 }] }; sym.sigs = [];
+  sn.res = { forSymbol: 'HPG', total: 18, level: 4, known: 25, max: 30, axes: [{ full: 'Định giá', known: 6, score: 4 }] };
+  SW.refresh();
+  assert(sx('hieu-suat').includes('VN-Index 0,0%'), sx('hieu-suat')); assert(/^Biểu đồ giá\+\d+,\d\d%6 tháng, cao 23,99/.test(sx('gia')), sx('gia'));
+  assert(sx('dong-tien-ma').includes('+12 tỷ') && sx('dong-tien-ma').includes('mua chủ động ròng, phiên 30/12'), sx('dong-tien-ma'));
+  assert(sx('chi-so').includes('12,3 P/E') && sx('chi-so').includes('P/B 1,51') && sx('chi-so').includes('14,2%'), sx('chi-so'));
+  assert(sx('cung-nganh').includes('1/12')); assert(sx('hoi-chan').includes('Theo dõi') && sx('hoi-chan').includes('62/100')); assert(sx('bong-tuyet').includes('18/30')); assert(sx('tin-hieu').includes('Chưa có'));
+  sn.res.forSymbol = 'VCB'; SW.refresh(); assert(!sx('bong-tuyet').includes('18'), 'số của mã cũ không được ở lại');
+  ST.forEach((t) => ['s', 'w', 'l'].forEach((z) => t.face(z)));
+});
+test('từng mã: thẻ không áp dụng thì ẩn ô, ô đang mở bị ẩn thì tự thu', () => {
+  eq(st('chung-quyen').hidden, true); $('ov-s-cw').hidden = false; SW.sync(); eq(st('chung-quyen').hidden, false);
+  SW.open('chi-so'); eq(SW.current, 'chi-so'); sym.k = 'index'; SW.sync(); eq(SW.current, null);
+  eq(['chi-so', 'so-lenh', 'dinh-gia-ma', 'gia', 'tin-ma'].map((id) => st(id).hidden), [true, true, true, false, false]);
 });
 test('hình nhỏ: cột âm dương nằm hai bên đường 0, thiếu số thì để trống chỗ đó', () => {
   const s = T._.bars([10, null, -10]);
