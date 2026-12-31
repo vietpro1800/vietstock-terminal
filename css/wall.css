@@ -235,6 +235,8 @@
 .tz-stack { height: 100%; display: flex; flex-flow: column wrap; align-content: flex-start; justify-content: space-evenly; gap: 8px; overflow: hidden; }
 .tz-stack > * { flex: none; width: 100%; }
 .tz-band { position: relative; height: 4px; margin: 5px 0; border-radius: 2px; background: linear-gradient(90deg, var(--ssi-floor), var(--down) 25%, var(--ref) 50%, var(--up) 75%, var(--ssi-ceil)); opacity: 0.85; }
+.tw-tile[data-id^="lanh-dao"] .tz-rows span { flex: none; }
+.tw-tile[data-id^="lanh-dao"] .tz-rows b { flex: 0 1 auto; max-width: none; }
 .tz-band i { position: absolute; top: -3px; left: var(--p); width: 4px; height: 10px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg-panel); }
 .tz-px.more { padding-top: 8px; border-top: 1px solid var(--border); }
 .tw-tile:not(.is-open)[data-id="gia-ma"] .tw-v small { margin-left: 8px; font-size: 15px; }
