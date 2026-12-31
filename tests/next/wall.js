@@ -358,7 +358,8 @@ window.VST = window.VST || {};
       });
       const tall = (need + gap) / f.h, y = [0];
       for (let i = 0; i < f.rows; i++) y.push(y[i] + (i >= f.r && i < f.r + f.h ? tall : R + gap));
-      const put = (x, p) => Object.assign(x.style, { left: p.x * step + 'px', top: y0 + y[p.y] + 'px', width: p.w * step - gap + 'px', height: y[p.y + p.h] - y[p.y] - gap + 'px' });
+      // Bề ngang tính theo % để thanh cuộn hiện ra (trang dài thêm) thì ô vẫn khít mép.
+      const at = (k, less) => 'calc((100% + ' + gap + 'px) * ' + k / cols + ' - ' + less + 'px)', put = (x, p) => Object.assign(x.style, { left: at(p.x, 0), top: y0 + y[p.y] + 'px', width: at(p.w, gap), height: y[p.y + p.h] - y[p.y] - gap + 'px' });
       this.eff = {};
       f.at.forEach((p) => { put(this.els[p.id], p); this.eff[p.id] = p.w > 1 ? (p.h > 1 ? 'l' : 'w') : 's'; });
       put(e, { x: f.x, y: f.r, w: n, h: f.h });
