@@ -13,51 +13,51 @@
     const vol = (v) => (v >= 1e6 ? num(v / 1e6, 2) + ' tr' : v >= 1e4 ? num(v / 1e3, 1) + ' N' : num(v));
     const stock = () => S.kind() === 'stock', rp = (v) => (v == null ? null : num(v * 100, 1) + '%');
     const T = [];
-    const add = (id, group, title, size, body, width, face, show) => {
+    const add = (id, group, title, size, body, face, show) => {
       const b = $(body), el = b && b.closest('section');
-      if (el) T.push({ id: id, group: group, title: title, size: size, el: el, width: width, face: (s) => (S.symbol ? face(s) : null), show: () => !el.hidden && (!show || !S.symbol || show()) });
+      if (el) T.push({ id: id, group: group, title: title, size: size, el: el, face: (s) => (S.symbol ? face(s) : null), show: () => !el.hidden && (!show || !S.symbol || show()) });
     };
 
     // ---------- Giá và kỹ thuật ----------
-    add('gia', 'ky-thuat', 'Biểu đồ giá', ['l', 'w'], 'ov-s-plot', 900, function (size) {
+    add('gia', 'ky-thuat', 'Biểu đồ giá', ['l', 'w'], 'ov-s-plot', function (size) {
       const l = S.bars && ov.periodBars(S.bars, S.period);
       if (!l || l.length < 2) return null;
       const v = l.map((b) => b.close), p = ov.PERIODS.find((x) => x.key === S.period), r = last(v) / v[0] - 1, cls = dir(r);
       return { v: pct(r), cls: cls, sub: (p ? p.label.toLowerCase() : '') + (size === 's' ? '' : ', cao ' + num(Math.max.apply(null, v), 2) + ', thấp ' + num(Math.min.apply(null, v), 2)), viz: line(v, cls) };
     });
-    add('hieu-suat', 'ky-thuat', 'Hiệu suất', ['w', 's'], 'ov-s-perfbody', 600, function (size) {
+    add('hieu-suat', 'ky-thuat', 'Hiệu suất', ['w', 's'], 'ov-s-perfbody', function (size) {
       const q = S.quote(), l = S.bars && S.bars.length > 1 ? ov.perf(S.bars, q && q.price) : null, m = l && l.find((x) => x.key === '1m');
       if (!m || m.pct == null) return null;
       const ix = S.index && S.symbol !== S.cfg.backtest.indexSymbol ? ov.perf(S.index.bars).find((x) => x.key === '1m').pct : null, n = { s: 0, w: 3, l: 6 }[size] || 0;
       return { v: pct(m.pct, 1), cls: dir(m.pct), sub: '1 tháng' + (ix == null ? '' : ', VN-Index ' + pct(ix, 1)),
         viz: rows(l.filter((x) => x.key !== '1m' && x.pct != null && (size === 'l' || ['3m', '1y', 'ytd'].indexOf(x.key) >= 0)).slice(0, n || 3).map((x) => [x.label, pct(x.pct, 1), dir(x.pct)])) };
     });
-    add('bien-do', 'ky-thuat', 'Biên độ giá', ['w', 's'], 'ov-s-rangebody', 600, function () {
+    add('bien-do', 'ky-thuat', 'Biên độ giá', ['w', 's'], 'ov-s-rangebody', function () {
       const q = S.quote(), y = q && ov.range52(S.bars, q.price, 250);
       if (!y || y.fromHigh == null) return null;
       const i = S.intra, m = Math.round(y.pos * 100);
       return { v: pct(y.fromHigh, 1), cls: y.fromHigh > -0.03 ? 'up' : m < 25 ? 'down' : 'ref', sub: 'so với đỉnh 52 tuần', meter: m,
         viz: i && i.bars && i.bars.length > 2 ? line(i.bars.map((b) => b.close), dir(q.chg)) : rows([['Đỉnh 52 tuần', num(y.hi, 2)], ['Đáy 52 tuần', num(y.lo, 2)]]) };
     });
-    add('so-hai-ma', 'ky-thuat', 'Sợ hãi & Tham lam', ['s', 's'], 'ov-s-fgbody', 1080, function () {
+    add('so-hai-ma', 'ky-thuat', 'Sợ hãi & Tham lam', ['s', 's'], 'ov-s-fgbody', function () {
       const r = S.fgCard && S.fgCard.res, f = r && VST.fearGreed.at(r, 0);
       if (!f) return null;
       const cls = { xf: 'down', f: 'down', n: 'ref', g: 'up', xg: 'up' }[f.level];
       return { v: num(f.value), unit: '/100', cls: cls, sub: f.label, meter: f.value, viz: line(r.value.slice(-60), cls) };
     });
-    add('hoi-chan', 'ky-thuat', 'Hội chẩn kỹ thuật', ['s', 's'], 'ov-s-consultbody', 560, function (size) {
+    add('hoi-chan', 'ky-thuat', 'Hội chẩn kỹ thuật', ['s', 's'], 'ov-s-consultbody', function (size) {
       const r = S.cs, s = r && last(r.cards);
       if (!s) return null;
       const cls = { 'MUA': 'up', 'BÁN': 'down' }[r.verdict] || 'ref';
       return { v: esc(r.verdict.charAt(0) + r.verdict.slice(1).toLowerCase()), text: true, cls: cls, sub: 'điểm ' + num(s.score * 100) + '/100', meter: s.score * 100, viz: rows(r.cards.slice(0, z(size, 3, 5)).map((x) => [x.label.charAt(0) + x.label.slice(1).toLowerCase(), num(x.score * 100)])) };
     });
-    add('mau-hinh', 'ky-thuat', 'Mẫu hình kỹ thuật', ['s', 's'], 'ov-s-patbody', 1000, function (size) {
+    add('mau-hinh', 'ky-thuat', 'Mẫu hình kỹ thuật', ['s', 's'], 'ov-s-patbody', function (size) {
       const l = S.patCard && S.patCard.list();
       if (!l || !l.length) return null;
       const h = l[0].hit, name = (x) => VST.patterns.get(x.id).label, st = (x) => (x.forming ? 'đang hình thành' : x.state === 'stop' ? 'đã hỏng' : 'báo ' + (x.dir > 0 ? 'tăng' : 'giảm'));
       return { v: esc(name(h)), text: true, cls: h.state === 'stop' ? '' : h.dir > 0 ? 'up' : 'down', sub: st(h) + (l.length > 1 ? ', còn ' + (l.length - 1) + ' mẫu' : ''), viz: rows(l.slice(1, z(size, 4, 7)).map((x) => [name(x.hit), st(x.hit), x.hit.state === 'stop' ? '' : x.hit.dir > 0 ? 'up' : 'down'])) };
     });
-    add('tin-hieu', 'ky-thuat', 'Tín hiệu chiến lược', ['s', 's'], 'ov-s-signals', 560, function (size) {
+    add('tin-hieu', 'ky-thuat', 'Tín hiệu chiến lược', ['s', 's'], 'ov-s-signals', function (size) {
       const l = S.sigs, name = (x) => { const s = VST.backtest.STRATEGIES[x.strategy]; return s ? s.name : x.strategy; };
       if (!l) return null;
       if (!l.length) return { v: 'Chưa có', text: true, sub: 'trong 60 phiên gần nhất' };
@@ -67,13 +67,13 @@
 
     // ---------- Dòng tiền ----------
     const part = (name, g) => (g && g.buyPct != null ? '<div class="tz-split"><span>' + name + ' ' + num(g.buyPct * 100) + '% mua</span><div class="ov-breadth-bar"><i class="bg-up" style="width:' + (g.buyPct * 100).toFixed(1) + '%"></i><i class="bg-down" style="width:' + (100 - g.buyPct * 100).toFixed(1) + '%"></i></div></div>' : '');
-    add('dong-tien-ma', 'dong-tien', 'Dòng tiền trong phiên', ['w', 'w'], 'ov-s-flowbody', 560, function () {
+    add('dong-tien-ma', 'dong-tien', 'Dòng tiền trong phiên', ['w', 'w'], 'ov-s-flowbody', function () {
       const f = S.fl, a = f && f.active;
       if (!a || !a.count || a.buyPct == null) return null;
       const more = [['Lệnh lớn', f.big], ['Siêu lớn', f.huge]].filter((x) => x[1].buyPct != null);
       return { v: ty(a.net), cls: dir(a.net), sub: (a.net >= 0 ? 'mua' : 'bán') + ' chủ động ròng' + (f.day ? ', phiên ' + dm(f.day) : ''), viz: [['Chủ động', a]].concat(more).map((x) => part(x[0], x[1])).join('') };
     }, stock);
-    add('khoi-ngoai-ma', 'dong-tien', 'Khối ngoại', ['w', 'w'], 'ov-s-foreignbody', 900, function () {
+    add('khoi-ngoai-ma', 'dong-tien', 'Khối ngoại', ['w', 'w'], 'ov-s-foreignbody', function () {
       const f = S.foreign;
       if (!f || !f.rows || f.backup) return null;
       const d = ov.foreignDays(f.rows, S.bars, S.rt && S.rt.foreign, 20), ok = d.filter((r) => !r.missing), l = last(ok);
@@ -81,14 +81,14 @@
       const s5 = ok.slice(-5).reduce((a, r) => a + r.net, 0), o = Array.isArray(S.fOwn) ? last(S.fOwn) : null;
       return { v: ty(l.net), cls: dir(l.net), sub: (l.live ? 'tạm tính' : 'phiên ' + dm(ov.dateKey(l.time))) + (ok.length >= 5 ? '. 5 phiên <b class="' + dir(s5) + '">' + ty(s5) + '</b>' : '') + (o && o.own != null ? '. Nắm ' + num(o.own, 1) + '%' : ''), viz: bars(d.map((r) => (r.missing ? null : r.net))) };
     }, stock);
-    add('so-lenh', 'dong-tien', 'Sổ lệnh', ['w', 's'], 'ov-s-bookbody', 460, function (size) {
+    add('so-lenh', 'dong-tien', 'Sổ lệnh', ['w', 's'], 'ov-s-bookbody', function (size) {
       const q = S.rt, l = S.tapeList || [], b = q && q.bids[0], a = q && q.asks[0], ref = q ? q.price - q.change : null, px = (p) => '<i class="' + dir(p - ref) + '">' + num(p, 2) + '</i>';
       const day = l.length ? dm(ov.dateKey(l[0].time)) : '', hm = (t) => new Date((t + 25200) * 1000).toISOString().slice(11, 16);
       const viz = rows(l.slice(0, z(size, 3, 6)).map((t) => [hm(t.time) + '  ' + num(t.price, 2), vol(t.vol), t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : '']));
       if (b && a && b.price > 0 && a.price > 0) return { v: px(b.price) + ' / ' + px(a.price), sub: 'mua ' + vol(b.vol || 0) + ', bán ' + vol(a.vol || 0), viz: viz };
       return l.length ? { v: num(l[0].price, 2), sub: 'khớp cuối ' + hm(l[0].time) + ', ' + day, viz: viz } : null;
     }, stock);
-    add('vong-quay-ma', 'dong-tien', 'Vòng quay vốn hóa', ['w', 's'], 'ov-s-turnbody', 800, function () {
+    add('vong-quay-ma', 'dong-tien', 'Vòng quay vốn hóa', ['w', 's'], 'ov-s-turnbody', function () {
       const d = S.turn && S.turn.shares ? S.turnDaily() : null, s = d && d.length ? VST.turnover.summary(d, VST.turnover.buckets(d, '20d')) : null;
       if (!s) return null;
       const m = s.mult;
@@ -96,24 +96,24 @@
     }, stock);
 
     // ---------- Cơ bản và định giá ----------
-    add('dinh-gia-ma', 'co-ban', 'Dải định giá', ['w', 's'], 'ov-s-vbbody', 1160, (size) => H.valuation(S.vbCard, size), () => stock() || S.symbol === S.cfg.backtest.indexSymbol);
-    add('chi-so', 'co-ban', 'Chỉ số cơ bản', ['w', 'w'], 'ov-s-fundbody', 600, function (size) {
+    add('dinh-gia-ma', 'co-ban', 'Dải định giá', ['w', 's'], 'ov-s-vbbody', (size) => H.valuation(S.vbCard, size), () => stock() || S.symbol === S.cfg.backtest.indexSymbol);
+    add('chi-so', 'co-ban', 'Chỉ số cơ bản', ['w', 'w'], 'ov-s-fundbody', function (size) {
       const f = S.fund, ok = (x) => (x && !x.error ? x : null), q = S.quote();
       if (!f) return null;
       const d = ov.fundamentals(ok(f.ratio), ok(f.val), q && q.price), l = [['P/E', d.pe == null ? null : num(d.pe, 1)], ['P/B', d.pb == null ? null : num(d.pb, 2)], ['ROE', rp(d.roe)], ['Cổ tức', rp(d.dividendYield)], ['Biên LN gộp', rp(d.grossMargin)], ['Vốn hóa', d.mcap == null ? null : num(d.mcap / 1e9) + ' tỷ']].filter((x) => x[1] != null);
       return l.length ? { v: l[0][1], unit: ' ' + l[0][0], sub: l.length > 1 ? l[1][0] + ' ' + l[1][1] : '', viz: rows(l.slice(2, z(size, 5, 6))) } : null;
     }, stock);
-    add('cung-nganh', 'co-ban', 'Cùng ngành', ['w', 's'], 'ov-s-peersbody', 700, function (size) {
+    add('cung-nganh', 'co-ban', 'Cùng ngành', ['w', 's'], 'ov-s-peersbody', function (size) {
       const p = S.peers;
       if (!p || !p.rows || !p.rows.length) return null;
       return { v: p.rank ? num(p.rank) : '–', unit: '/' + num(p.count), sub: 'vốn hóa ngành ' + esc(p.sector), viz: rows([['', 'ROE']].concat(p.rows.slice(0, z(size, 3, 6)).map((r) => [r.symbol, rp(r.roe) || '–', r.symbol === S.symbol ? 'ref' : '']))) };
     }, stock);
-    add('bong-tuyet', 'co-ban', 'Bông tuyết cơ bản', ['w', 's'], 'ov-s-snowbody', 560, function (size) {
+    add('bong-tuyet', 'co-ban', 'Bông tuyết cơ bản', ['w', 's'], 'ov-s-snowbody', function (size) {
       const r = c.snow && c.snow.res;
       if (!r || r.forSymbol !== S.symbol || r.none) return null;
       return { v: num(r.total), unit: '/30', cls: r.level >= 4 ? 'up' : r.level <= 2 ? 'down' : 'ref', sub: r.known < r.max ? 'có số liệu ' + r.known + '/' + r.max + ' mục' : 'đủ ' + r.max + ' mục', meter: r.total / 30 * 100, viz: rows(r.axes.slice(0, z(size, 4, 5)).map((a) => [a.full, a.known ? a.score + '/6' : '–'])) };
     }, stock);
-    add('chung-quyen', 'co-ban', 'Chứng quyền', ['w', 'w'], 'ov-s-cwbody', 760, function (size) {
+    add('chung-quyen', 'co-ban', 'Chứng quyền', ['w', 'w'], 'ov-s-cwbody', function (size) {
       const l = c.cw && c.cw.rows;
       if (!l || !l.length) return null;
       const t = l.slice().sort((a, b) => b.value - a.value), s = l.reduce((a, r) => a + r.value, 0);
@@ -121,14 +121,14 @@
     });
 
     // ---------- Tin tức ----------
-    add('tin-ma', 'tin-tuc', 'Tin tức', ['w', 'w'], 'ov-s-newsbody', 700, function (size) {
+    add('tin-ma', 'tin-tuc', 'Tin tức', ['w', 'w'], 'ov-s-newsbody', function (size) {
       const n = S.newsView, l = n && n.days ? n.hits : null;
       if (!l) return n && n.error ? { none: true, sub: 'Chưa có số', tip: n.error } : null;
       if (!l.length) return { v: 'Chưa có tin', text: true, sub: 'trong ' + n.days + ' ngày qua' };
       return size === 's' ? { v: num(l.length), sub: 'tin trong ' + n.days + ' ngày' }
         : { v: '', wide: true, text: true, viz: '<ul class="tz-news">' + l.slice(0, z(size, 2, 5)).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>' };
     });
-    add('lanh-dao-ma', 'tin-tuc', 'Lãnh đạo mua bán', ['w', 'w'], 'ov-s-ins', 900, function (size) {
+    add('lanh-dao-ma', 'tin-tuc', 'Lãnh đạo mua bán', ['w', 'w'], 'ov-s-ins', function (size) {
       const k = c.insider, l = k && k.rows;
       if (!l) return null;
       if (!l.length) return { v: 'Chưa có', text: true, sub: 'công bố nào gần đây' };

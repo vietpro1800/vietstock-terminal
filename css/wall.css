@@ -1,6 +1,6 @@
-/* Lưới ô kiểu Windows Phone, bấm ô thì ô nở ra tại chỗ và đẩy các ô quanh nó xuống (js/wall.js, mặt ô js/overview-tiles.js, js/overview-symbol-tiles.js). Chỉ overview.html nạp.
+/* Lưới ô kiểu Windows Phone, bấm ô thì ô nở ra tại chỗ, các ô khác chảy quanh nó (js/wall.js, mặt ô js/overview-tiles.js, js/overview-symbol-tiles.js). Chỉ overview.html nạp.
    tw-… lưới và ô, tz-… hình nhỏ trong ô, .tw-more = thẻ đủ chức năng nằm sẵn trong ô. Ô: s = 1 × 1, w = 2 × 1, l = 2 × 2; lưới 4 đơn vị ngang, điện thoại 2. */
-.tw { --tw-gap: 8px; --tw-row: 108px; grid-column: 1 / -1; min-width: 0; }
+.tw { --tw-cols: 2; --tw-gap: 8px; --tw-row: 108px; grid-column: 1 / -1; min-width: 0; }
 .tw-cols { display: flex; flex-direction: column; gap: var(--sp-3); }
 .tw-col { display: contents; }
 .tw-group { order: var(--o, 0); min-width: 0; display: flex; flex-direction: column; }
@@ -115,15 +115,17 @@
 
 /* ---------- Ô đang mở ---------- */
 .panel.tw-tile[hidden], .tw-more, .tw-x { display: none; }
-/* Lưới có ô mở: hàng 2px, mỗi ô nhỏ chiếm đúng chiều cao cũ (--u hàng), ô mở cao bằng nội dung (--h hàng). Số đo do js/wall.js đặt. */
-.tw-grid.is-fine { grid-auto-rows: 2px; row-gap: 0; margin-bottom: calc(var(--tw-gap) * -1); }
-.is-fine > .tw-tile { grid-row: span var(--u); margin-bottom: var(--tw-gap); }
-.is-fine > .tw-tile[data-size="l"] { grid-row: span var(--u2); }
-.tw.has-open .tw-group, .tw.has-open .tw-grid { flex: none; }
-.is-fine > .panel.tw-tile.is-open { grid-row: var(--at) / span var(--h, 1); grid-column: var(--col) / span var(--n); align-self: start; z-index: 2; overflow: visible; padding: 12px 16px 16px; border-color: var(--border-strong); user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+/* Có ô mở: mọi ô nằm trên một lưới chung cả trang, chỗ và cỡ do js/wall.js đặt; tên nhóm ẩn vì các ô chảy lẫn sang nhau. */
+.tw.has-open { position: relative; }
+.tw.has-open .tw-gh { visibility: hidden; }
+.tw.has-open .panel.tw-tile { position: absolute; margin: 0; }
+.tw.is-measure .tz-line, .tw.is-measure .tz-bars, .tw.is-measure .tz-map { height: 40px; min-height: 0; }
+.panel.tw-tile.is-open { z-index: 2; padding: 12px 16px 0; border-color: var(--border-strong); user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+.panel.tw-tile.is-open::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; border-radius: inherit; background: linear-gradient(transparent, var(--bg-panel)); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.panel.tw-tile.can-more::after { opacity: 1; }
 .panel.tw-tile.is-moving { z-index: 5; overflow: clip; }
 .panel.tw-tile.is-open:hover, .panel.tw-tile.is-open:active { transform: none; }
-.tw-tile.is-open::before { bottom: auto; height: 120px; border-radius: inherit; }
+.tw-tile.is-open::before { bottom: auto; height: 120px; border-radius: inherit; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 .is-open > .tw-top { flex: none; min-height: var(--tap); padding-right: var(--tap); }
 .is-open > .tw-top > .tw-hit { inset: -12px -16px -6px; }
 .is-open > .tw-top > .tw-face { flex: none; }
@@ -138,7 +140,9 @@
 .tw-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .tw-hit:hover ~ .tw-x { color: var(--text); background: var(--tint); }
 .is-open > .tw-acts { display: none; }
-.is-open > .tw-more { display: block; margin-top: 10px; min-width: 0; container: the / inline-size; }
+/* Dài hơn màn hình thì cuộn trong ô; tới đầu / cuối thì trang cuộn tiếp như thường (không chặn overscroll). */
+.is-open > .tw-more { flex: 1; min-height: 0; display: block; margin: 10px -16px 0; padding: 0 16px; overflow: hidden auto; container: the / inline-size; }
+.is-open > .tw-more > .ov-tile { margin-bottom: 16px; }
 /* Lúc thu lại: khung lớn cũ nằm sau mặt ô nhỏ, co dần về đúng ô. */
 .panel.tw-tile.is-closing { z-index: 5; overflow: visible; background: none; border-color: transparent; box-shadow: none; }
 .is-closing > .tw-more { display: block; position: absolute; z-index: -1; box-sizing: border-box; overflow: hidden; pointer-events: none; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--sheen), var(--bg-panel); container: the / inline-size; }
@@ -150,6 +154,7 @@
 .tw-more > .ov-tile > .ov-h:not(:has(button)) { display: none; }
 .tw-more .ov-head > .ov-h .hlp-btn, .tw-more > .ov-tile > .ov-h .hlp-btn { margin-left: 0; }
 /* Thẻ xếp theo bề ngang của ô, không theo bề ngang màn hình. */
+@container the (min-width: 600px) { .tw-more:not(:has(> .ov-s-ins)) .ins-list summary { grid-template-columns: 58px 86px minmax(0, 1fr) minmax(0, 0.9fr); } }
 @container the (min-width: 440px) { .tw-more .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container the (max-width: 999px) {
   .tw-more .ov-fg, .tw-more .mhl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -166,12 +171,14 @@
   .tw-more .bav-kpi b { font-size: var(--fs-md); }
 }
 @container the (max-width: 599px) {
+  .tw-more .ins-list summary { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "s a d" "s w w"; }
+  .tw-more .ov-s-ins .ins-list summary, .tw-more > .ov-s-ins .ins-list summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "a d" "w w"; }
   .tw-more .ov-fg, .tw-more .mhl, .tw-more .bav-grid, .tw-more .ov-flow, .tw-more .mtm-top, .tw-more .mtm-two, .tw-more .bul-blocks, .tw-more .ov-hot-list { grid-template-columns: minmax(0, 1fr); }
   .tw-more .bav-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 700px) {
-  .tw { --tw-gap: 10px; --tw-row: 116px; }
+  .tw { --tw-cols: 4; --tw-gap: 10px; --tw-row: 116px; }
   .tw-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 699px) {
@@ -180,10 +187,8 @@
 }
 /* Màn rộng: hai cột nhóm cạnh nhau, chiều cao ô theo màn hình để vừa một trang (5 hàng ô). */
 @media (min-width: 1000px) {
-  .tw.has-open .tw-cols { align-items: flex-start; } /* chỉ khi hai cột cạnh nhau: ở màn hẹp nhóm xếp dọc, thêm dòng này thì nhóm co lại theo chữ */
-  .tw.has-open .tw-col { width: 0; }
   .tw-group[data-g="pin"] .tw-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } /* nhóm ghim rộng cả trang: ô vẫn cùng cỡ với ô ở hai cột dưới */
-  .tw { --tw-row: clamp(112px, calc((100vh - 280px) / 5), 176px); }
+  .tw { --tw-cols: 8; --tw-row: clamp(112px, calc((100vh - 280px) / 5), 176px); }
   .tw-cols { flex-direction: row; align-items: stretch; gap: 18px; }
   .tw-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .tw-col .tw-group { order: 0; flex: 1 1 auto; }
