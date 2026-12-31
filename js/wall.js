@@ -1,13 +1,15 @@
 // Lưới ô kiểu Windows Phone (Tổng quan thị trường và Tổng quan một mã): mỗi thẻ thu thành một ô nhỏ hiện số chính, bấm vào thì chính ô đó nở ra tại chỗ, đẩy các ô quanh nó xuống.
 // Hai phần:
-//   VST.wallLayout (hàm thuần, kiểm thử tests/wall.test.js): bố cục { groups: [[id nhóm, [id ô]]], size: { id: 's' | 'w' | 'l' } } — clean, move, pin, unpin, nextSize, flat, spanOf.
+//   VST.wallLayout (hàm thuần, kiểm thử tests/wall.test.js): bố cục { groups: [[id nhóm, [id ô]]], size: { id: 's' | 'w' | 'l' } } — clean, move, pin, unpin, nextSize, flat, rest, flow, choose.
 //   VST.Wall (giao diện): new VST.Wall({ root, groups: [{ id, name, col }], tiles, prefKey, phone: () => bool, around: () => [phần tử ngoài lưới cần trượt theo khi trang cuộn], onOpen(id), onClose(id) })
-//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, width (bề ngang thẻ cần, px), face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run }] }]
+//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run }] }]
 //     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), meter (0–100), tone }
 //     refresh([id…]) vẽ lại mặt ô (bỏ trống = mọi ô), open(id), close(), current. Mỗi lúc chỉ một ô mở: bấm ô khác thì ô cũ tự thu lại.
 // Cỡ ô: s = 1 × 1, w = 2 × 1 (ngang), l = 2 × 2. Section chi tiết luôn nằm trong ô của nó (display: none khi chưa mở) nên thẻ vẫn tải và vẽ số như cũ.
-// Ô mở (.is-open): đứng yên ở hàng của nó, rộng vừa đủ thẻ (width, tối đa hết nhóm), cao đúng nội dung. Lưới có ô mở chuyển sang hàng 2px (.is-fine) để ô cao bao nhiêu thì các ô khác xuống bấy nhiêu;
-//   các lưới còn lại giữ nguyên chiều cao hàng (đóng băng), nên nửa trang kia không xê dịch. Nội dung thẻ đổi độ dài thì ResizeObserver đo lại.
+// Ô mở (.is-open): rộng nửa trang (điện thoại: hết bề ngang), cao vừa nội dung nhưng không quá màn hình đang xem, phần dài hơn cuộn trong ô.
+//   Lúc có ô mở, cả trang là một lưới chung (8 cột, máy tính bảng 4, điện thoại 2): các ô còn lại chảy từ trái sang phải rồi xuống dòng quanh ô mở, không theo nhóm nữa, tên nhóm tạm ẩn.
+//   choose() thử mọi hàng đặt ô mở, chọn chỗ ít trống nhất, gần chỗ cũ và nằm trong màn hình; chỗ hở còn lại thì nới ô bên cạnh cho kín. Thu lại thì bỏ hết, về đúng lưới theo nhóm.
+//   Nội dung thẻ đổi độ dài thì ResizeObserver xếp lại.
 // Hiệu ứng: ô lớn dần từ đúng khung cũ (clip-path), số chính bay lên thành tiêu đề, các ô khác trượt sang chỗ mới cùng lúc, đồ thị quét dần từ trái; đóng thì ngược lại. Máy bật "giảm chuyển động": đổi ngay.
 // Bố cục người dùng xếp (ghim, đổi chỗ, đổi cỡ) lưu localStorage prefKey, chỉ trên máy đó.
 window.VST = window.VST || {};
@@ -70,22 +72,89 @@ window.VST = window.VST || {};
     r.size[id] = SIZES[(SIZES.indexOf(r.size[id]) + 1) % SIZES.length];
     return r;
   }
-  // Số cột ô mở chiếm: vừa đủ bề ngang thẻ cần (thiếu dưới 10% vẫn coi là đủ), ít nhất 2 cột.
-  function spanOf(need, gridW, cols, gap) {
-    const unit = (gridW + gap) / cols;
-    for (let n = 2; n < cols; n++) if (n * unit - gap >= need * 0.9) return n;
-    return cols;
+  // ---------- Xếp quanh ô mở (thuần) ----------
+  const W = { s: 1, w: 2, l: 2 }, H = { s: 1, w: 1, l: 2 };
+  // Bản đồ ô vuông: free(x, y, w, h) còn trống không, put(…) đánh dấu.
+  function board(cols) {
+    const m = [];
+    return {
+      m: m,
+      at: (x, y) => (m[y] ? m[y][x] : undefined),
+      free(x, y, w, h) { if (x + w > cols) return false; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (m[j] && m[j][i]) return false; return true; },
+      put(id, x, y, w, h) { for (let j = y; j < y + h; j++) { m[j] = m[j] || []; for (let i = x; i < x + w; i++) m[j][i] = id; } },
+      fit(id, w, h) { for (let y = 0; ; y++) for (let x = 0; x + w <= cols; x++) if (this.free(x, y, w, h)) { this.put(id, x, y, w, h); return { id: id, x: x, y: y, w: w, h: h }; } },
+    };
+  }
+  // Chỗ của từng ô lúc chưa mở ô nào, tính theo lưới chung cả trang, xếp theo thứ tự đọc (trái sang phải, trên xuống dưới).
+  // half(id nhóm) = 0 / 1: nhóm nằm nửa trái / phải (máy tính); null: nhóm rộng hết trang.
+  function rest(l, cols, half, shown) {
+    const top = [0, 0], out = [];
+    l.groups.forEach((g) => {
+      const k = half(g[0]), n = k == null ? cols : cols / 2, y0 = k == null ? Math.max(top[0], top[1]) : top[k], b = board(n);
+      g[1].filter(shown).forEach((id) => { const z = l.size[id], p = b.fit(id, Math.min(W[z], n), H[z]); p.x += k ? n : 0; p.y += y0; p.size = z; out.push(p); });
+      if (k == null) top[0] = top[1] = y0 + b.m.length; else top[k] = y0 + b.m.length;
+    });
+    return out.sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+  // Ô mở chiếm cột x, rộng n, từ hàng r, cao h hàng; list = các ô còn lại theo thứ tự đọc. Trả về chỗ từng ô, số ô vuông còn trống (gaps) và mức phải nới (grown).
+  function flow(list, cols, open) {
+    const b = board(cols), end = open.r + open.h;
+    b.put('*', open.x, open.r, open.n, open.h);
+    const at = list.map((t) => b.fit(t.id, Math.min(W[t.size], cols), H[t.size])), by = {};
+    at.forEach((p) => { by[p.id] = p; });
+    const rows = Math.max(end, at.reduce((m, p) => Math.max(m, p.y + p.h), 0));
+    let gaps = 0, grown = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols;) {
+        // Đoạn liền nhau của hàng y chỉ gồm chỗ trống và ô cao một hàng: nới đều các ô trong đoạn cho kín.
+        const run = [];
+        let x1 = x, none = 0;
+        while (x1 < cols) {
+          const id = b.at(x1, y), p = id && by[id];
+          if (!id) { none++; x1++; } else if (p && p.h === 1) { run.push(p); x1 = p.x + p.w; } else break;
+        }
+        if (none && run.length) {
+          const add = run.map(() => 0);
+          for (let i = 0; i < none; i++) { let k = 0; run.forEach((p, j) => { if (p.w + add[j] < run[k].w + add[k]) k = j; }); add[k]++; }
+          let c = x;
+          run.forEach((p, j) => { p.x = c; p.w += add[j]; grown += add[j] * add[j]; c += p.w; b.put(p.id, p.x, y, p.w, 1); });
+        } else if (none) {
+          // Không có ô một hàng nào trong đoạn: kéo ô ngay phía trên xuống, không được thì nới ô lớn bên trái.
+          const up = by[b.at(x, y - 1)], left = by[b.at(x - 1, y)];
+          if (up && up.x === x && up.x + up.w <= x1 && up.h < 3) { b.put(up.id, x, y, up.w, 1); up.h++; grown += up.w * 2; none = 0; x1 = x + up.w; } else if (left && b.free(x, left.y, none, left.h)) { b.put(left.id, x, left.y, none, left.h); left.w += none; grown += none * none; none = 0; }
+          gaps += none;
+        }
+        x = Math.max(x1, x + 1);
+      }
+    }
+    return { at: at, rows: rows, gaps: gaps, grown: grown };
+  }
+  // Chọn số hàng h (trong heights) và hàng r cho ô mở. cost(r, h) = điểm trừ theo chỗ đứng (xa chỗ cũ, ra ngoài màn hình).
+  function choose(list, cols, x, n, heights, cost) {
+    let best = null;
+    heights.forEach((h) => {
+      // Ít ô quá, không đủ lấp phần cạnh ô mở: phóng ô nhỏ thành ngang, ô ngang thành lớn cho tới khi đủ.
+      const l = list.map((t) => ({ id: t.id, size: t.size }));
+      let miss = (cols - n) * h - l.reduce((a, t) => a + W[t.size] * H[t.size], 0), up = 0;
+      ['s', 'w'].forEach((z) => l.forEach((t) => { if (miss > 0 && t.size === z) { t.size = z === 's' ? 'w' : 'l'; miss -= z === 's' ? 1 : 2; up++; } }));
+      const units = l.reduce((a, t) => a + W[t.size] * H[t.size], 0), last = Math.max(0, Math.floor((units - (cols - n) * h) / cols) + 1);
+      for (let r = 0; r <= last; r++) {
+        const f = flow(l, cols, { x: x, n: n, r: r, h: h }), c = f.gaps * 40 + f.grown * 1.5 + up + cost(r, h);
+        if (!best || c < best.cost - 1e-9) best = { r: r, h: h, x: x, n: n, at: f.at, rows: f.rows, gaps: f.gaps, grown: f.grown, cost: c };
+      }
+    });
+    return best;
   }
   function flat(l) { return l.groups.reduce((a, g) => a.concat(g[1]), []); }
 
-  VST.wallLayout = { base: base, clean: clean, move: move, pin: pin, unpin: unpin, nextSize: nextSize, flat: flat, groupOf: groupOf, spanOf: spanOf, PIN: PIN, SIZES: SIZES };
+  VST.wallLayout = { base: base, clean: clean, move: move, pin: pin, unpin: unpin, nextSize: nextSize, flat: flat, groupOf: groupOf, rest: rest, flow: flow, choose: choose, PIN: PIN, SIZES: SIZES };
   if (typeof document === 'undefined') return;
 
   // ---------- Giao diện ----------
   const L = VST.wallLayout;
   const esc = (s) => (VST.escapeHtml ? VST.escapeHtml(s) : String(s));
   const EASE = 'cubic-bezier(0.22, 0.8, 0.2, 1)';
-  const OPEN_MS = 340, CLOSE_MS = 280, HOLD_MS = 480, FINE = 2;
+  const OPEN_MS = 340, CLOSE_MS = 280, HOLD_MS = 480;
   const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ICON = {
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/></svg>',
@@ -102,6 +171,7 @@ window.VST = window.VST || {};
       o.tiles.forEach((t) => { this.by[t.id] = t; });
       this.els = {};      // id → phần tử ô
       this.html = {};     // id → HTML mặt ô đang hiện
+      this.drawn = {};    // id → cỡ của mặt ô đang hiện
       this.val = {};      // id → số chính đang hiện (để nháy khi đổi)
       this.current = null;
       this.editing = false;
@@ -164,7 +234,7 @@ window.VST = window.VST || {};
         if (some) first = false;
       });
       Object.keys(this.els).forEach((id) => {
-        const e = this.els[id], z = this.layout.size[id], t = this.by[id], pinned = L.groupOf(this.layout, id) === PIN;
+        const e = this.els[id], z = this._size(id), t = this.by[id], pinned = L.groupOf(this.layout, id) === PIN;
         if (e.dataset.size !== z) { e.dataset.size = z; delete this.html[id]; }
         const p = e.querySelector('[data-ctl="pin"]'), s = e.querySelector('[data-ctl="size"]');
         p.innerHTML = ICON.pin; s.innerHTML = ICON.size;
@@ -178,9 +248,10 @@ window.VST = window.VST || {};
       const cols = Array.prototype.slice.call(this.o.root.querySelectorAll('.tw-col')), units = cols.map((c) => Array.prototype.reduce.call(c.querySelectorAll('.tw-tile:not([hidden])'), (n, e) => n + ({ s: 1, w: 2, l: 4 })[e.dataset.size], 0));
       cols.forEach((c, i) => c.classList.toggle('is-short', units[i] < Math.max.apply(null, units) * 0.65));
       this.refresh(Object.keys(this.els).filter((id) => this.html[id] == null));
-      if (this.current) { if (this.els[this.current].hidden) this.close({ now: true }); else this._lay(); }
+      if (this.current) { if (this.els[this.current].hidden) this.close({ now: true }); else this._lay(this.touched); }
       if (was) this._flip(was, 220);
     }
+    _size(id) { return (this.eff && this.eff[id]) || this.layout.size[id]; } // cỡ đang hiện: lúc có ô mở, ô bên cạnh có thể được nới cho kín hàng
     sync() { this._place(); this.refresh(); } // ô nào hiện / ẩn vừa đổi (show)
     _shown(id) { const t = this.by[id]; return t.show ? !!t.show() : !(t.el && t.el.hidden); }
 
@@ -224,13 +295,14 @@ window.VST = window.VST || {};
     }
 
     _face(id) {
-      const e = this.els[id], t = this.by[id], on = this.current === id, z = on ? 'o' : this.layout.size[id], f = this.face(id, on ? 'w' : z);
+      const e = this.els[id], t = this.by[id], on = this.current === id, z = on ? 'o' : this._size(id), f = this.face(id, on ? 'w' : z);
       if (on && f.wide) f.v = f.sub = ''; // tin, bản tin: nội dung đã nằm ngay dưới
       const html = '<p class="tw-t">' + esc(t.title) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
         : f.none ? '<p class="tw-v none">–</p><p class="tw-s">' + esc(f.sub) + '</p>'
           : '<p class="tw-v' + (f.text ? ' txt' : '') + (String(f.v).replace(/<[^>]*>/g, '').length > (f.text ? 12 : 8) ? ' long' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
             (f.viz && z !== 's' && !on ? '<div class="tw-z">' + f.viz + '</div>' : '') +
             (f.meter != null && z === 's' ? '<i class="tw-m" style="--p:' + Math.max(0, Math.min(100, f.meter)).toFixed(1) + '%"></i>' : ''));
+      this.drawn[id] = z;
       if (this.html[id] === html) return;
       const old = this.val[id];
       this.html[id] = html;
@@ -249,43 +321,88 @@ window.VST = window.VST || {};
     }
 
     // ---------- Mở / thu tại chỗ ----------
-    // Xếp lưới khi có ô mở: đo chiều cao hàng lúc mọi ô còn nhỏ, giữ nguyên số đó, rồi đặt ô mở vào đúng hàng của nó với bề ngang vừa đủ thẻ.
-    _lay() {
-      const root = this.o.root, id = this.current, e = id && this.els[id], grids = Array.prototype.slice.call(root.querySelectorAll('.tw-grid'));
-      grids.forEach((g) => { g.classList.remove('is-fine'); g.style.gridAutoRows = ''; });
+    // Có ô mở: đo cỡ hàng lúc mọi ô còn nhỏ, rồi đặt từng ô theo lưới chung cả trang (vị trí tuyệt đối trong .tw). keep: ô mở giữ hàng đang đứng (thẻ đổi độ dài).
+    _lay(keep) {
+      const root = this.o.root, id = this.current, e = id && this.els[id], ids = Object.keys(this.els);
+      const was = this.at;
+      this.eff = this.at = null;
+      root.style.minHeight = root.offsetHeight + 'px'; // giữ chiều cao trang trong lúc đo, kẻo trình duyệt tự cuộn
       root.classList.remove('has-open');
-      this.o.tiles.forEach((t) => { if (t.el) this.els[t.id].classList.remove('is-open'); });
-      if (!id) return;
-      if (!root.offsetWidth) { e.classList.add('is-open'); return; } // lưới đang ẩn: xếp khi hiện lại (resize)
-      const gap = parseFloat(getComputedStyle(root).getPropertyValue('--tw-gap')) || 8, rowOf = (g) => {
-        const t = Array.prototype.find.call(g.children, (x) => x.offsetHeight > 0);
-        return t ? (t.dataset.size === 'l' ? (t.offsetHeight - gap) / 2 : t.offsetHeight) : 0;
-      };
-      const row = grids.map(rowOf), g = e.parentElement, k = grids.indexOf(g), R = Math.floor(row[k] / FINE) * FINE, box = g.getBoundingClientRect(), at = e.getBoundingClientRect();
-      const cols = (getComputedStyle(g).gridTemplateColumns || '').split(' ').length || 4, side = Array.prototype.some.call(g.children, (x) => x !== e && x.dataset.size === 's' && !x.hidden), want = L.spanOf(this.by[id].width || 640, box.width, cols, gap),
-        n = side ? want : cols, /* không có ô nhỏ nào lấp chỗ hở bên cạnh thì ô mở lấy trọn bề ngang nhóm */ step = (box.width + gap) / cols;
-      const c = Math.min(Math.round((at.left - box.left) / step), cols - n) || 0, u = Math.round((R + gap) / FINE), x0 = box.left + c * step + 2, x1 = x0 + n * step - gap - 4;
-      // Ô lớn bên cạnh bắt đầu từ hàng trên (vd. Biểu đồ giá cao 2 hàng) thì giữ nguyên chỗ, ô mở nằm ngay dưới nó.
-      const from = Array.prototype.reduce.call(g.children, (y, x) => { const b = x.getBoundingClientRect(); return x !== e && b.width && b.top < at.top - 2 && b.bottom > at.top + 2 && b.left < x1 && b.right > x0 ? Math.max(y, b.bottom + gap) : y; }, at.top), r = Math.round((from - box.top) / (row[k] + gap)) || 0;
-      root.classList.add('has-open');
-      grids.forEach((x, i) => { if (row[i]) x.style.gridAutoRows = i === k ? '' : row[i] + 'px'; });
-      g.classList.add('is-fine');
-      g.style.setProperty('--u', u);
-      g.style.setProperty('--u2', u * 2);
-      e.classList.add('is-open');
-      e.style.setProperty('--at', r * u + 1);
-      e.style.setProperty('--col', c + 1);
-      e.style.setProperty('--n', n);
-      this.gap = gap;
-      this._tall(e);
+      root.style.height = '';
+      ids.forEach((k) => { const x = this.els[k]; x.classList.remove('is-open', 'can-more'); ['left', 'top', 'width', 'height'].forEach((q) => { x.style[q] = ''; }); x.dataset.size = this.layout.size[k]; });
+      if (id && !root.offsetWidth) e.classList.add('is-open'); // lưới đang ẩn: xếp khi hiện lại (resize)
+      else if (id) this._around(e, keep && was);
+      this._faces();
+      root.style.minHeight = '';
     }
-    _tall(e) { const h = Math.ceil((e.offsetHeight + this.gap) / FINE) || 1; if (h === this.h && e.style.getPropertyValue('--h')) return false; this.h = h; e.style.setProperty('--h', h); return true; }
-    // Nội dung thẻ đang mở dài ra / ngắn lại (tải xong, đổi khung thời gian): các ô dưới xuống lên theo.
+    // Ô nào vừa đổi cỡ thì vẽ lại mặt ô theo cỡ mới.
+    _faces() {
+      Object.keys(this.els).forEach((k) => { const z = this._size(k); this.els[k].dataset.size = z; if (k !== this.current && this.drawn[k] !== z) { delete this.html[k]; this._face(k); } });
+    }
+    _around(e, was) {
+      const root = this.o.root, id = this.current, css = getComputedStyle(root), gap = parseFloat(css.getPropertyValue('--tw-gap')) || 8, cols = +css.getPropertyValue('--tw-cols') || 2, n = cols > 2 ? cols / 2 : cols;
+      const grids = Array.prototype.filter.call(root.querySelectorAll('.tw-grid'), (g) => g.offsetHeight), box = root.getBoundingClientRect(), R = Math.min.apply(null, grids.map((g) => {
+        const t = Array.prototype.find.call(g.children, (x) => x.offsetHeight > 0);
+        return t ? (t.dataset.size === 'l' ? (t.offsetHeight - gap) / 2 : t.offsetHeight) : Infinity;
+      })), y0 = Math.min.apply(null, grids.map((g) => g.getBoundingClientRect().top)) - box.top, step = (box.width + gap) / cols;
+      const side = {};
+      this.o.groups.forEach((g) => { side[g.id] = cols > 4 ? g.col : null; });
+      const list = L.rest(this.layout, cols, (g) => (g === PIN ? null : side[g]), (k) => !this.els[k].hidden), me = list.find((p) => p.id === id), others = list.filter((p) => p !== me);
+      root.classList.add('has-open');
+      e.classList.add('is-open');
+      e.style.width = n * step - gap + 'px';
+      const vh = window.innerHeight, max = n < cols ? vh - 24 : vh * 0.82, need = Math.min(max, this._need(e)), over = (need + gap) / (R + gap);
+      // Các hàng cạnh ô mở co giãn nhẹ để vừa đúng chiều cao ô mở (0,85 đến 1,4 lần hàng thường).
+      let hs = [Math.floor(over), Math.ceil(over)].filter((h, i, l) => h >= 1 && l.indexOf(h) === i && over / h >= 0.85 && over / h <= 1.4);
+      if (!hs.length) hs = [Math.max(1, Math.round(over))];
+      if (was && over / was.h >= 0.8 && over / was.h <= 1.5) hs = [was.h];
+      const go = was ? was.r : me.y, top = box.top + y0;
+      const f = L.choose(others, cols, me.x < n ? 0 : n, n, hs, (r, h) => {
+        const t = top + r * (R + gap), out = Math.max(0, 12 - t) + Math.max(0, t + need + 12 - vh);
+        return Math.abs(r - go) * (was ? 20 : n < cols ? 2 : 8) + (was || n === cols ? 0 : (out / (R + gap)) * 6) + Math.abs(over / h - 1) * 4;
+      });
+      // Bề ngang tính theo % để thanh cuộn hiện ra (trang dài thêm) thì ô vẫn khít mép.
+      const at = (k, less) => 'calc((100% + ' + gap + 'px) * ' + k / cols + ' - ' + less + 'px)', one = f.at.filter((p) => p.h === 1);
+      this.eff = {};
+      f.at.forEach((p) => { this.eff[p.id] = p.w > 1 ? (p.h > 1 ? 'l' : 'w') : 's'; Object.assign(this.els[p.id].style, { left: at(p.x, 0), width: at(p.w, gap), height: 'auto' }); });
+      this._faces();
+      // Chiều cao từng hàng: ít nhất bằng hàng thường, chữ dài hơn thì hàng cao thêm; các hàng cạnh ô mở chia nhau phần còn lại cho khớp chiều cao ô mở.
+      root.classList.add('is-measure');
+      const row = Array.from({ length: f.rows }, (x, i) => (i >= f.r && i < f.r + f.h ? R * 0.85 : R)), end = f.r + f.h;
+      one.map((p) => [p.y, this.els[p.id].offsetHeight]).forEach((x) => { row[x[0]] = Math.max(row[x[0]], Math.min(x[1], R * 1.5)); });
+      root.classList.remove('is-measure');
+      const sum = row.slice(f.r, end).reduce((q, v) => q + v, 0) + gap * (f.h - 1), more = Math.max(need, Math.min(max, sum)) - sum;
+      for (let i = f.r; i < end; i++) row[i] += more / f.h;
+      const y = [0];
+      row.forEach((v, i) => y.push(y[i] + v + gap));
+      const put = (x, p) => Object.assign(x.style, { left: at(p.x, 0), top: y0 + y[p.y] + 'px', width: at(p.w, gap), height: y[p.y + p.h] - y[p.y] - gap + 'px' });
+      f.at.forEach((p) => put(this.els[p.id], p));
+      put(e, { x: f.x, y: f.r, w: n, h: f.h });
+      root.style.height = y0 + y[f.rows] - gap + 'px';
+      this.at = { r: f.r, h: f.h, need: need, half: n < cols };
+      this._more();
+    }
+    // Chiều cao ô mở cần để thấy hết nội dung.
+    _need(e) {
+      const c = getComputedStyle(e), t = this.by[e.dataset.id].el, m = e.querySelector('.tw-more');
+      return Math.ceil(e.querySelector('.tw-top').offsetHeight + (parseFloat(getComputedStyle(m).marginTop) || 0) + t.offsetHeight + (parseFloat(getComputedStyle(t).marginBottom) || 0) + parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) + 2);
+    }
+    // Còn nội dung khuất phía dưới ô mở: mép dưới mờ dần.
+    _more() {
+      const e = this.current && this.els[this.current], m = e && e.querySelector('.tw-more');
+      if (m) e.classList.toggle('can-more', m.scrollTop + m.clientHeight < m.scrollHeight - 6);
+    }
+    // Nội dung thẻ đang mở dài ra / ngắn lại (tải xong, đổi khung thời gian): xếp lại quanh ô.
     _grow() {
       const e = this.current && this.els[this.current];
-      if (!e || !e.offsetHeight) return;
-      const was = !this.run && !still() ? this._rects() : null, h = this.h;
-      if (this._tall(e) && was && Math.abs(this.h - h) > 12) this._flip(was, 180, e);
+      if (!e || !e.offsetHeight || !this.at) return;
+      const max = this.at.half ? window.innerHeight - 24 : window.innerHeight * 0.82;
+      if (Math.abs(Math.min(max, this._need(e)) - this.at.need) < 3) return this._more();
+      // Người dùng chưa chạm gì từ lúc mở (thẻ còn đang tải số): được chọn lại chỗ cho vừa màn hình. Đã cuộn, đã bấm thì ô đứng yên tại hàng của nó.
+      const was = !this.run && !still() ? this._rects() : null, y = e.offsetTop;
+      this._lay(this.touched);
+      if (was) this._flip(was, 180, e.offsetTop === y ? e : null);
+      if (!this.touched) this._see();
     }
 
     _mark(id, on) {
@@ -303,15 +420,17 @@ window.VST = window.VST || {};
       this._stop();
       const e = this.els[id], prev = this.current, live = this._live(), was = live ? this._rects() : [], from = e.getBoundingClientRect(), fly = live && this._spots(e);
       this.current = id;
-      if (prev) { this._mark(prev, false); if (this.ro) this.ro.unobserve(this.els[prev]); if (this.o.onClose) this.o.onClose(prev); } else if (!(o && o.quiet)) this._push();
+      this.touched = false;
+      if (prev) { this._mark(prev, false); if (this.ro) this.ro.unobserve(this.by[prev].el); if (this.o.onClose) this.o.onClose(prev); } else if (!(o && o.quiet)) this._push();
       this._mark(id, true);
       this._lay();
       if (this.o.onOpen) this.o.onOpen(id);
       window.dispatchEvent(new Event('resize')); // thẻ vẽ theo bề ngang (Mẫu hình…) đo lại
-      if (this.ro) this.ro.observe(e);
-      // Ô mở phía trên vừa thu lại: cuộn bù để ô vừa bấm đứng yên dưới ngón tay.
+      e.querySelector('.tw-more').scrollTop = 0;
+      if (this.ro) this.ro.observe(t.el);
+      // Điện thoại: ô mở phía trên vừa thu lại, tên nhóm vừa ẩn → cuộn bù để ô vừa bấm đứng yên dưới ngón tay. Màn rộng thì choose() đã đặt ô trong màn hình.
       const slip = e.getBoundingClientRect().top - from.top;
-      if (prev && Math.abs(slip) > 1) window.scrollBy(0, slip);
+      if (this.at && !this.at.half && Math.abs(slip) > 1) window.scrollBy(0, slip);
       const to = e.getBoundingClientRect(), move = live && from.width && to.width;
       if (move) {
         const opt = { duration: OPEN_MS, easing: EASE, fill: 'both' }, k = inner(from, to);
@@ -323,13 +442,14 @@ window.VST = window.VST || {};
         this._draw(t.el);
         run[0].onfinish = () => { if (this.run === run) this._rest(); };
       }
-      if (to.width) this._see(to);
+      if (to.width) this._see();
     }
     go(id) { this.open(id); }
     _live() { return !still() && !!this.o.root.animate && this.o.root.offsetWidth > 0; } // có chạy hiệu ứng được không
 
     // Đưa ô vừa mở vào màn hình: cuộn ít nhất có thể, không để đầu ô trôi khỏi mép trên.
-    _see(r) {
+    _see() {
+      const e = this.els[this.current], root = this.o.root.getBoundingClientRect(), y = root.top + e.offsetTop, r = { top: y, bottom: y + e.offsetHeight };
       const h = window.innerHeight, d = r.top < 12 ? r.top - 12 : r.bottom > h - 12 ? Math.min(r.bottom - h + 12, r.top - 12) : 0;
       if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: still() ? 'auto' : 'smooth' });
     }
@@ -341,8 +461,8 @@ window.VST = window.VST || {};
       o = o || {};
       this._stop();
       if (!o.pop) this._pop();
-      const e = this.els[id], more = e.querySelector('.tw-more'), live = this._live() && !o.now, was = live ? this._rects() : [], from = e.getBoundingClientRect(), at = more.getBoundingClientRect(), fly = live && this._spots(e);
-      if (this.ro) this.ro.unobserve(e);
+      const e = this.els[id], more = e.querySelector('.tw-more'), live = this._live() && !o.now, was = live ? this._rects() : [], from = e.getBoundingClientRect(), at = this.by[id].el.getBoundingClientRect(), deep = more.scrollTop, fly = live && this._spots(e);
+      if (this.ro) this.ro.unobserve(this.by[id].el);
       this.current = null;
       this._mark(id, false);
       this._lay();
@@ -357,7 +477,8 @@ window.VST = window.VST || {};
       const opt = { duration: CLOSE_MS, easing: EASE, fill: 'both' }, k = inner(to, from);
       // Khung lớn cũ nằm sau mặt ô, co dần về đúng khung ô nhỏ.
       e.classList.add('is-closing');
-      Object.assign(more.style, { left: from.left - to.left - 1 + 'px', top: from.top - to.top - 1 + 'px', width: from.width + 'px', height: from.height + 'px', padding: at.top - from.top + 'px ' + (from.right - at.right) + 'px 0 ' + (at.left - from.left) + 'px' });
+      Object.assign(more.style, { left: from.left - to.left - 1 + 'px', top: from.top - to.top - 1 + 'px', width: from.width + 'px', height: from.height + 'px', padding: at.top + deep - from.top + 'px ' + (from.right - at.right) + 'px 0 ' + (at.left - from.left) + 'px' });
+      more.scrollTop = deep;
       const plain = 'inset(0px 0px 0px 0px round ' + k.round + ')';
       this.run = [more.animate([{ clipPath: plain, transform: 'none' }, { clipPath: k.clip, transform: k.shift }], opt),
         this.by[id].el.animate([{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], opt)].concat(this._fly(e, fly, opt), this._flip(was, CLOSE_MS, e));
@@ -473,6 +594,8 @@ window.VST = window.VST || {};
         e.preventDefault();
         this.close();
       });
+      root.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('tw-more')) this._more(); }, { capture: true, passive: true });
+      ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach((n) => document.addEventListener(n, () => { this.touched = true; }, { capture: true, passive: true }));
       let w = window.innerWidth, late = 0;
       window.addEventListener('resize', () => { // xoay máy, kéo cửa sổ: xếp lại ô đang mở
         if (window.innerWidth === w) return;

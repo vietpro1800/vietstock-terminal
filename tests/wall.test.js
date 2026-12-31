@@ -1,7 +1,7 @@
 // Lưới ô Tổng quan (js/wall.js, js/overview-tiles.js): bố cục thuần, dựng lưới trên overview.html thật bằng DOM rút gọn, mặt ô từ số giả: node tests/wall.test.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..'), eq = assert.deepStrictEqual, G = globalThis;
-const next = path.join(__dirname, 'next/overview.html'), html = fs.readFileSync(fs.existsSync(next) ? next : path.join(root, 'overview.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'overview.html'), 'utf8');
 const D = require('./mini-dom')(html);
 let pass = 0, fail = 0;
 function test(name, fn) { try { fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + (e.stack || e.message)); } }
@@ -117,10 +117,6 @@ test('bấm ô thì chính ô đó nở ra tại chỗ; bấm lại, bấm ô kh
   tile('ban-tin').querySelector('[data-act="0"]').click(); tile('ban-tin').querySelector('[data-act="1"]').click();
   eq(ran, ['phim', 'báo cáo']); eq(W.current, null);
 });
-test('ô mở rộng vừa đủ thẻ: ít nhất 2 cột, không quá số cột của nhóm', () => {
-  eq([400, 560, 600, 1160].map((w) => L.spanOf(w, 695, 4, 10)), [3, 3, 4, 4]); eq(L.spanOf(300, 695, 4, 10), 2);
-  eq(L.spanOf(1000, 1400, 8, 10), 6); eq(L.spanOf(900, 370, 2, 8), 2);
-});
 test('sắp xếp: ghim, đổi cỡ, lưu lại, về mặc định; đang sắp xếp thì bấm ô không mở', () => {
   W.edit(true);
   tile('radar').querySelector('[data-ctl="pin"]').click(); tile('radar').querySelector('[data-ctl="size"]').click(); tile('ma').querySelector('.tw-hit').click();
@@ -163,6 +159,26 @@ test('từng mã: thẻ không áp dụng thì ẩn ô, ô đang mở bị ẩn 
   eq(st('chung-quyen').hidden, true); $('ov-s-cw').hidden = false; SW.sync(); eq(st('chung-quyen').hidden, false);
   SW.open('chi-so'); eq(SW.current, 'chi-so'); sym.k = 'index'; SW.sync(); eq(SW.current, null);
   eq(['chi-so', 'so-lenh', 'dinh-gia-ma', 'gia', 'tin-ma'].map((id) => st(id).hidden), [true, true, true, false, false]);
+});
+test('một ô mở: các ô còn lại chảy theo hàng ngang quanh nó, không chồng nhau, không để chỗ trống, ở cả hai trang và mọi cỡ màn', () => {
+  const pages = [[tiles, T.GROUPS], [ST, VST.symbolTiles.GROUPS], [ST.filter((t) => ['gia', 'hieu-suat', 'bien-do', 'so-hai-ma', 'hoi-chan', 'mau-hinh', 'tin-hieu', 'dong-tien-ma', 'dinh-gia-ma', 'tin-ma'].includes(t.id)), VST.symbolTiles.GROUPS]];
+  pages.forEach((pg) => [8, 4, 2].forEach((cols) => [1, 2, 3, 4, 5, 6, 7].forEach((h) => {
+    const l = L.base(pg[0], pg[1], cols === 2), half = (g) => (cols > 4 && g !== 'pin' ? pg[1].find((x) => x.id === g).col : null), rest = L.rest(l, cols, half, () => true), n = cols > 2 ? cols / 2 : 2;
+    eq(rest.length, pg[0].length);
+    rest.forEach((me) => {
+      const f = L.choose(rest.filter((p) => p !== me), cols, me.x < n ? 0 : n, n, h > 2 ? [h, h + 1] : [h], (r) => Math.abs(r - me.y)), seen = {}, why = [cols, h, me.id].join(' ');
+      f.at.concat({ id: '*', x: f.x, y: f.r, w: f.n, h: f.h }).forEach((p) => { for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) { assert(!seen[x + ',' + y], 'chồng ' + why); assert(x < cols, why); seen[x + ',' + y] = p.id; } });
+      eq(Object.keys(seen).length, cols * f.rows, 'còn chỗ trống: ' + why);
+      eq(f.at.length, rest.length - 1); eq(f.gaps, 0);
+    });
+  })));
+});
+test('mở ô ở nửa phải, đủ chỗ thì các ô phía trên giữ nguyên, ô ở hàng cuối tự dời lên để hai bên đều đầy', () => {
+  const l = L.base(tiles, T.GROUPS, false), rest = L.rest(l, 8, (g) => (g === 'pin' ? null : T.GROUPS.find((x) => x.id === g).col), () => true), at = (id) => rest.find((p) => p.id === id);
+  eq([at('ix-VNINDEX').x, at('nhiet-ke').x, at('nhip').y], [0, 4, 1]);
+  const open = (id, h) => { const me = at(id); return L.choose(rest.filter((p) => p !== me), 8, me.x < 4 ? 0 : 4, 4, [h], (r) => Math.abs(r - me.y)); };
+  const a = open('ma', 4); eq([a.x, a.n, a.r], [4, 4, 1]); ['ix-VNINDEX', 'ix-VN30', 'nhiet-ke', 'so-hai', 'do-rong'].forEach((id) => { const p = a.at.find((q) => q.id === id); eq([p.x, p.y], [at(id).x, at(id).y], id); });
+  const b = open('lanh-dao', 6); assert(b.r < at('lanh-dao').y && b.x === 4 && b.r + b.h <= b.rows);
 });
 test('hình nhỏ: cột âm dương nằm hai bên đường 0, thiếu số thì để trống chỗ đó', () => {
   const s = T._.bars([10, null, -10]);
