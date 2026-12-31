@@ -65,6 +65,7 @@
 
     <!-- ===== Tổng quan một mã (js/overview-symbol.js); ẩn khi đang xem Thị trường ===== -->
     <div id="ov-sym" class="ov-symview" aria-live="polite">
+      <!-- Thẻ Giá: cũng là một ô của lưới (ô đầu tiên, js/overview-symbol-tiles.js); bên dưới là phần hiện khi ô nở ra. -->
       <section class="panel ov-tile ov-s-head" aria-labelledby="ov-s-sym">
         <div class="ov-s-title">
           <h2 id="ov-s-sym" class="ov-s-sym">—</h2>
@@ -80,10 +81,12 @@
         <dl id="ov-s-stats" class="ov-s-stats"></dl>
         <div id="ov-s-vol" class="ov-s-vol"></div>
         <div class="ov-s-actions">
-          <a id="ov-s-chart-link" class="btn btn-sm" href="dashboard.html">Mở Đồ thị kỹ thuật</a>
-          <a id="ov-s-analysis-link" class="btn btn-sm" href="dashboard.html?tab=analysis">Phân tích</a>
+          <a id="ov-s-chart-link" class="btn btn-sm btn-primary" href="dashboard.html">Mở Đồ thị kỹ thuật</a>
           <button id="ov-s-motion" type="button" hidden class="btn btn-sm" title="Bản tin động của mã này, có hình và nhạc, vẽ từ số liệu phiên mới nhất">▶ Xem bản tin</button>
-          <button id="ov-s-report" type="button" class="btn btn-sm">Báo cáo 1 trang</button>
+          <button id="ov-s-report" type="button" class="btn btn-sm" title="Báo cáo phân tích kỹ thuật như ở Xếp hạng cơ bản: xem, sửa chữ, xuất PDF, Word">Báo cáo kỹ thuật</button>
+        </div>
+        <div class="ov-s-actions ov-s-acts2">
+          <a id="ov-s-analysis-link" class="btn btn-sm" href="dashboard.html?tab=analysis">Phân tích</a>
           <button id="ov-s-log" type="button" class="btn btn-sm" title="Mở Nhật ký lệnh, điền sẵn mã và giá hiện tại">Ghi lệnh</button>
           <button id="ov-s-alert" type="button" class="btn btn-sm" title="Báo (kèm âm báo) khi giá chạm mức bạn đặt, ở mọi trang">Cảnh báo giá</button>
           <button id="ov-s-watch" type="button" class="btn btn-sm" aria-pressed="false">+ Theo dõi</button>

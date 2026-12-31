@@ -202,33 +202,43 @@ VST.auth.guard().then(function (ctx) {
       return VST.motionData.symbol(r, { now: Date.now(), share: share(), sectors: Object.keys(n).map((k) => ({ name: k, n: n[k], pct: null })), value: row ? row.value : null });
     } } : null), say);
   }
-  // Báo cáo kỹ thuật VN-Index: cùng lớp phủ và cùng số liệu với Xếp hạng cơ bản (js/report-sheet.js), chỉ nạp khi bấm lần đầu.
-  const techBtn = $('ov-tech-report');
+  // Báo cáo kỹ thuật (nút ở thẻ Bản tin thị trường: VN-Index, nút ở ô giá: mã đang xem): cùng lớp phủ và cùng số liệu với Xếp hạng cơ bản (js/report-sheet.js), chỉ nạp khi bấm lần đầu.
+  const techBtn = $('ov-tech-report'), rc = cfg.powerrank.report;
   let sheet = null;
-  if (techBtn && VST.symbolReportView) techBtn.addEventListener('click', async function () {
-    const rc = cfg.powerrank.report, need = VST.symbolReportView.need;
-    techBtn.disabled = true;
+  async function techReport(btn, sym) {
+    const need = VST.symbolReportView.need, ix = (cfg.priceboard.allIndices || cfg.priceboard.indices).find((x) => x.symbol === sym), day = { label: 'Ngày', resolution: 'D', days: rc.days };
+    const src = { foreign: new VST.ForeignSource(rc.foreign), vals: fund, load: async function () {
+      const [bars, index] = await Promise.all([source.getHistory(sym, day), sym === rc.indexSymbol ? null : source.getHistory(rc.indexSymbol, day).catch(() => null)]);
+      return { bars: bars, index: index };
+    } };
+    btn.disabled = true;
     try {
-      await Promise.all([['tech-report.js', 'techReport'], ['index-report-data.js', 'indexReportData'], ['report-docx.js', 'reportDocx'], ['report-edit.js', 'reportEdit'], ['report-sheet.js', 'reportSheet']]
+      await Promise.all([['tech-report.js', 'techReport'], ix ? ['index-report-data.js', 'indexReportData'] : ['powerrank-any.js', 'prAny'], ['report-docx.js', 'reportDocx'], ['report-edit.js', 'reportEdit'], ['report-sheet.js', 'reportSheet']]
         .map((f) => need(f[0], () => !!VST[f[1]])));
       if (!sheet) sheet = VST.reportSheet({ techOnly: true });
-      sheet.openIndex(cfg.priceboard.indices.find((x) => x.symbol === rc.indexSymbol), {
-        load: async () => ({ bars: await source.getHistory(rc.indexSymbol, { label: 'Ngày', resolution: 'D', days: rc.days }), index: null }),
-        foreign: new VST.ForeignSource(rc.foreign),
-      });
+      const info = VST.universe && VST.universe.info[sym];
+      if (ix) sheet.openIndex(ix, src);
+      else sheet.openStock({ symbol: sym, name: (VST.companyNames && VST.companyNames.get(sym)) || '', exchange: info ? VST.exchanges.NAMES[info.exchange] : '' }, Object.assign(src, { company: fiinCompany(sym) }));
     } catch (e) { showNotice(e.message); }
-    techBtn.disabled = false;
-  });
+    btn.disabled = false;
+  }
+  // Số liệu FiinPro của mã cho mục Nền cơ bản, như ở Xếp hạng cơ bản: chỉ tài khoản được xem số liệu đó (máy chủ chặn bằng RLS); không có thì báo cáo dùng P/E, P/B, ROE có sẵn trên web.
+  async function fiinCompany(sym) {
+    if (!VST.auth.canOpen(ctx.profile, 'powerrank')) return null;
+    const got = await new VST.PowerrankStore().loadShared(), kind = got && ['sec', 'corp', 'bank'].find((k) => got.kinds[k] && got.kinds[k].rows.some((r) => r[0] === sym));
+    if (!kind) return null;
+    await VST.symbolReportView.need('powerrank.js', () => !!VST.powerrank);
+    if (kind === 'sec') await VST.symbolReportView.need('broker-fund.js', () => !!VST.brokerFund);
+    return VST.powerrank.unpackCompanies({ cols: got.kinds[kind].cols, rows: got.kinds[kind].rows.filter((r) => r[0] === sym) }, kind)[0];
+  }
+  if (techBtn && VST.symbolReportView) techBtn.addEventListener('click', function () { techReport(techBtn, rc.indexSymbol); });
+  if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () { if (state.symbol) techReport(this, state.symbol); });
   if ($('ov-s-alert')) $('ov-s-alert').addEventListener('click', function () { if (state.symbol && VST.symMenu && VST.symMenu.openAlert) VST.symMenu.openAlert(state.symbol); });
   // Ghi lệnh vào Nhật ký: mở journal.html với mã và giá hiện tại (người dùng sửa giá, khối lượng rồi mới lưu).
   if ($('ov-s-log')) $('ov-s-log').addEventListener('click', function () {
     if (!state.symbol || !VST.nav) return;
     const q = symView.quote(), p = q && q.price > 0 ? Math.round(q.price * 100) / 100 : 0;
     VST.nav.open('journal.html?symbol=' + encodeURIComponent(state.symbol) + '&side=B' + (p ? '&price=' + p : ''));
-  });
-  // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
-  if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
-    if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });
   });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
@@ -329,7 +339,7 @@ VST.auth.guard().then(function (ctx) {
   });
   symWall = new VST.Wall({
     root: $('ov-s-wall'), prefKey: 'vst.overview.symwall.v1', groups: VST.symbolTiles.GROUPS,
-    phone: phone, around: function () { return [main.querySelector('.ov-hero'), main.querySelector('.ov-s-head')]; },
+    phone: phone, around: function () { return [main.querySelector('.ov-hero')]; },
     tiles: VST.symbolTiles.build({ $: $, view: symView, cw: cwCard, insider: insSym, snow: snow }),
   });
   renderHero();

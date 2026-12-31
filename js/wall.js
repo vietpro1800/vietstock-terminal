@@ -2,8 +2,8 @@
 // Hai phần:
 //   VST.wallLayout (hàm thuần, kiểm thử tests/wall.test.js): bố cục { groups: [[id nhóm, [id ô]]], size: { id: 's' | 'w' | 'l' } } — clean, move, pin, unpin, nextSize, flat, rest, flow, choose.
 //   VST.Wall (giao diện): new VST.Wall({ root, groups: [{ id, name, col }], tiles, prefKey, phone: () => bool, around: () => [phần tử ngoài lưới cần trượt theo khi trang cuộn], onOpen(id), onClose(id) })
-//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run }] }]
-//     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), meter (0–100), tone }
+//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run, show: () => bool }] }]
+//     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), meter (0–100), tone, title (HTML thay tên ô) }
 //     refresh([id…]) vẽ lại mặt ô (bỏ trống = mọi ô), open(id), close(), current. Mỗi lúc chỉ một ô mở: bấm ô khác thì ô cũ tự thu lại.
 // Cỡ ô: s = 1 × 1, w = 2 × 1 (ngang), l = 2 × 2. Section chi tiết luôn nằm trong ô của nó (display: none khi chưa mở) nên thẻ vẫn tải và vẽ số như cũ.
 // Ô mở (.is-open): rộng nửa trang (điện thoại: hết bề ngang), cao vừa nội dung nhưng không quá màn hình đang xem, phần dài hơn cuộn trong ô.
@@ -297,7 +297,8 @@ window.VST = window.VST || {};
     _face(id) {
       const e = this.els[id], t = this.by[id], on = this.current === id, z = on ? 'o' : this._size(id), f = this.face(id, on ? 'w' : z);
       if (on && f.wide) f.v = f.sub = ''; // tin, bản tin: nội dung đã nằm ngay dưới
-      const html = '<p class="tw-t">' + esc(t.title) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
+      if (t.acts) t.acts.forEach((a, i) => { if (a.show) e.querySelector('[data-act="' + i + '"]').hidden = !a.show(); });
+      const html = '<p class="tw-t">' + (f.title || esc(t.title)) + '</p>' + (f.wait ? '<div class="tw-w"><div class="skeleton"></div><div class="skeleton"></div></div>'
         : f.none ? '<p class="tw-v none">–</p><p class="tw-s">' + esc(f.sub) + '</p>'
           : '<p class="tw-v' + (f.text ? ' txt' : '') + (String(f.v).replace(/<[^>]*>/g, '').length > (f.text ? 12 : 8) ? ' long' : '') + '"><b class="' + (f.cls || '') + '">' + f.v + '</b>' + (f.unit ? '<small>' + f.unit + '</small>' : '') + '</p>' + (f.sub ? '<p class="tw-s">' + f.sub + '</p>' : '') +
             (f.viz && z !== 's' && !on ? '<div class="tw-z">' + f.viz + '</div>' : '') +
@@ -312,7 +313,7 @@ window.VST = window.VST || {};
       box.className = 'tw-face' + (f.tone || f.cls ? ' t-' + (f.tone || f.cls) : '') + (f.viz && z !== 's' && !on ? ' has-z' : '') + (f.wide ? ' is-wide' : '');
       if (f.tip) e.title = f.tip; else e.removeAttribute('title');
       const hit = e.querySelector('.tw-hit');
-      if (hit) hit.setAttribute('aria-label', t.title + ': ' + (f.wait ? 'đang tải' : f.none ? 'chưa có số' : strip(f.v) + ' ' + strip(f.unit) + '. ' + strip(f.sub)) + (on ? '. Thu nhỏ' : '. Mở chi tiết'));
+      if (hit) hit.setAttribute('aria-label', (f.title ? strip(f.title) : t.title) + ': ' + (f.wait ? 'đang tải' : f.none ? 'chưa có số' : strip(f.v) + ' ' + strip(f.unit) + '. ' + strip(f.sub)) + (on ? '. Thu nhỏ' : '. Mở chi tiết'));
       // Số đổi: nháy nhẹ một lần, không lật ô.
       if (old != null && f.v != null && old !== f.v && !still()) {
         const b = box.querySelector('.tw-v b');

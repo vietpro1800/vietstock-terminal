@@ -2,7 +2,7 @@
 // Chạy lớp phủ thật trên DOM rút gọn, báo cáo VN-Index thật (js/tech-report.js, js/index-report.js) với số giả tests/index-report-sample.js.
 globalThis.window = globalThis;
 const assert = require('assert'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-['config', 'exchanges', 'universe', 'indicators', 'priceboard', 'tech-report', 'overview', 'flow', 'impact', 'sector-flow', 'ma-breadth', 'breadth-adv', 'market-timing', 'market-health', 'fear-greed', 'pe-bands', 'index-report', 'index-report-data', 'report-docx', 'report-edit', 'report-sheet']
+['config', 'exchanges', 'universe', 'indicators', 'priceboard', 'tech-report', 'overview', 'flow', 'impact', 'sector-flow', 'ma-breadth', 'breadth-adv', 'market-timing', 'market-health', 'fear-greed', 'pe-bands', 'index-report', 'index-report-data', 'report-docx', 'report-edit', 'powerrank-any', 'report-sheet']
   .forEach((f) => require('../js/' + f + '.js'));
 const S = require('./index-report-sample.js'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 VST.escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -36,6 +36,18 @@ const src = (more) => Object.assign({ load: async () => ({ bars: bars, index: nu
     assert.ok(!p.$('pr-report-print').disabled && !p.$('pr-report-docx').disabled && p.$('pr-report-reset').disabled && p.$('pr-report-kind').hidden);
     // Giống hệt báo cáo dựng trực tiếp bằng bộ báo cáo của Xếp hạng cơ bản.
     assert.ok(p.$('pr-report-body').querySelectorAll('[contenteditable]').length > 50, 'sửa được chữ');
+  });
+  await test('báo cáo kỹ thuật của một cổ phiếu bất kỳ: có hoặc không có số liệu FiinPro, nguồn phụ lỗi vẫn ra báo cáo', async () => {
+    const p = page({ techOnly: true }), vals = { getValuation: async () => ({ pe: 12.3, pb: 1.5, date: '2026-12-30' }), getRatios: async () => ({ roe: 0.14, shares: 7.6e9 }) };
+    const one = async (s) => { await p.sheet.openStock({ symbol: 'HPG', name: 'Hòa Phát', exchange: 'HOSE' }, src(s)); return p.$('pr-report-body').textContent; };
+    let t = await one({ vals: vals, load: async () => ({ bars: bars, index: bars }), company: null });
+    assert.strictEqual(p.$('pr-report-title').textContent, 'Báo cáo kỹ thuật HPG');
+    assert.ok(p.$('pr-report-body').querySelectorAll('.rp-page').length >= 3 && /Hòa Phát/.test(t) && /12,3/.test(t) && !/undefined|NaN|\[object/.test(t), t.slice(0, 200));
+    t = await one({ vals: vals, load: async () => ({ bars: bars, index: bars }), company: Promise.resolve({ kind: 'corp', symbol: 'HPG', name: 'x', exchange: 'HOSE', shares: 7.6e9, v: { ni: { '2025Q3': 3e12, '2026Q3': 4e12 }, rev: { '2025Q3': 3e13, '2026Q3': 4e13 }, eq: { '2026Q3': 1.2e14 } } }) });
+    assert.ok(/quý 3|Q3|3\/2026/i.test(t) && !/undefined|NaN/.test(t));
+    const no = () => Promise.reject(new Error('lỗi')); t = await one({ vals: { getValuation: no, getRatios: no }, foreign: { getHistory: no }, company: no() });
+    assert.ok(p.$('pr-report-body').querySelectorAll('.rp-page').length >= 3 && !/undefined|NaN/.test(t));
+    t = await one({ vals: vals, load: async () => ({ bars: bars.slice(0, 20), index: null }) }); assert.ok(/60 phiên/.test(t));
   });
   await test('sửa chữ rồi bấm Bản gốc: về bản tự động', async () => {
     const p = page({ techOnly: true });
@@ -92,7 +104,7 @@ const src = (more) => Object.assign({ load: async () => ({ bars: bars, index: nu
     const h = read('overview.html'), js = read('js/overview-page.js');
     assert.ok(h.includes('id="ov-tech-report"') && h.includes('id="ov-motion"'));
     [h, js, read('css/market-plus.css')].forEach((x) => assert.ok(!/ov-mkt-report|ov-watch-report|market-report\.js|watch-report\.js/.test(x)));
-    ['tech-report', 'index-report-data', 'report-docx', 'report-edit', 'report-sheet'].forEach((f) => { assert.ok(!h.includes('js/' + f + '.js'), f); assert.ok(js.includes("'" + f + ".js'"), f); });
+    ['tech-report', 'index-report-data', 'powerrank-any', 'report-docx', 'report-edit', 'report-sheet'].forEach((f) => { assert.ok(!h.includes('js/' + f + '.js'), f); assert.ok(js.includes("'" + f + ".js'"), f); });
     // Người không có quyền Xếp hạng cơ bản cũng bấm được: không đọc file FiinPro, không đụng kho của quản trị.
     [read('js/report-sheet.js'), read('js/index-report-data.js')].forEach((x) => assert.ok(!/PowerrankStore|SnowflakeSource|powerrank\/|storage\.from/.test(x)));
   });

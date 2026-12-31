@@ -192,7 +192,7 @@ window.VST = window.VST || {};
       $('ov-s-chart-link').href = 'dashboard.html?symbol=' + link;
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
-      if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
+      if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) === 'deriv'; // báo cáo kỹ thuật: cổ phiếu và chỉ số
       if ($('ov-s-motion')) $('ov-s-motion').hidden = this.kind(symbol) !== 'stock' || !this.cfg.overview.motion;
       if ($('ov-s-log')) $('ov-s-log').hidden = this.kind(symbol) === 'index' || !VST.nav;
       if ($('ov-s-alert')) $('ov-s-alert').hidden = this.kind(symbol) !== 'stock' || !/^[A-Z0-9]{3}$/.test(symbol) || !(VST.symMenu && VST.symMenu.openAlert);
@@ -721,6 +721,7 @@ window.VST = window.VST || {};
       const q = this.quote();
       this.renderHeld(q);
       const statsEl = $('ov-s-stats');
+      this.stats = this.vol = null; // mặt ô giá (js/overview-symbol-tiles.js)
       if (!q) {
         $('ov-s-price').textContent = this.bars ? '–' : '…';
         $('ov-s-chg').textContent = '';
@@ -744,8 +745,9 @@ window.VST = window.VST || {};
       }
       stats.push(['Mở cửa', num(last.open, 2), dirClass(last.open - q.prev)], ['Cao', num(last.high, 2), dirClass(last.high - q.prev)],
         ['Thấp', num(last.low, 2), dirClass(last.low - q.prev)]);
+      this.stats = stats;
       statsEl.innerHTML = stats.map((s) => '<div><dt>' + s[0] + '</dt><dd class="' + s[2] + '">' + s[1] + '</dd></div>').join('');
-      const v = ov.volume(this.bars, 20, this.rt && this.rt.totalVol);
+      const v = this.vol = ov.volume(this.bars, 20, this.rt && this.rt.totalVol);
       const value = kind === 'stock' && v.vol ? v.vol * q.price * 1000 : null;
       $('ov-s-vol').innerHTML = '<div class="ov-s-volrow"><span>Khối lượng <b>' + vol(v.vol) + '</b></span>' +
         (value ? '<span>GT ≈ <b>' + money(value) + '</b></span>' : '') +

@@ -13,12 +13,24 @@
     const vol = (v) => (v >= 1e6 ? num(v / 1e6, 2) + ' tr' : v >= 1e4 ? num(v / 1e3, 1) + ' N' : num(v));
     const stock = () => S.kind() === 'stock', rp = (v) => (v == null ? null : num(v * 100, 1) + '%');
     const T = [];
-    const add = (id, group, title, size, body, face, show) => {
+    const add = (id, group, title, size, body, face, show, acts) => {
       const b = $(body), el = b && b.closest('section');
-      if (el) T.push({ id: id, group: group, title: title, size: size, el: el, face: (s) => (S.symbol ? face(s) : null), show: () => !el.hidden && (!show || !S.symbol || show()) });
+      if (el) T.push({ id: id, group: group, title: title, size: size, el: el, acts: acts, face: (s) => (S.symbol ? face(s) : null), show: () => !el.hidden && (!show || !S.symbol || show()) });
     };
 
     // ---------- Giá và kỹ thuật ----------
+    // Ô giá của mã: giá, các mức giá trong phiên và ba nút hay dùng ngay trên ô; nút khác, ghi chú nằm trong phần nở ra.
+    const SHORT = { 'Tham chiếu': 'TC', 'Mở cửa': 'Mở' };
+    const press = (id, label, title) => ({ label: label, title: title, run: () => $(id).click(), show: () => !$(id).hidden });
+    add('gia-ma', 'ky-thuat', 'Giá của mã', ['l', 'l'], 'ov-s-stats', function (size) {
+      const q = S.quote(), info = $('ov-s-info').textContent, title = '<b class="tw-sym">' + esc(S.symbol) + '</b>' + (info ? ' ' + esc(info) : '');
+      if (!q || !S.stats) return S.bars ? { none: true, title: title, sub: 'Chưa có số' } : { wait: true, title: title };
+      const cls = dir(q.chg), chg = (q.chg > 0 ? '+' : q.chg < 0 ? '−' : '') + num(Math.abs(q.chg), 2), v = S.vol, held = $('ov-s-held');
+      const cells = '<dl class="tz-px' + (S.stats.length < 5 ? ' n4' : '') + '">' + S.stats.map((x) => '<div title="' + x[0] + '"><dt>' + (SHORT[x[0]] || x[0]) + '</dt><dd class="' + x[2] + '">' + x[1] + '</dd></div>').join('') + '</dl>';
+      return { title: title, v: num(q.price, 2), cls: cls, unit: size === 's' ? '' : '<i class="' + cls + '">' + (size === 'l' ? chg + ' (' + pct(q.pct) + ')' : pct(q.pct)) + '</i>',
+        sub: size === 's' ? '<b class="' + cls + '">' + chg + ' (' + pct(q.pct) + ')</b>' : v && v.vol ? 'KL ' + vol(v.vol) + (v.ratio == null ? '' : ', bằng ' + num(v.ratio, 2) + ' lần TB 20 phiên') : '',
+        viz: cells + (size === 'l' && held && !held.hidden ? '<p class="tz-held">' + held.innerHTML + '</p>' : '') };
+    }, null, [press('ov-s-chart-link', 'Đồ thị kỹ thuật', 'Mở Đồ thị kỹ thuật của mã này'), press('ov-s-motion', '▶ Bản tin', 'Bản tin động của mã này, có hình và nhạc'), press('ov-s-report', 'Báo cáo kỹ thuật', 'Báo cáo phân tích kỹ thuật như ở Xếp hạng cơ bản')]);
     add('gia', 'ky-thuat', 'Biểu đồ giá', ['l', 'w'], 'ov-s-plot', function (size) {
       const l = S.bars && ov.periodBars(S.bars, S.period);
       if (!l || l.length < 2) return null;
