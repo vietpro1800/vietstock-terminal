@@ -722,7 +722,6 @@ html.auth-checking::after {
   html[data-density="compact"] .state-msg { min-height: 40px; padding: 10px; }
   html[data-density="compact"] body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(td, th):not(.vt-pad td) { padding-top: 3px; padding-bottom: 3px; }
   html[data-density="compact"] .shell-tab { min-height: 32px; margin: 3px 1px; padding: 0 10px; font-size: 13px; }
-  html[data-density="compact"] .shell-mkt-cur { min-height: 32px; }
   html[data-density="compact"] .shell-mkt-cur .mkt-ico { width: 20px; height: 20px; }
   html[data-density="compact"] .shell-mkt-txt { line-height: 1.1; }
   html[data-density="compact"] .shell-mkt-txt b { font-size: var(--fs-sm); }
@@ -3440,14 +3439,15 @@ body.shell {
 
 /* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ CK Việt Nam | Vàng, Forex | Coin | CK Mỹ.
    Hàng tab bên phải ô này chỉ là các trang của thị trường đang chọn. */
-.shell-mkt { order: 0; position: relative; flex: none; }
+.shell-mkt { order: 0; position: relative; flex: none; display: flex; }
 .shell-mkt[hidden] { display: none; }
 /* Nút: logo tròn | "Thị trường" (dòng nhỏ) trên tên | mũi tên. Có chữ để không nhầm với nút đổi ngôn ngữ. */
 .shell-mkt-cur {
-  max-width: 100%; height: var(--tap); min-height: var(--tap); display: inline-flex; align-items: center; gap: 7px;
+  position: relative; max-width: 100%; height: calc(var(--tap) - 4px); display: inline-flex; align-items: center; gap: 7px;
   padding: 0 8px 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--tint); color: var(--text);
   font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: background 0.15s, border-color 0.15s;
 }
+.shell-mkt-cur::after { content: ''; position: absolute; inset: -3px 0; } /* vùng bấm vẫn đủ var(--tap) */
 .shell-mkt-txt { min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
 .shell-mkt-txt small { font-size: 10px; color: var(--text-dim); }
 .shell-mkt-txt b { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: 600; }
@@ -3456,7 +3456,7 @@ body.shell {
 .shell-mkt.open .shell-mkt-chev { transform: rotate(180deg); }
 /* Logo thị trường (VST.auth.MARKET_ICONS): hình tròn phủ kín, không viền. */
 .mkt-ico { flex: none; width: 20px; height: 20px; display: block; border-radius: 50%; }
-.shell-mkt-cur .mkt-ico { width: 26px; height: 26px; }
+.shell-mkt-cur .mkt-ico { width: 24px; height: 24px; }
 .shell-mkt.open .shell-mkt-cur { border-color: var(--accent); }
 @media (hover: hover) { .shell-mkt-cur:hover { background: var(--bg-hover); } }
 .shell-mkt-cur:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -4491,8 +4491,9 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .shell-bar .shell-fx-btn, .shell-user .ub-signout { width: 36px; height: 36px; min-height: 36px; }
   .shell-user { gap: 4px; }
   .shell-user .ub-accent-btn { width: 30px; }
-  .shell-mkt-cur { padding: 0 5px 0 4px; gap: 4px; }
-  .shell-mkt-cur .mkt-ico { width: 22px; height: 22px; }
+  .shell-mkt-cur { padding: 0 4px; gap: 3px; }
+  .shell-mkt-cur .mkt-ico { width: 20px; height: 20px; }
+  .shell-mkt-chev { width: 10px; height: 10px; }
   .shell-mkt-txt small, .shell-mkt-txt .shell-mkt-long { display: none; }
   .shell-mkt-txt .shell-mkt-short { display: block; }
 }
