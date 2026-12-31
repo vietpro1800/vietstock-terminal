@@ -52,7 +52,7 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (rsCard) rsCard.setStore(store, err); if (bulCard) bulCard.update(); if (err && hthCard) hthCard.update(); } });
+    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (rsCard) { rsCard.setStore(store, err); rsCard.refreshValues(); } if (bulCard) bulCard.update(); if (err && hthCard) hthCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice, onData: function () { if (hthCard) hthCard.update(); } }) : null;
   // Nhịp thị trường (js/market-timing-card.js): nến VN-Index 10 năm, tải khi thẻ sắp vào khung nhìn.
@@ -67,9 +67,23 @@ VST.auth.guard().then(function (ctx) {
       return { index: state.bars.VNINDEX, series: VST.breadthAdv.series(bavCard.cnt, 'all', { hl: 250 }), timing: mtmCard.res };
     } }) : null;
   // Sức mạnh giá RS (js/rs-rating-card.js): cùng bảng giá toàn thị trường, GTGD phiên từ giá cả sàn để lọc thanh khoản.
+  // Hạng RS tính theo giá đã chốt nên lọc bằng GTGD của đúng phiên đó: đầu phiên hôm nay chưa mã nào đủ 5 tỷ, lấy GTGD hôm nay thì thẻ trống.
+  const rsVal = { day: '', map: null };
+  function rsValues() {
+    const b = state.board, day = rsCard && rsCard.res && rsCard.res.date, o = {};
+    if (!b || !day) return o;
+    if (day >= b.session) { boardRows().forEach(function (r) { o[r.symbol] = r.value; }); return o; }
+    if (rsVal.day !== day) {
+      rsVal.day = day; rsVal.map = null;
+      snapSrc.getDay(day).then(function (d) {
+        const m = {}; Object.keys(d.rows).forEach(function (s) { m[s] = d.rows[s].value || 0; });
+        if (rsVal.day === day) { rsVal.map = m; rsCard.refreshValues(); }
+      }).catch(function () { rsVal.day = ''; }); // lỗi mạng: lượt làm mới sau thử lại
+    }
+    return rsVal.map || o;
+  }
   const rsCard = VST.RsRatingCard ? new VST.RsRatingCard({ body: $('ov-rsr'), note: $('ov-rsr-note'),
-    // Phiên đang chạy: hạng RS tính theo giá đã chốt nên lọc bằng GTGD phiên đã chốt; đầu phiên chưa mã nào đủ 5 tỷ thì thẻ sẽ trống.
-    values: function () { const o = {}, b = state.board; if (b && !b.sameDay) Object.keys(b.rows).forEach(function (s) { o[s] = b.rows[s].value; }); else if (b) boardRows().forEach(function (r) { o[r.symbol] = r.value; }); return o; },
+    values: rsValues,
     index: function () { return (state.bars.VNINDEX || []).map(function (b) { return { date: ov.dateKey(b.time), close: b.close }; }); },
     onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.

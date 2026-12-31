@@ -55,6 +55,7 @@ window.VST = window.VST || {};
 
     setStore(store, err) {
       if (!store) { if (!this.res) this.o.body.innerHTML = '<p class="state-msg is-error">' + esc(err || 'Chưa có lịch sử giá.') + '</p>'; return; }
+      this.hasVal = false; // hạng mới: chờ GTGD của đúng phiên (refreshValues) rồi mới lọc thanh khoản
       this.res = VST.rsRating.build(store, { info: this.m.info || VST.universe.info, value: this.o.values(), index: this.o.index() });
       if (!this.res) { this.o.body.innerHTML = '<p class="state-msg is-empty">Lịch sử giá chưa đủ để xếp hạng.</p>'; return; }
       const r = {};
