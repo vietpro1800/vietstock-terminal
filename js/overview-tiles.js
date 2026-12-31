@@ -41,7 +41,7 @@
     return list.length ? '<ul class="tz-rows">' + list.map((r) => '<li><span>' + esc(r[0]) + '</span><b class="' + (r[2] || '') + '">' + esc(r[1]) + '</b></li>').join('') + '</ul>' : '';
   }
   // Danh sách tin [{ title, time (giây) }]: CSS tự hiện đủ số tin vừa chiều cao ô.
-  const newsList = (list, n) => '<ul class="tz-news">' + list.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>';
+  const newsList = (list, n) => '<ul class="tz-news' + (list.length < n / 2 ? ' few' : '') + '">' + list.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>';
   // Mặt ô của một thẻ tin: ô nhỏ chỉ ghi số tin. list null = đang tải.
   function newsFace(list, size, none) {
     if (!list) return null;

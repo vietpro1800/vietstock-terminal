@@ -249,7 +249,7 @@ VST.auth.guard().then(function (ctx) {
       try {
         const v = await macroSrc.vcb();
         const usd = v.rates.USD || {};
-        state.vcb = { buy: usd.buy || usd.transfer || null, sell: usd.sell || usd.transfer || usd.buy || null, time: v.time > 0 ? v.time : v.at };
+        state.vcb = { buy: usd.buy || usd.transfer || null, sell: usd.sell || usd.transfer || usd.buy || null, time: v.time > 0 ? v.time : v.at, list: mc.vcbRows(v).filter((x) => x.code !== 'USD') };
       } finally {
         renderStrip();
         renderGold();
@@ -1004,6 +1004,7 @@ VST.auth.guard().then(function (ctx) {
         corr: () => { if (!state.series) return null; const l = CORR_PAIRS.filter((x) => x !== 'XAUUSD' || state.goldPts); return { names: l.map(shortOf), cells: F.correlation(l, state.series, 60).m, key: 'corr' }; },
         gold: () => { const x = goldUsd(), g = x == null ? null : F.goldVnd(x, state.vcb ? state.vcb.sell : null); return { usd: x, vnd: g, rows: state.vnGold ? F.vnGoldRows(state.vnGold, g ? g.perLuong : null, 12) : [] }; },
         cal: (min) => mc.filterCalendar(state.events.filter((e) => F.MAJORS.indexOf(e.cur) >= 0), { minImpact: min, range: 'week', now: Date.now() }).filter((e) => e.t > Date.now() && !e.holiday),
+        calPast: () => mc.filterCalendar(state.events.filter((e) => F.MAJORS.indexOf(e.cur) >= 0), { minImpact: 2, now: Date.now() }).filter((e) => e.t <= Date.now() && !e.holiday).sort((a, b) => b.t - a.t),
         meet: () => { const m = mc.nextMeetings(mcfg.meetings || [], Date.now()), k = ['Fed', 'ECB'].filter((x) => m[x]).sort((a, b) => m[a].t - m[b].t)[0]; return k ? { bank: k, t: m[k].t } : null; },
         conv: () => { const v = calcRates(), n = F.parseNum(state.cv.amt), x = v && n != null ? F.convert(n, state.cv.from, state.cv.to, v) : null; return x == null ? null : { from: F.fmtQty(n) + ' ' + state.cv.from, to: F.fmtQty(x) + ' ' + state.cv.to }; },
         lots: () => { const q = calcRates(), x = q && F.positionSize({ balance: F.parseNum(state.ps.bal), riskPct: F.parseNum(state.ps.risk), stopPips: F.parseNum(state.ps.stop), pair: state.ps.pair, price: F.rate(state.ps.pair, q), usdRates: q }); return x ? { pair: F.label(state.ps.pair), text: F.fmtNum(x.lots, 2) + ' lô' } : null; },

@@ -32,17 +32,10 @@ async function open(file, search, patch) {
   return { G, D, $, errs, stop: () => timers.forEach(clearTimeout), tiles: (w) => $(w).querySelectorAll('.tw-tile'), face: (w, id) => $(w).querySelector('.tw-tile[data-id="' + id + '"]').querySelector('.tw-face').textContent };
 }
 
-// Giá giả cho trang Mỹ: nến 5 năm mỗi mã, giá hiện tại lệch 1% so với phiên trước.
 function usFake(VST) {
   VST.miniChart = () => ({ destroy() {}, update() {}, resize() {} }); // canvas, không có trong DOM rút gọn
-  const day = 86400, end = Math.floor(Date.now() / 1000 / day) * day, seed = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
-  const bars = (s, days) => { const out = []; for (let t = end - (days || 400) * day; t < end; t += day) { const d = new Date(t * 1000).getUTCDay(); if (d % 6 === 0) continue; const i = t / day, c = 100 + seed(s) / 10 + 8 * Math.sin(i / 23 + seed(s)) + (i % 7) * 0.2; out.push({ time: t, open: c - 0.3, high: c + 1, low: c - 1, close: c, volume: 1e6 + (i % 5) * 1e5 }); } return out; };
-  const P = VST.UsSource.prototype, last = (s) => bars(s, 10).pop().close, F = require('./us-fund-sample');
-  P.getHistory = (s, tf) => Promise.resolve(bars(s, tf.days)); P.getHistoryBatch = (l, tf) => Promise.resolve(Object.fromEntries(l.map((s) => [s, { bars: bars(s, tf.days) }])));
-  P.quotes = (l) => Promise.resolve(Object.fromEntries(l.map((s, i) => [s, { price: last(s) * (i % 3 ? 1.01 : 0.985), prev: last(s), at: end }])));
-  P.screener = () => Promise.resolve({ partial: false, at: Date.now(), rows: VST.usUniverse.stocks.map((x, i) => VST.UsSource.screenerRow([x[1], x[2], 50 + i, 1, i % 9 - 4, 1e6, 1e9 * (600 - i), '', ''])) });
+  require('./us-wall-sample').US_WALL_SAMPLE(VST, require('./us-fund-sample'));
   VST.NewsSource.prototype.getDays = () => Promise.resolve([{ title: 'Phố Wall tăng điểm, S&P 500 lập đỉnh', link: 'https://a.vn/1', source: 'A', published: Date.now() - 6e5, time: Date.now() - 6e5 }]);
-  VST.UsFundSource.prototype.raw = (k, x) => (F[k + '|' + x] ? Promise.resolve({ d: F[k + '|' + x], at: Date.now() }) : Promise.reject(new Error('Không có hồ sơ')));
 }
 
 const PAGES = [['forex.html', ['fxp-wall'], 'vst.forex.wall.v1'], ['crypto.html', ['cr-wall'], 'vst.crypto.wall.v1'], ['us.html', ['usp-wall', 'usp-s-wall'], 'vst.us.wall.v1']];

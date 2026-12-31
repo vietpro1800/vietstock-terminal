@@ -1243,7 +1243,7 @@ VST.auth.guard().then(function (ctx) {
   if (VST.Wall && VST.cryptoTiles) {
     wall = new VST.Wall({
       root: $('cr-wall'), prefKey: 'vst.crypto.wall.v1', groups: VST.cryptoTiles.GROUPS, phone: () => matchMedia('(max-width: 699px)').matches,
-      tiles: VST.cryptoTiles.build({ $: $, state: state, alt: altCard, breadth: bavCard, flow: flow, conv: convTile, news: () => state.newsAll.filter((it) => newsMatch(it.title)), healthErr: () => (state.rows.length ? '' : state.errors.markets || '') }),
+      tiles: VST.cryptoTiles.build({ $: $, state: state, alt: altCard, breadth: bavCard, flow: flow, conv: convTile, closes: (sym) => { const x = health.store && health.store.syms[sym]; return x ? x.c.filter((v) => v > 0).slice(-30) : []; }, news: () => state.newsAll.filter((it) => newsMatch(it.title)), healthErr: () => (state.rows.length ? '' : state.errors.markets || '') }),
     });
     // crypto.html?tile=thanh-ly: mở thẳng một ô, kể cả khi trang đang chạy trong khung.
     const openTile = (q) => { const id = new URLSearchParams(q).get('tile'); if (id) wall.open(id); };

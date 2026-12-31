@@ -104,6 +104,7 @@
 .tz-map i { position: absolute; overflow: hidden; padding: 3px 5px; border: 1px solid var(--hm-bg); font-style: normal; font-size: 10px; line-height: 1.2; color: var(--text); }
 .tz-news { height: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-flow: column wrap; align-content: flex-start; justify-content: space-between; gap: 6px; overflow: hidden; font-size: var(--fs-sm); line-height: 1.38; }
 .tz-news li { flex: none; width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tz-news.few { justify-content: flex-start; gap: 12px; }
 .tz-news b { font-weight: 500; }
 .tz-news span { white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
 
