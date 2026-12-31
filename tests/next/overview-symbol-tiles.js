@@ -132,7 +132,9 @@
       const k = c.insider, l = k && k.rows;
       if (!l) return null;
       if (!l.length) return { v: 'Chưa có', text: true, sub: 'công bố nào gần đây' };
-      return { v: num(l.length), sub: 'công bố gần đây', viz: rows(l.slice(0, z(size, 3, 6)).map((o) => [dm(o.d) || o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
+      const d = new Date(); d.setFullYear(d.getFullYear() - 1);
+      const y = l.filter((o) => o.d >= d.toISOString().slice(0, 10)).length; // l gồm cả công bố các năm trước
+      return { v: num(y), sub: 'công bố trong một năm', viz: rows(l.slice(0, z(size, 3, 6)).map((o) => [dm(o.d) || o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     }, stock);
     return T;
   }
