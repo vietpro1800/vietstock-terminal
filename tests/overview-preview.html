@@ -27,7 +27,7 @@
         window.__jarvis = S.client(rows, notes); }
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
-      let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
+      let html = await (await fetch((qs.get('next') ? 'next/' : '../') + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
@@ -59,8 +59,8 @@
       // click=<css>|<css>: bấm lần lượt trong khung xem thử, mỗi nút đợi tới khi có mặt.
       const cl = (qs.get('click') || '').split('|').filter(Boolean); let ci = 0;
       if (cl.length) setTimeout(function () { const t = setInterval(function () { const e = d.querySelector(cl[ci]); if (e && !e.disabled) { e.click(); ci++; } if (ci >= cl.length) clearInterval(t); }, 1500); }, 3000);
-      const to = qs.get('to');
-      if (to) setInterval(function () { const e = d.getElementById(to); if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
+      const to = qs.get('to'); let done = false; // thẻ nằm trong ô thu gọn (Tổng quan thị trường) thì mở ô đó
+      if (to) setInterval(function () { const e = d.getElementById(to), h = e && e.closest('[data-tile]'); if (h && !h.classList.contains('is-open')) { if (!done) { done = true; w.VST.pageNav('?tile=' + h.dataset.tile); } } else if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
       function fakeForeign() {
         const rows = []; let k = 0;
         for (let t = Date.parse('2010-12-24'), z = Date.now() + 7 * 3600000 - 86400000; t <= z; t += 86400000) {

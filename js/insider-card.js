@@ -55,7 +55,7 @@ window.VST = window.VST || {};
       document.addEventListener('visibilitychange', () => this.tick());
     }
     get symbol() { return this.o.mode === 'symbol'; }
-    start() { this.ready = true; this.load(); }
+    start(now) { this.ready = true; if (now) this.near = true; this.load(); } // now: tải ngay, không chờ vào khung nhìn
     setSymbol(s) { this.sym = s || null; this.rows = null; this.err = null; this.wait = 0; this.holders = null; this.more = PAGE; this.open = {}; this.o.note.textContent = ''; if (this.o.tile) this.o.tile.hidden = !s; this.ready = !!s; if (s) { this.draw(); this.load(); } }
     tick() { if (this.ready && this.near && !document.hidden && !this.busy && Date.now() - this.at > (this.err ? 120000 : REFRESH)) this.load(); }
 
@@ -175,6 +175,7 @@ window.VST = window.VST || {};
     }
     refresh() { if (this.rows && !this.symbol && !this.priced && this.rows.some((o) => this.val(o))) { this.priced = true; this.draw(); } } // vẽ lại một lần khi có giá cả sàn
   }
+  InsiderCard.what = what; // câu ngắn của một công bố, dùng ở mặt ô Tổng quan
   VST.InsiderCard = InsiderCard;
   VST.insiderText = { what: what, whoRole: whoRole };
 })();

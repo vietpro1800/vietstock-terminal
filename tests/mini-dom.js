@@ -39,6 +39,7 @@ module.exports = function (html) {
     set innerHTML(h) { this.kids = parse(String(h)); this.kids.forEach((k) => { k.parentElement = this; }); }
     setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } removeAttribute(k) { delete this.attrs[k]; }
     appendChild(n) { n.remove(); n.parentElement = this; this.kids.push(n); return n; }
+    insertBefore(n, b) { if (!b) return this.appendChild(n); n.remove(); n.parentElement = this; this.kids.splice(this.kids.indexOf(b), 0, n); return n; }
     remove() { const p = this.parentElement; if (p) p.kids = p.kids.filter((k) => k !== this); this.parentElement = null; }
     contains(n) { while (n && n !== this) n = n.parentElement; return !!n; }
     matches(sel) { return sel.split(',').some((s) => match(this, s.trim())); }
