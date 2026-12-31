@@ -53,7 +53,8 @@
   const more = (list) => rows(list.filter((x) => x && x[1] != null)); // vài dòng số lấp phần trống dưới ô (foot), bỏ dòng thiếu số
   function valuation(card, size) {
     const r = card && card.res, B = VST.peBands;
-    if (!r || r.current == null) return null;
+    if (!r) return null;
+    if (r.current == null) return r.enough ? { v: '–', unit: ' ' + B.metric(card.metric).label, cls: '', sub: 'đang lỗ hoặc lãi quá nhỏ nên không so được, trung bình ' + num(r.mean, 1), viz: line(B.downsample(r.points.filter((p) => p.mult > 0), 120).map((p) => p.mult), 'acc') } : { none: true, sub: 'Chưa có số' };
     const zn = VZ[B.zone(r)] || null, m = B.metric(card.metric), sp = B.span(card.span), ok = r.points.filter((p) => p.mult > 0), pts = B.downsample(ok, 120), gap = r.mean > 0 ? r.current / r.mean - 1 : 0, far = zn && B.zone(r) === 'm' && Math.abs(gap) >= 0.1;
     const all = ok.map((p) => p.mult).sort((a, b) => a - b), avg = 'trung bình' + (size === 's' ? '' : ' ' + num(r.mean, 1) + (sp ? ' (' + esc(sp.title.toLowerCase()) + ')' : ''));
     return { v: num(r.current, 1), unit: ' ' + m.label, cls: '', tone: zn ? zn[1] : '', sub: zn ? far ? '<b class="ref">' + (gap < 0 ? 'thấp' : 'cao') + ' hơn ' + num(Math.abs(gap) * 100) + '%</b> so với ' + avg : '<b class="' + zn[1] + '">' + zn[0] + '</b> ' + avg : 'Chưa đủ lịch sử để so',
