@@ -119,8 +119,6 @@
 .tw-grid.is-fine { grid-auto-rows: 2px; row-gap: 0; margin-bottom: calc(var(--tw-gap) * -1); }
 .is-fine > .tw-tile { grid-row: span var(--u); margin-bottom: var(--tw-gap); }
 .is-fine > .tw-tile[data-size="l"] { grid-row: span var(--u2); }
-.tw.has-open .tw-cols { align-items: flex-start; }
-.tw.has-open .tw-col { width: 0; }
 .tw.has-open .tw-group, .tw.has-open .tw-grid { flex: none; }
 .is-fine > .panel.tw-tile.is-open { grid-row: var(--at) / span var(--h, 1); grid-column: var(--col) / span var(--n); align-self: start; z-index: 2; overflow: visible; padding: 12px 16px 16px; border-color: var(--border-strong); user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
 .panel.tw-tile.is-moving { z-index: 5; overflow: clip; }
@@ -182,6 +180,8 @@
 }
 /* Màn rộng: hai cột nhóm cạnh nhau, chiều cao ô theo màn hình để vừa một trang (5 hàng ô). */
 @media (min-width: 1000px) {
+  .tw.has-open .tw-cols { align-items: flex-start; } /* chỉ khi hai cột cạnh nhau: ở màn hẹp nhóm xếp dọc, thêm dòng này thì nhóm co lại theo chữ */
+  .tw.has-open .tw-col { width: 0; }
   .tw-group[data-g="pin"] .tw-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } /* nhóm ghim rộng cả trang: ô vẫn cùng cỡ với ô ở hai cột dưới */
   .tw { --tw-row: clamp(112px, calc((100vh - 280px) / 5), 176px); }
   .tw-cols { flex-direction: row; align-items: stretch; gap: 18px; }

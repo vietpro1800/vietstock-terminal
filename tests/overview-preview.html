@@ -62,8 +62,8 @@
       if (cl.length) setTimeout(function () { const t = setInterval(function () { const e = d.querySelector(cl[ci]); if (e && !e.disabled) { e.click(); ci++; } if (ci >= cl.length) clearInterval(t); }, 1500); }, 3000);
       // pause=140: dừng hiệu ứng nở / thu ô ở mili giây đó sau lần bấm cuối (để chụp giữa chừng).
       if (qs.get('pause')) { const t = setInterval(function () { const m = d.querySelector('.tw-tile.is-moving, .tw-tile.is-closing'); if (!m || ci < cl.length) return; clearInterval(t); d.getAnimations().forEach(function (x) { if (x.effect && x.effect.getTiming().iterations === 1 && !(x instanceof w.CSSTransition)) { x.pause(); x.currentTime = +qs.get('pause'); } }); }, 10); }
-      const to = qs.get('to'); let done = false; // thẻ nằm trong ô thu gọn (Tổng quan thị trường) thì mở ô đó
-      if (to) setInterval(function () { const e = d.getElementById(to), h = e && e.closest('[data-tile]'); if (h && !h.classList.contains('is-open')) { if (!done) { done = true; w.VST.pageNav('?tile=' + h.dataset.tile); } } else if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
+      const to = qs.get('to'); let done = false; // thẻ nằm trong ô thu gọn thì mở ô đó
+      if (to) setInterval(function () { const e = d.getElementById(to), h = e && e.closest('[data-tile]'), o = h && h.closest('.tw-tile'); if (o && !o.classList.contains('is-open')) { if (!done) { done = true; w.VST.pageNav('?' + (qs.get('symbol') ? 'symbol=' + encodeURIComponent(qs.get('symbol')) + '&' : '') + 'tile=' + h.dataset.tile); } } else if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
       function fakeForeign() {
         const rows = []; let k = 0;
         for (let t = Date.parse('2010-12-24'), z = Date.now() + 7 * 3600000 - 86400000; t <= z; t += 86400000) {
