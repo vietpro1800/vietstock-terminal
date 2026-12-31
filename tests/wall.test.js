@@ -127,7 +127,7 @@ test('sắp xếp: ghim, đổi cỡ, lưu lại, về mặc định; đang sắ
 });
 
 // ---------- Tổng quan một mã ----------
-const sym = { symbol: null, k: 'stock', kind() { return this.k; }, period: '6m', cfg: { backtest: { indexSymbol: 'VNINDEX' } }, quote() { return VST.overview.quote(this.bars); }, turnDaily: () => [], tapeList: [] };
+const sym = { symbol: null, k: 'stock', kind() { return this.k; }, period: '6m', cfg: { backtest: { indexSymbol: 'VNINDEX' } }, quote() { return VST.overview.quote(this.bars); }, turnDaily: () => [], flowList: () => [], o: { strategies: [] }, tapeList: [] };
 const cw = { rows: null }, sn = { res: null };
 const ST = VST.symbolTiles.build({ $, view: sym, cw, insider: { rows: null }, snow: sn });
 $('ov-s-cw').hidden = true;
@@ -167,6 +167,11 @@ test('ô giá: giá, mức giá trong phiên và ba nút trên ô; nút chạy v
   const old = L.base(ST.filter((t) => t.id !== 'gia-ma'), VST.symbolTiles.GROUPS, false), saved = L.nextSize(L.pin(L.move(old, 'tin-hieu', 'ky-thuat', 'gia'), 'so-lenh'), 'gia'), now = L.clean(saved, ST, VST.symbolTiles.GROUPS, false);
   eq(now.groups[0], ['pin', ['so-lenh']]); eq(now.groups[1][1], ['gia-ma'].concat(saved.groups[1][1])); eq(now.size.gia, saved.size.gia); eq(now.size['gia-ma'], 'l');
   sym.stats = null; SW.refresh(['gia-ma']); assert(!/\d/.test(sx('gia-ma')) && sx('gia-ma').includes('Chưa có số'), sx('gia-ma'));
+});
+test('trang chỉ số: cột phải gần trống thì bỏ chia hai cột, nhóm một ô rộng cả nhóm; mã cổ phiếu vẫn hai cột', () => {
+  eq([[['l', 'l', 'w', 'w', 's', 's', 's', 's'], 4], [['l', 'l', 'w', 'w', 's', 's', 's', 's'], 8], [['s'], 4], [[], 4]].map((x) => L.rowsOf(x[0], x[1])), [4, 2, 1, 0]);
+  const c = SW.o.root.querySelector('.tw-cols'), k = sym.k; sym.k = 'stock'; SW.sync(); eq(c.classList.contains('is-flat'), false);
+  sym.k = 'index'; SW.sync(); eq(c.classList.contains('is-flat'), true); eq(c.querySelector('[data-g="ky-thuat"]').classList.contains('is-full'), true); sym.k = k; SW.sync();
 });
 test('từng mã: thẻ không áp dụng thì ẩn ô, ô đang mở bị ẩn thì tự thu', () => {
   eq(st('chung-quyen').hidden, true); $('ov-s-cw').hidden = false; SW.sync(); eq(st('chung-quyen').hidden, false);

@@ -48,8 +48,8 @@
       const xs = S.index && S.symbol !== S.cfg.backtest.indexSymbol ? ov.perf(S.index.bars) : null, of = (a, k) => { const x = a && a.find((t) => t.key === k); return x ? x.pct : null; }, ix = of(xs, '1m');
       const than = (k, name) => { const a = of(l, k), b = of(xs, k); return a == null || b == null ? null : [name + (a >= b ? ' hơn VN-Index' : ' kém VN-Index'), num(Math.abs(a - b) * 100, 1) + ' điểm %', a >= b ? 'up' : 'down']; };
       return { v: pct(m.pct, 1), cls: dir(m.pct), sub: '1 tháng' + (ix == null ? '' : ', VN-Index ' + pct(ix, 1)),
-        foot: size === 's' ? more([than('1m', '')].map((x) => x && [x[0].trim().replace(/^./, (c) => c.toUpperCase()).replace(' VN-Index', ''), x[1], x[2]])) : more([than('3m', '3 tháng'), than('1y', '1 năm')]),
-        viz: rows(['3m', 'ytd', '1y', '1w', '6m', '3y', '5y'].map((k) => l.find((x) => x.key === k)).filter((x) => x && x.pct != null).map((x) => [x.label, pct(x.pct, 1), dir(x.pct)])) };
+        foot: size === 's' ? more([than('1m', '')].map((x) => x && [x[0].trim().replace(/^./, (c) => c.toUpperCase()).replace(' VN-Index', ''), x[1], x[2]])) : xs ? more([than('3m', '3 tháng'), than('1y', '1 năm')]) : more(['3y', '5y'].map((k) => { const v = of(l, k); return v == null ? null : [k.charAt(0) + ' năm', pct(v, 1), dir(v)]; })),
+        viz: rows(['3m', 'ytd', '1y', '1w', '6m'].concat(xs || size !== 'w' ? ['3y', '5y'] : []).map((k) => l.find((x) => x.key === k)).filter((x) => x && x.pct != null).map((x) => [x.label, pct(x.pct, 1), dir(x.pct)])) };
     });
     add('bien-do', 'ky-thuat', 'Biên độ giá', ['w', 's'], 'ov-s-rangebody', function (size) {
       const q = S.quote(), y = q && ov.range52(S.bars, q.price, 250);
@@ -83,10 +83,11 @@
     add('tin-hieu', 'ky-thuat', 'Tín hiệu chiến lược', ['s', 's'], 'ov-s-signals', function (size) {
       const l = S.sigs, name = (x) => { const s = VST.backtest.STRATEGIES[x.strategy]; return s ? s.name : x.strategy; };
       if (!l) return null;
-      if (!l.length) return { v: 'Chưa có', text: true, sub: 'trong 60 phiên gần nhất' };
+      const quiet = (S.o.strategies || []).filter((x) => !l.some((y) => y.strategy === x.id)).slice(0, 6).map((x) => [name({ strategy: x.id }), '–']); // chiến lược chưa báo
+      if (!l.length) return { v: 'Chưa có', text: true, sub: 'trong 60 phiên gần nhất', foot: rows(quiet) };
       const s = l[0], d = (x) => dm(ov.dateKey(x.time));
       return { v: s.side === 'buy' ? 'Mua' : 'Bán', text: true, cls: s.side === 'buy' ? 'up' : 'down', sub: esc(name(s)) + ', ' + d(s), 
-        foot: size === 's' ? rows(l.slice(1, 6).map((x) => [name(x), x.side === 'buy' ? 'Mua' : 'Bán', x.side === 'buy' ? 'up' : 'down'])) : '',
+        foot: size === 's' ? rows(l.slice(1, 6).map((x) => [name(x), x.side === 'buy' ? 'Mua' : 'Bán', x.side === 'buy' ? 'up' : 'down']).concat(quiet)) : '',
         viz: rows(l.slice(1, 11).map((x) => [name(x), (x.side === 'buy' ? 'Mua ' : 'Bán ') + d(x), x.side === 'buy' ? 'up' : 'down'])) };
     });
 
@@ -95,9 +96,11 @@
     add('dong-tien-ma', 'dong-tien', 'Dòng tiền trong phiên', ['w', 'w'], 'ov-s-flowbody', function () {
       const f = S.fl, a = f && f.active;
       if (!a || !a.count || a.buyPct == null) return null;
+      // Mua trừ bán chủ động cộng dồn từ đầu phiên, vẽ lấp phần dưới các thanh.
+      let sum = 0; const run = S.flowList().filter((t) => t.side === 'M' || t.side === 'B').map((t) => (sum += (t.side === 'M' ? 1 : -1) * t.price * t.vol)), st = Math.max(1, Math.ceil(run.length / 150));
       const big = [['Lệnh lớn', f.big], ['Siêu lớn', f.huge]].filter((x) => x[1].buyPct != null);
       return { v: ty(a.net), cls: dir(a.net), sub: (a.net >= 0 ? 'mua' : 'bán') + ' chủ động ròng' + (f.day ? ', phiên ' + dm(f.day) : ''), 
-        foot: more([['Mua chủ động', ty(a.buy).replace('+', '')], ['Bán chủ động', ty(a.sell).replace('+', '')], big[0] ? ['Lệnh lớn ròng', ty(f.big.net), dir(f.big.net)] : null]), viz: [['Chủ động', a]].concat(big).map((x) => part(x[0], x[1])).join('') };
+        foot: more([['Mua chủ động', ty(a.buy).replace('+', '')], ['Bán chủ động', ty(a.sell).replace('+', '')], big[0] ? ['Lệnh lớn ròng', ty(f.big.net), dir(f.big.net)] : null]), viz: [['Chủ động', a]].concat(big).map((x) => part(x[0], x[1])).join('') + (run.length > 5 ? '<div class="tz-fill">' + line(run.filter((x, i) => i % st === 0 || i === run.length - 1), dir(a.net)) + '</div>' : '') };
     }, stock);
     add('khoi-ngoai-ma', 'dong-tien', 'Khối ngoại', ['w', 'w'], 'ov-s-foreignbody', function () {
       const f = S.foreign;
@@ -114,7 +117,7 @@
       // Bên phải: lệnh khớp mới nhất; bên trái dưới giá tốt nhất: các mức chờ kế tiếp.
       const lv = (x) => (x && x.price > 0 ? num(x.price, 2) + ' · ' + vol(x.vol || 0) : '–'), next = q ? [1, 2].filter((i) => (q.bids[i] && q.bids[i].price > 0) || (q.asks[i] && q.asks[i].price > 0)) : [];
       const viz = rows(l.slice(0, 14).map((t) => [hm(t.time) + '  ' + num(t.price, 2), vol(t.vol), t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : '']));
-      if (b && a && b.price > 0 && a.price > 0) return { v: px(b.price) + ' / ' + px(a.price), sub: 'mua ' + vol(b.vol || 0) + ', bán ' + vol(a.vol || 0), foot: size === 's' ? '' : rows(next.map((i) => ['Mua ' + lv(q.bids[i]), 'Bán ' + lv(q.asks[i])])), viz: viz };
+      if (b && a && b.price > 0 && a.price > 0) return { v: px(b.price) + ' / ' + px(a.price), sub: 'mua ' + vol(b.vol || 0) + ', bán ' + vol(a.vol || 0), foot: size === 's' ? '' : rows(next.map((i) => [lv(q.bids[i]), lv(q.asks[i])])), viz: viz };
       return l.length ? { v: num(l[0].price, 2), sub: 'khớp cuối ' + hm(l[0].time) + ', ' + day, viz: viz } : null;
     }, stock);
     add('vong-quay-ma', 'dong-tien', 'Vòng quay vốn hóa', ['w', 's'], 'ov-s-turnbody', function () {
@@ -137,7 +140,8 @@
     add('cung-nganh', 'co-ban', 'Cùng ngành', ['w', 's'], 'ov-s-peersbody', function (size) {
       const p = S.peers;
       if (!p || !p.rows || !p.rows.length) return null;
-      return { v: p.rank ? num(p.rank) : '–', unit: '/' + num(p.count), sub: 'vốn hóa ngành ' + esc(p.sector), foot: size === 's' ? '' : more([['ROE giữa ngành', rp(p.median && p.median.roe)]]), viz: rows([['', 'ROE']].concat(p.rows.slice(0, 10).map((r) => [r.symbol, rp(r.roe) || '–', r.symbol === S.symbol ? 'ref' : '']))) };
+      const me = p.rows.find((r) => r.symbol === S.symbol);
+      return { v: p.rank ? num(p.rank) : '–', unit: '/' + num(p.count), sub: 'vốn hóa ngành ' + esc(p.sector), foot: size === 's' ? '' : more([me && me.mcap ? ['Vốn hóa ' + S.symbol, ty(me.mcap).replace('+', '')] : null, me ? ['ROE ' + S.symbol, rp(me.roe)] : null, ['ROE giữa ngành', rp(p.median && p.median.roe)]]), viz: rows([['', 'ROE']].concat(p.rows.slice(0, 10).map((r) => [r.symbol, rp(r.roe) || '–', r.symbol === S.symbol ? 'ref' : '']))) };
     }, stock);
     add('bong-tuyet', 'co-ban', 'Bông tuyết cơ bản', ['w', 's'], 'ov-s-snowbody', function (size) {
       const r = c.snow && c.snow.res;
@@ -164,8 +168,8 @@
       if (!l) return null;
       if (!l.length) return { v: 'Chưa có', text: true, sub: 'công bố nào gần đây' };
       const d = new Date(); d.setFullYear(d.getFullYear() - 1);
-      const y = l.filter((o) => o.d >= d.toISOString().slice(0, 10)), n = (k) => y.filter((o) => o.side === k).length; // l gồm cả công bố các năm trước
-      return { v: num(y.length), sub: 'công bố trong một năm', foot: more([n('buy') ? ['Công bố mua', num(n('buy')), 'up'] : null, n('sell') ? ['Công bố bán', num(n('sell')), 'down'] : null]), viz: rows(l.slice(0, 10).map((o) => [dm(o.d) || o.s, VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
+      const y = l.filter((o) => o.d >= d.toISOString().slice(0, 10)), n = (k) => y.filter((o) => o.side === k).length, reg = y.filter((o) => o.k === 'reg').length, side = n('buy') + n('sell'); // l gồm cả công bố các năm trước
+      return { v: num(y.length), sub: 'công bố trong một năm', foot: more([side || !reg ? null : ['Đăng ký giao dịch', num(reg)], side || y.length === reg ? null : ['Báo kết quả', num(y.length - reg)], n('buy') ? ['Công bố mua', num(n('buy')), 'up'] : null, n('sell') ? ['Công bố bán', num(n('sell')), 'down'] : null]), viz: rows(l.slice(0, 10).map((o) => [dm(o.d) + (o.who ? ' ' + o.who : ''), VST.InsiderCard.what(o), o.side === 'buy' ? 'up' : o.side === 'sell' ? 'down' : ''])) };
     }, stock);
     return T;
   }
