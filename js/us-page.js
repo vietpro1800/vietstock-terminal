@@ -967,6 +967,11 @@ VST.auth.guard().then(function () {
     const items = state.newsAll.filter((it) => m(it.title || '') || (tickRe && tickRe.test(it.title || ''))).slice(0, 10);
     state.symNews = items;
     renderNewsList($('usp-s-news'), items, state.newsAll.length ? 'Chưa có tin nhắc tới ' + tick + ' trong 7 ngày gần nhất.' : 'Đang tải…');
+    const all = items.length ? [] : state.newsAll.filter((it) => newsMatch(it.title || '')).slice(0, 10);
+    if (all.length) { // như mặt ô: nói rõ rồi hiện tin chung
+      renderNewsList($('usp-s-news'), all);
+      $('usp-s-news').innerHTML = '<li class="dim">Chưa có tin nhắc tới ' + esc(tick) + ' trong 7 ngày gần nhất, dưới đây là tin chung về chứng khoán Mỹ.</li>' + $('usp-s-news').innerHTML;
+    }
   }
 
   // ---------- Cảnh báo giá ----------
