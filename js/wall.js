@@ -248,9 +248,19 @@ window.VST = window.VST || {};
         s.setAttribute('aria-label', 'Đổi cỡ ô ' + t.title + ', đang là ô ' + SIZE_NAME[z]);
         s.title = 'Đổi cỡ (đang là ô ' + SIZE_NAME[z] + ')';
       });
+      // Một cột gần như trống (trang chỉ số): bỏ chia hai cột, nhóm nhiều ô trải cả trang, nhóm ít ô mỗi nhóm nửa trang.
       // Hai cột nhóm chênh nhau nhiều (vd. chỉ số ít thẻ bên phải): cột ngắn giữ cỡ ô thường, không kéo ô cao lên cho bằng cột kia.
       const cols = Array.prototype.slice.call(this.o.root.querySelectorAll('.tw-col')), units = cols.map((c) => Array.prototype.reduce.call(c.querySelectorAll('.tw-tile:not([hidden])'), (n, e) => n + ({ s: 1, w: 2, l: 4 })[e.dataset.size], 0));
-      cols.forEach((c, i) => c.classList.toggle('is-short', units[i] < Math.max.apply(null, units) * 0.65));
+      const flat = Math.min.apply(null, units) < Math.max.apply(null, units) * 0.35;
+      cols.forEach((c, i) => c.classList.toggle('is-short', !flat && units[i] < Math.max.apply(null, units) * 0.65));
+      if (cols[0]) cols[0].parentElement.classList.toggle('is-flat', flat);
+      this.layout.groups.slice(1).forEach((g) => {
+        const sec = this.o.root.querySelector('.tw-group[data-g="' + g[0] + '"]'), l = g[1].filter((id) => !this.els[id].hidden).map((id) => this.layout.size[id]), full = flat && l.reduce((n, x) => n + W[x] * H[x], 0) >= 8;
+        sec.classList.toggle('is-full', full);
+        sec.classList.toggle('is-lone', flat && l.length === 1);
+        if (full) sec.style.setProperty('--rows', L.rowsOf(l, 8));
+      });
+      this.flat = flat;
       this.refresh(Object.keys(this.els).filter((id) => this.html[id] == null));
       if (this.current) { if (this.els[this.current].hidden) this.close({ now: true }); else this._lay(this.touched); }
       if (was) this._flip(was, 220);
@@ -352,7 +362,7 @@ window.VST = window.VST || {};
         return t ? (t.dataset.size === 'l' ? (t.offsetHeight - gap) / 2 : t.offsetHeight) : Infinity;
       }).concat(cols > 4 ? parseFloat((getComputedStyle(grids[0]).gridAutoRows || '').replace(/^[^\d]*/, '')) || Infinity : Infinity)), y0 = Math.min.apply(null, grids.map((g) => g.getBoundingClientRect().top)) - box.top, step = (box.width + gap) / cols;
       const side = {};
-      this.o.groups.forEach((g) => { side[g.id] = cols > 4 ? g.col : null; });
+      this.o.groups.forEach((g) => { side[g.id] = cols > 4 && !this.flat ? g.col : null; });
       const list = L.rest(this.layout, cols, (g) => (g === PIN ? null : side[g]), (k) => !this.els[k].hidden), me = list.find((p) => p.id === id), others = list.filter((p) => p !== me);
       root.classList.add('has-open');
       e.classList.add('is-open');

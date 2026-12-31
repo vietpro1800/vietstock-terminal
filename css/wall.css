@@ -96,12 +96,14 @@
 .tz-split + .tz-split { margin-top: 7px; }
 .tz-split .ov-breadth-bar { height: 7px; margin-top: 3px; gap: 1px; }
 .tw-z:has(> .tz-split) { display: flex; flex-direction: column; justify-content: center; }
+.tz-fill { flex: 1; min-height: 0; margin-top: 8px; contain: size; }
+.tz-fill .tz-line { min-height: 0; }
 .tz-map { position: relative; height: 100%; min-height: 60px; border-radius: var(--radius-sm); overflow: hidden; background: var(--hm-bg); }
 .tz-map i { position: absolute; overflow: hidden; padding: 3px 5px; border: 1px solid var(--hm-bg); font-style: normal; font-size: 10px; line-height: 1.2; color: var(--text); }
 .tz-news { height: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-flow: column wrap; align-content: flex-start; justify-content: space-between; gap: 6px; overflow: hidden; font-size: var(--fs-sm); line-height: 1.38; }
 .tz-news li { flex: none; width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tz-news b { font-weight: 500; }
-.tz-news span { font-size: var(--fs-xs); color: var(--text-dim); }
+.tz-news span { white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); }
 
 /* Nút việc hay dùng ngay trên ô (Xem bản tin, Báo cáo kỹ thuật…): ô nhỏ thì bỏ, vẫn có trong bảng mở ra. */
 .tw-acts { position: relative; z-index: 2; flex: none; display: flex; gap: 6px; margin-top: 6px; }
@@ -209,6 +211,12 @@
   .tw-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .tw-col .tw-group { order: 0; flex: var(--rows, 1) 1 auto; }
   .tw-col.is-short .tw-group { flex: none; }
+  .tw-cols.is-flat { flex-wrap: wrap; gap: var(--sp-2) 18px; }
+  .is-flat > .tw-col { display: contents; }
+  .is-flat .tw-group { flex: 1 1 calc(50% - 9px); }
+  .is-flat .tw-group.is-full { flex-basis: 100%; }
+  .tw-group.is-full .tw-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .tw-group.is-lone .tw-tile { grid-column: 1 / -1; }
 }
 @media (min-width: 1200px) { .ov { max-width: 1880px; } }
 
