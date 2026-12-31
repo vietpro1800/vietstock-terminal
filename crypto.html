@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/style.css?v=20271452">
   <link rel="stylesheet" href="css/mini-chart.css?v=20271452">
   <link rel="stylesheet" href="css/market-plus.css?v=20271452">
+  <link rel="stylesheet" href="css/wall.css?v=20271452">
 </head>
 <body class="crpage">
   <header class="topbar">
@@ -35,7 +36,9 @@
     <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
   </div>
 
-  <main class="cr">
+  <main class="cr has-wall">
+    <div id="cr-wall"></div>
+
     <section class="panel cr-tile cr-stats" aria-labelledby="cr-stats-title">
       <div class="cr-head">
         <h2 id="cr-stats-title" class="cr-h">Thị trường tiền mã hóa</h2>
@@ -297,6 +300,10 @@
   <script src="js/mini-chart.js?v=20271452"></script>
   <script src="js/coin-flow.js?v=20271452"></script>
   <script src="js/coin-flow-card.js?v=20271452"></script>
+  <script src="js/overview.js?v=20271452"></script>
+  <script src="js/overview-tiles.js?v=20271452"></script>
+  <script src="js/crypto-tiles.js?v=20271452"></script>
+  <script src="js/wall.js?v=20271452"></script>
   <script src="js/crypto-page.js?v=20271452"></script>
 </body>
 </html>

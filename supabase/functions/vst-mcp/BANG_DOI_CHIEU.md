@@ -238,7 +238,7 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 
 | Chức năng web | Công cụ |
 |---|---|
-| Ngoại hối & vàng | `thi_truong_the_gioi` mục `forex/ty_gia` |
+| Ô tỷ giá chính, DXY, USD/VND | `thi_truong_the_gioi` mục `forex/ty_gia` |
 | Bảng tỷ giá | `thi_truong_the_gioi` mục `forex/ty_gia` |
 | Sức mạnh tiền tệ | `thi_truong_the_gioi` mục `forex/suc_manh` |
 | Phiên giao dịch | `thi_truong_the_gioi` mục `forex/phien` |
@@ -350,7 +350,7 @@ Tệp này sinh từ `coverage.json` bằng `node tools/mcp_coverage.js`, đừn
 | Chức năng web | Công cụ |
 |---|---|
 | Phố Wall hôm nay | `thi_truong_the_gioi` mục `my/tong_quan` |
-| Chỉ số chính | `thi_truong_the_gioi` mục `my/tong_quan` |
+| Ô chỉ số chính | `thi_truong_the_gioi` mục `my/tong_quan` |
 | Diễn biến chỉ số | `doc_nen` |
 | Độ rộng thị trường | `thi_truong_the_gioi` mục `my/tong_quan` |
 | Nhiệt kế thị trường Mỹ | `thi_truong_the_gioi` mục `my/nhiet_ke` |

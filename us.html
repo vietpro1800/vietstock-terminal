@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/mini-chart.css?v=20271452">
   <link rel="stylesheet" href="css/market-plus.css?v=20271452">
   <link rel="stylesheet" href="css/patterns.css?v=20271452">
+  <link rel="stylesheet" href="css/wall.css?v=20271452">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -36,7 +37,7 @@
   </div>
 
   <!-- Hai chế độ: Thị trường (.usp-mk) và Tổng quan một mã (.usp-sm, main có lớp sym-mode). js/us-page.js -->
-  <main id="usp" class="fxp usp">
+  <main id="usp" class="fxp usp has-wall">
     <section class="panel fxp-tile ov-hero usp-hero" aria-labelledby="usp-greet">
       <div class="ov-hello">
         <h2 id="usp-greet">Phố Wall hôm nay</h2>
@@ -56,21 +57,13 @@
       <nav id="usp-chips" class="ov-chips" aria-label="Chế độ xem"></nav>
     </section>
 
-    <!-- ===== Thị trường ===== -->
-    <section class="panel fxp-tile fxp-strip-tile usp-mk" aria-labelledby="usp-strip-title">
-      <div class="fxp-head">
-        <h2 id="usp-strip-title" class="fxp-h">Chỉ số chính</h2>
-        <span id="usp-live" class="fxp-live">Đang tải…</span>
-      </div>
-      <div id="usp-strip" class="fxp-strip" aria-live="polite">
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-      </div>
-    </section>
+    <div id="usp-wall"></div>
+    <div id="usp-s-wall"></div>
 
     <section class="panel fxp-tile usp-chart-tile usp-mk" aria-labelledby="usp-chart-title">
       <div class="fxp-head">
         <h2 id="usp-chart-title" class="fxp-h">Diễn biến chỉ số</h2>
+        <span id="usp-live" class="fxp-live">Đang tải…</span>
         <div class="fxp-tools">
           <div id="usp-chart-idx" class="seg fxp-seg-scroll" role="group" aria-label="Chỉ số"></div>
           <div id="usp-chart-p" class="seg" role="group" aria-label="Khoảng thời gian"></div>
@@ -329,6 +322,10 @@
   <script src="js/mini-chart.js?v=20271452"></script>
   <script src="js/us-fund.js?v=20271452"></script>
   <script src="js/us-fund-card.js?v=20271452"></script>
+  <script src="js/overview.js?v=20271452"></script>
+  <script src="js/overview-tiles.js?v=20271452"></script>
+  <script src="js/us-tiles.js?v=20271452"></script>
+  <script src="js/wall.js?v=20271452"></script>
   <script src="js/us-page.js?v=20271452"></script>
 </body>
 </html>

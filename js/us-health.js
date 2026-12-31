@@ -1,8 +1,8 @@
 // Bốn thẻ sức khỏe thị trường Mỹ ở Tổng quan Thị Trường Mỹ (us.html): Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, Sức mạnh giá RS.
 // Dùng chung thẻ và hàm tính với trang Tổng quan Việt Nam (market-health, market-timing, breadth-adv, rs-rating), chỉ đổi thị trường.
-// Nhịp thị trường: nến S&P 500 10 năm (1 lệnh, khi cuộn tới). Ba thẻ còn lại cần giá đóng cửa của mọi mã S&P 500 và Nasdaq 100 (VST.UsCloseSource):
+// Nhịp thị trường: nến S&P 500 10 năm (1 lệnh). Ba thẻ còn lại cần giá đóng cửa của mọi mã S&P 500 và Nasdaq 100 (VST.UsCloseSource):
 // lần đầu người dùng bấm nút mới tải (~540 mã), sau đó có kho lưu trong trình duyệt nên tự hiện.
-// new VST.UsHealth({ src: UsSource, el: { mhl, mhlNote, mtm, mtmNote, bav, bavNote, rsr, rsrNote }, values: () => { MÃ: GTGD USD }, onOpen(mã) }); .tick(); .refreshValues()
+// new VST.UsHealth({ src: UsSource, el: { mhl, mhlNote, mtm, mtmNote, bav, bavNote, rsr, rsrNote }, values: () => { MÃ: GTGD USD }, onOpen(mã), now: tải luôn không chờ cuộn tới, onGo(id thẻ) }); .tick(); .refreshValues()
 window.VST = window.VST || {};
 
 (function () {
@@ -29,7 +29,7 @@ window.VST = window.VST || {};
       const secs = {}, info = {};
       ((VST.usUniverse && VST.usUniverse.sectors) || []).forEach((s) => { secs[s.id] = s.name; });
       ((VST.usUniverse && VST.usUniverse.stocks) || []).forEach((r) => { info[r[0]] = { sector: secs[r[3]] || '' }; });
-      this.mhl = new VST.MarketHealthCard({ body: e.mhl, note: e.mhlNote, index: 'S&P 500', target: { trend: 'usp-mtm', timing: 'usp-mtm', breadth: 'usp-bav', push: 'usp-bav', highs: 'usp-bav' },
+      this.mhl = new VST.MarketHealthCard({ onGo: o.onGo, body: e.mhl, note: e.mhlNote, index: 'S&P 500', target: { trend: 'usp-mtm', timing: 'usp-mtm', breadth: 'usp-bav', push: 'usp-bav', highs: 'usp-bav' },
         collect: () => (this.bav.cnt && this.mtm.bars ? { index: this.mtm.bars, series: VST.breadthAdv.series(this.bav.cnt, 'all', { hl: 250 }), timing: this.mtm.res } : null) });
       this.bav = new VST.BreadthAdvCard({ body: e.bav, note: e.bavNote, source: o.src, onData: () => this.mhl.update(),
         market: { groups: GROUPS, index: { all: ['SPX', 'S&P 500'], sp500: ['SPX', 'S&P 500'], ndx: ['NDXUS', 'Nasdaq 100'] }, prefKey: 'vst.us.badv.v1' } });
@@ -68,8 +68,7 @@ window.VST = window.VST || {};
 
     ask(text, wait) {
       const btn = '<p class="us-ask">Ba thẻ này cần giá đóng cửa một năm của ' + members().length + ' mã S&amp;P 500 và Nasdaq 100. Chỉ tải một lần, mỗi ngày sau đó chỉ thêm phiên mới.</p><button type="button" class="btn btn-primary" data-us-load>Tải số liệu</button>';
-      const note = '<p class="state-msg is-empty">Bấm Tải số liệu ở thẻ Nhiệt kế để hiện phần này.</p>';
-      this.els.forEach((x, i) => { x.innerHTML = text ? '<p class="state-msg ' + (wait ? 'is-loading' : 'is-error') + '">' + text + '</p>' + (wait ? '' : '<button type="button" class="btn" data-us-load>Thử lại</button>') : i ? note : btn; });
+      this.els.forEach((x) => { x.innerHTML = text ? '<p class="state-msg ' + (wait ? 'is-loading' : 'is-error') + '">' + text + '</p>' + (wait ? '' : '<button type="button" class="btn" data-us-load>Thử lại</button>') : btn; });
     }
 
     async load() {

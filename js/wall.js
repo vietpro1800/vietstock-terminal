@@ -1,8 +1,8 @@
 // Lưới ô kiểu Windows Phone (Tổng quan thị trường và Tổng quan một mã): mỗi thẻ thu thành một ô nhỏ hiện số chính, bấm vào thì chính ô đó nở ra tại chỗ, đẩy các ô quanh nó xuống.
 // Hai phần:
 //   VST.wallLayout (hàm thuần, kiểm thử tests/wall.test.js): bố cục { groups: [[id nhóm, [id ô]]], size: { id: 's' | 'w' | 'l' } } — clean, move, pin, unpin, nextSize, flat, rest, flow, choose.
-//   VST.Wall (giao diện): new VST.Wall({ root, groups: [{ id, name, col }], tiles, prefKey, phone: () => bool, around: () => [phần tử ngoài lưới cần trượt theo khi trang cuộn], onOpen(id), onClose(id) })
-//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), acts: [{ label, title, run, show: () => bool }] }]
+//   VST.Wall (giao diện): new VST.Wall({ root, groups: [{ id, name, col }], tiles, prefKey, phone: () => bool, around: () => [phần tử ngoài lưới cần trượt theo khi trang cuộn], onOpen(id), onClose(id), even (hai cột luôn cao bằng nhau dù chênh số ô) })
+//     tiles: [{ id, group, title, size: [máy tính, điện thoại], el (section chi tiết, null nếu là đường dẫn), href, face: (cỡ) => mặt ô | null, show: () => bool (bỏ trống = theo thuộc tính hidden của el), bad: () => câu lỗi | '' (nguồn hỏng: ghi "Chưa có số" thay vì chờ mãi), acts: [{ label, title, run, show: () => bool }] }]
 //     mặt ô = { v (HTML số chính), cls ('up'|'down'|'ref'|''), text (true = chữ, không phải số), unit, sub, viz (HTML hình nhỏ), foot (HTML vài dòng số lấp phần trống dưới ô nhỏ và ô ngang), meter (0–100), tone, title (HTML thay tên ô) }
 //     refresh([id…]) vẽ lại mặt ô (bỏ trống = mọi ô), open(id), close(), current. Mỗi lúc chỉ một ô mở: bấm ô khác thì ô cũ tự thu lại.
 // Cỡ ô: s = 1 × 1, w = 2 × 1 (ngang), l = 2 × 2. Section chi tiết luôn nằm trong ô của nó (display: none khi chưa mở) nên thẻ vẫn tải và vẽ số như cũ.
@@ -206,10 +206,10 @@ window.VST = window.VST || {};
         '<div class="tw-cols">' + [0, 1].map((c) => '<div class="tw-col">' + o.groups.map((g, i) => (g.col === c ? this._group(g, ' style="--o:' + i + '"') : '')).join('') + '</div>').join('') + '</div>';
       o.tiles.forEach((t) => {
         const e = document.createElement(t.href ? 'a' : 'div');
-        e.className = 'panel tw-tile';
+        e.className = 'panel tw-tile' + (t.href || t.el ? '' : ' is-still');
         e.dataset.id = t.id;
         if (t.href) { e.href = t.href; e.draggable = false; }
-        e.innerHTML = '<div class="tw-top">' + (t.href ? '' : '<button type="button" class="tw-hit" aria-expanded="false"></button>') + '<div class="tw-face"></div>' + (t.el ? '<span class="tw-x" title="Thu nhỏ (Esc)">' + ICON.close + '</span>' : '') + '</div>' +
+        e.innerHTML = '<div class="tw-top">' + (t.href || !t.el ? '' : '<button type="button" class="tw-hit" aria-expanded="false"></button>') + '<div class="tw-face"></div>' + (t.el ? '<span class="tw-x" title="Thu nhỏ (Esc)">' + ICON.close + '</span>' : '') + '</div>' +
           (t.acts && t.acts.length ? '<div class="tw-acts">' + t.acts.map((a, i) => '<button type="button" class="btn btn-sm' + (i ? '' : ' btn-primary') + '" data-act="' + i + '" title="' + esc(a.title || a.label) + '">' + esc(a.label) + '</button>').join('') + '</div>' : '') +
           '<div class="tw-ctl"><button type="button" data-ctl="pin"></button><button type="button" data-ctl="size"></button></div>' + (t.el ? '<div class="tw-more"></div>' : '');
         this.els[t.id] = e;
@@ -252,7 +252,7 @@ window.VST = window.VST || {};
       // Hai cột nhóm chênh nhau nhiều (vd. chỉ số ít thẻ bên phải): cột ngắn giữ cỡ ô thường, không kéo ô cao lên cho bằng cột kia.
       const cols = Array.prototype.slice.call(this.o.root.querySelectorAll('.tw-col')), units = cols.map((c) => Array.prototype.reduce.call(c.querySelectorAll('.tw-tile:not([hidden])'), (n, e) => n + ({ s: 1, w: 2, l: 4 })[e.dataset.size], 0));
       const flat = Math.min.apply(null, units) < Math.max.apply(null, units) * 0.35;
-      cols.forEach((c, i) => c.classList.toggle('is-short', !flat && units[i] < Math.max.apply(null, units) * 0.65));
+      cols.forEach((c, i) => c.classList.toggle('is-short', !flat && !this.o.even && units[i] < Math.max.apply(null, units) * 0.65));
       if (cols[0]) cols[0].parentElement.classList.toggle('is-flat', flat);
       const lines = []; // các hàng nhóm khi bỏ chia cột: chiều cao theo số hàng ô
       this.layout.groups.slice(1).forEach((g) => {
@@ -307,7 +307,8 @@ window.VST = window.VST || {};
       if (f) return f;
       // Chưa có số: đọc trạng thái của thẻ chi tiết (đang tải / nguồn lỗi). Không bao giờ điền số thay.
       const m = t.el && t.el.querySelector('.state-msg.is-error, .ov-err, .state-msg.is-empty');
-      return m ? { none: true, sub: 'Chưa có số', tip: m.textContent.trim() } : { wait: true };
+      const why = (t.bad && t.bad()) || (m && m.textContent.trim());
+      return why ? { none: true, sub: 'Chưa có số', tip: why } : { wait: true };
     }
 
     _face(id) {
@@ -392,7 +393,9 @@ window.VST = window.VST || {};
       const sum = row.slice(f.r, end).reduce((q, v) => q + v, 0) + gap * (f.h - 1), more = Math.max(need, Math.min(max, sum)) - sum;
       for (let i = f.r; i < end; i++) row[i] += more / f.h;
       // Máy tính: các hàng ngoài ô mở cao thêm cho lưới kín tới đáy màn hình như lúc chưa mở.
-      const host = root.closest('main'), left = cols > 4 ? vh - (host ? parseFloat(getComputedStyle(host).paddingBottom) || 0 : 0) - (box.top + window.scrollY) - y0 - row.reduce((q, v) => q + v + gap, -gap) : 0;
+      let foot = 0; // dòng ghi nguồn nằm dưới lưới
+      for (let q = root.nextElementSibling; q; q = q.nextElementSibling) if (q.offsetHeight) foot += q.offsetHeight + (parseFloat(getComputedStyle(root.parentElement).rowGap) || 0);
+      const host = root.closest('main'), left = cols > 4 ? vh - foot - (host ? parseFloat(getComputedStyle(host).paddingBottom) || 0 : 0) - (box.top + window.scrollY) - y0 - row.reduce((q, v) => q + v + gap, -gap) : 0;
       const rest = row.map((v, i) => i).filter((i) => i < f.r || i >= end), grow = rest.length ? rest : row.map((v, i) => i);
       if (left > 0) grow.forEach((i) => { row[i] += left / grow.length; });
       const y = [0];

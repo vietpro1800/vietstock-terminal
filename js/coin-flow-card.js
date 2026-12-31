@@ -140,7 +140,7 @@ window.VST = window.VST || {};
     }
     const ids = Object.keys(LOAD).filter((k) => o[k]);
     const wake = (id) => { st.near[id] = true; load(id); };
-    if (typeof IntersectionObserver === 'undefined') ids.forEach(wake);
+    if (o.now || typeof IntersectionObserver === 'undefined') ids.forEach(wake); // now: tải luôn, không chờ cuộn tới (lưới ô)
     else ids.forEach((id) => { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); wake(id); } }, { rootMargin: '500px' }); io.observe(o[id].body); });
     const tick = () => { if (!document.hidden) ids.forEach((id) => load(id)); };
     setInterval(tick, 15000);

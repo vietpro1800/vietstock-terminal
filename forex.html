@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/style.css?v=20271452">
   <link rel="stylesheet" href="css/mini-chart.css?v=20271452">
   <link rel="stylesheet" href="css/market-plus.css?v=20271452">
+  <link rel="stylesheet" href="css/wall.css?v=20271452">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -34,21 +35,13 @@
     <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
   </div>
 
-  <main class="fxp">
-    <section class="panel fxp-tile fxp-strip-tile" aria-labelledby="fxp-strip-title">
-      <div class="fxp-head">
-        <h2 id="fxp-strip-title" class="fxp-h">Ngoại hối &amp; vàng</h2>
-        <span id="fxp-live" class="fxp-live">Đang tải…</span>
-      </div>
-      <div id="fxp-strip" class="fxp-strip" aria-live="polite">
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
-      </div>
-    </section>
+  <main class="fxp has-wall">
+    <div id="fxp-wall"></div>
 
     <section class="panel fxp-tile fxp-table-tile" aria-labelledby="fxp-table-title">
       <div class="fxp-head">
         <h2 id="fxp-table-title" class="fxp-h">Bảng tỷ giá</h2>
+        <span id="fxp-live" class="fxp-live">Đang tải…</span>
         <div id="fxp-group" class="seg fxp-seg-scroll" role="group" aria-label="Nhóm cặp tiền"></div>
       </div>
       <div class="fxp-table-wrap">
@@ -264,6 +257,10 @@
   <script src="js/mini-chart.js?v=20271452"></script>
   <script src="js/fx-flow.js?v=20271452"></script>
   <script src="js/fx-flow-card.js?v=20271452"></script>
+  <script src="js/overview.js?v=20271452"></script>
+  <script src="js/overview-tiles.js?v=20271452"></script>
+  <script src="js/forex-tiles.js?v=20271452"></script>
+  <script src="js/wall.js?v=20271452"></script>
   <script src="js/forex-page.js?v=20271452"></script>
 </body>
 </html>

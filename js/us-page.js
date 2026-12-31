@@ -4,7 +4,6 @@
 VST.auth.guard().then(function () {
 
   if (VST.helpTips) VST.helpTips.mount({
-    'usp-strip-title': 'Các chỉ số chính của Mỹ: S&P 500 (500 công ty lớn), Nasdaq Composite (thiên về công nghệ), Dow Jones (30 công ty lớn), Russell 2000 (công ty nhỏ), VIX (mức sợ hãi, càng cao thị trường càng lo) và chỉ số bán dẫn SOX. % là thay đổi so với giá đóng cửa phiên trước; đường nhỏ là 30 phiên gần nhất.',
     'usp-chart-title': 'Diễn biến chỉ số theo giá đóng cửa từng phiên. Rê chuột hoặc chạm vào biểu đồ để xem từng ngày.',
     'usp-breadth-title': 'Số mã tăng, giảm, đứng giá trong phiên gần nhất theo bảng giá toàn thị trường của Nasdaq (có thể chậm khoảng 15 phút). Vốn hóa tăng là phần vốn hóa thuộc các mã đang tăng.',
     'usp-sector-title': 'Hiệu suất 11 ngành của S&P 500 đo bằng quỹ ETF SPDR tương ứng (XLK công nghệ, XLF tài chính…). Ngành nằm bên phải đường dọc là mạnh hơn cả thị trường cùng kỳ.',
@@ -36,10 +35,10 @@ VST.auth.guard().then(function () {
   const NEWS_KW = ['Phố Wall', 'Wall Street', 'S&P 500', 'S&P500', 'Nasdaq', 'Dow Jones', 'chứng khoán Mỹ', 'cổ phiếu Mỹ', 'Fed', 'Russell 2000',
     'Nvidia', 'Apple', 'Microsoft', 'Tesla', 'Amazon', 'Alphabet', 'Meta'];
   const newsMatch = VST.news.matcher(null, NEWS_KW);
+  // Ô chỉ số của lưới (js/us-tiles.js).
   const INDEX_TILES = [
-    { id: 'SPX', label: 'S&P 500', sub: '500 công ty lớn' }, { id: 'NASDAQ', label: 'Nasdaq', sub: 'Nasdaq Composite' },
-    { id: 'DJI', label: 'Dow Jones', sub: '30 công ty lớn' }, { id: 'RUT', label: 'Russell 2000', sub: 'Công ty nhỏ' },
-    { id: 'VIXUS', label: 'VIX', sub: 'Chỉ số sợ hãi' }, { id: 'SOX', label: 'SOX', sub: 'Chỉ số bán dẫn' },
+    { id: 'SPX', label: 'S&P 500' }, { id: 'NASDAQ', label: 'Nasdaq' }, { id: 'DJI', label: 'Dow Jones' }, { id: 'RUT', label: 'Russell 2000' },
+    { id: 'VIXUS', label: 'VIX, mức sợ hãi' }, { id: 'SOX', label: 'SOX, bán dẫn' },
   ];
   const IDX_LABEL = { SPX: 'S&P 500', NASDAQ: 'Nasdaq', NDXUS: 'Nasdaq 100', DJI: 'Dow Jones', RUT: 'Russell 2000' };
   const CHART_IDX = ['SPX', 'NASDAQ', 'NDXUS', 'DJI', 'RUT'];
@@ -60,6 +59,7 @@ VST.auth.guard().then(function () {
   // Mẫu hình kỹ thuật của mã (js/pattern-card.js), tính trên nến 5 năm đã tải.
   const patCard = VST.PatternCard({ body: $('usp-s-patbody'), note: $('usp-s-patnote'), statKey: 'vst.us-patterns.v1.stats', scanPage: 'us-patterns.html', display: (s) => shown(s) });
 
+  let wall = null, symWall = null; // lưới ô thị trường, lưới ô của một mã (js/wall.js), dựng ở cuối hàm này
   const prefs = loadPrefs();
   const state = {
     quotes: {},
@@ -88,21 +88,22 @@ VST.auth.guard().then(function () {
   const alerts = { list: [], prev: {} };
 
   // Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, RS (js/us-health.js).
-  const health = VST.UsHealth ? new VST.UsHealth({ src: src, values: function () { const o = {}; scopeRows('sp500').concat(scopeRows('ndx')).forEach(function (r) { o[r.symbol] = r.price * r.vol || 0; }); return o; },
+  const health = VST.UsHealth ? new VST.UsHealth({ now: true, onGo: function (id) { const t = $(id).closest('[data-tile]'); if (wall && t) wall.go(t.dataset.tile); }, src: src, values: function () { const o = {}; scopeRows('sp500').concat(scopeRows('ndx')).forEach(function (r) { o[r.symbol] = r.price * r.vol || 0; }); return o; },
     onOpen: function (s) { openSymbol(s); }, el: { mhl: $('usp-mhl'), mhlNote: $('usp-mhl-note'), mtm: $('usp-mtm'), mtmNote: $('usp-mtm-note'), bav: $('usp-bav'), bavNote: $('usp-bav-note'), rsr: $('usp-rsr'), rsrNote: $('usp-rsr-note') } }) : null;
 
   // Lịch báo cáo lợi nhuận và số liệu công ty từ hồ sơ SEC (js/us-fund.js, js/us-fund-card.js).
   const cell = (k) => ({ tile: $('usp-' + k).closest('section'), body: $('usp-' + k), note: $('usp-' + k + '-note') });
-  const fund = VST.usFundCards ? VST.usFundCards.mount({ src: new VST.UsFundSource({ us: src }), cal: cell('cal'), fin: cell('fin'), ins: cell('ins'),
+  const fund = VST.usFundCards ? VST.usFundCards.mount({ now: true, src: new VST.UsFundSource({ us: src }), cal: cell('cal'), fin: cell('fin'), ins: cell('ins'),
     quote: function () { const a = A.us(state.sym), row = a && state.byTicker[a.ticker], c = state.sym && symQuote(); return { price: c ? c.price : row ? row.price : null, cap: row && row.mcap ? (c && c.price && row.price ? row.mcap * c.price / row.price : row.mcap) : null }; } }) : null;
 
   buildControls();
   if (pa) buildAlerts(); else $('usp-al').hidden = true;
   renderSession();
   renderChips();
-  const start = new URLSearchParams(location.search).get('symbol');
-  const startSym = start ? toSymbol(start) : '';
+  startWalls();
+  const start = new URLSearchParams(location.search), startSym = toSymbol(start.get('symbol') || '');
   if (startSym) openSymbol(startSym, true); else setMode('');
+  if (start.get('tile')) (startSym ? symWall : wall).open(start.get('tile'));
   loadAll();
   setInterval(tick, 20000);
   setInterval(function () { if (!document.hidden) renderSession(); }, 30000);
@@ -136,6 +137,7 @@ VST.auth.guard().then(function () {
       state.errors[block] = (e && e.message) || 'lỗi';
       if (REFRESH[block]) state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 90000); // lỗi: thử lại sớm
     }
+    drawTiles();
     end();
   }
 
@@ -258,7 +260,6 @@ VST.auth.guard().then(function () {
       } catch (e) {
         if (!state.quotesAt) {
           $('usp-live').textContent = 'Chưa có giá';
-          if (state.histDone) marketFailed(e.message);
           renderWatch();
         }
         throw e;
@@ -266,7 +267,6 @@ VST.auth.guard().then(function () {
       Object.assign(state.quotes, q);
       state.quotesAt = Date.now();
       renderLive();
-      renderStrip();
       renderSectors();
       renderWatch();
       renderChartSum();
@@ -280,18 +280,13 @@ VST.auth.guard().then(function () {
       const syms = INDEX_TILES.map((t) => t.id).concat(CHART_IDX, U.sectors.map(sectorEtf), ['SPY']).filter((s, i, a) => s && a.indexOf(s) === i);
       const res = await src.getHistoryBatch(syms, { resolution: 'D', days: 400 }, null, 4);
       let ok = 0;
-      state.histDone = true;
       Object.keys(res).forEach(function (s) { if (res[s].bars) { state.hist[s] = res[s].bars; ok++; } });
-      renderStrip();
       renderSectors();
       renderIndexChart();
       renderChartSum();
-      if (!ok && !state.quotesAt && state.errors.quotes) marketFailed(state.errors.quotes);
       if (!ok) throw new Error((res[syms[0]] && res[syms[0]].error && res[syms[0]].error.message) || 'Chưa tải được lịch sử');
     });
   }
-
-  function marketFailed(msg) { VST.ui.boxesFailed(['usp-strip', 'usp-sectors'], msg); }
 
   function loadScreener() {
     return run('screener', async function () {
@@ -397,25 +392,13 @@ VST.auth.guard().then(function () {
     segHandler('usp-mov-scope', function (v) { state.movScope = v; renderMovers(); });
     segHandler('usp-s-p', function (v) { state.symP = v; renderSymChart(); });
 
-    $('usp-strip').addEventListener('click', function (e) {
-      const b = e.target.closest('[data-sym]');
-      if (!b) return;
-      if (CHART_IDX.indexOf(b.dataset.sym) >= 0) {
-        state.chartIdx = b.dataset.sym;
-        segButtons('usp-chart-idx', CHART_IDX.map((s) => [s, IDX_LABEL[s] || s]), state.chartIdx);
-        savePrefs();
-        renderIndexChart();
-        renderChartSum();
-        $('usp-chart').scrollIntoView({ block: 'center', behavior: 'smooth' });
-      } else openChart(b.dataset.sym);
-    });
     $('usp-sectors').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-sector]');
       if (!b) return;
       state.sector = state.sector === b.dataset.sector ? '' : b.dataset.sector;
       renderSectors();
       renderMovers();
-      if (state.sector) $('usp-movers').closest('section').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (state.sector) wall.go('noi-bat');
     });
     $('usp-mov-note').addEventListener('click', function (e) {
       if (e.target.closest('button[data-clear]')) { state.sector = ''; renderSectors(); renderMovers(); }
@@ -459,7 +442,7 @@ VST.auth.guard().then(function () {
       $('usp-al-sym').value = shown(sym);
       $('usp-al-val').value = '';
       fillAlertValue();
-      $('usp-al').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      wall.go('canh-bao');
       $('usp-al-val').focus({ preventScroll: true });
     });
 
@@ -483,6 +466,8 @@ VST.auth.guard().then(function () {
   // ---------- Chế độ xem ----------
 
   function setMode(sym) {
+    wall.close({ now: true });
+    if (!sym) symWall.close({ now: true }); // đổi sang mã khác thì ô đang mở giữ nguyên, chỉ thay số
     state.sym = sym;
     $('usp').classList.toggle('sym-mode', !!sym);
     renderChips();
@@ -490,13 +475,15 @@ VST.auth.guard().then(function () {
     if (sym) url.searchParams.set('symbol', shown(sym)); else url.searchParams.delete('symbol');
     try { history.replaceState(null, '', url); } catch (e) { /* bỏ qua */ }
     document.title = (sym ? shown(sym) + ' · ' : '') + 'Thị Trường Mỹ · ThảoChi Stock';
-    if (!sym) { if (fund) fund.symbol(null); renderIndexChart(); window.scrollTo({ top: 0 }); }
+    if (!sym) { if (fund) fund.symbol(null); renderIndexChart(); window.scrollTo({ top: 0 }); drawTiles(); }
   }
 
-  // Khung mở lại us.html?symbol=AAPL khi trang đang chạy: đổi mã ngay, không tải lại trang.
+  // Khung mở lại us.html?symbol=AAPL (hoặc ?tile=…) khi trang đang chạy: đổi mã ngay, không tải lại trang.
   VST.pageNav = function (search) {
-    const s = toSymbol(new URLSearchParams(search).get('symbol') || '');
-    if (s) openSymbol(s);
+    const q = new URLSearchParams(search), s = toSymbol(q.get('symbol') || ''), t = q.get('tile');
+    if (s && (s !== state.sym || !t)) openSymbol(s);
+    if (t && !s && state.sym) setMode('');
+    if (t) (s ? symWall : wall).open(t); // us.html?tile=nganh, us.html?symbol=AAPL&tile=ket-qua
   };
 
   function openSymbol(sym, initial) {
@@ -504,10 +491,12 @@ VST.auth.guard().then(function () {
     savePrefs();
     state.symBars = null;
     state.symErr = '';
+    state.cs = state.peers = state.symNews = null;
     patCard.reset(sym);
     setMode(sym);
     if (fund) { const a = A.us(sym); fund.symbol(a && a.kind !== 'index' && a.kind !== 'etf' ? a.ticker : null); }
     renderSymAll();
+    symWall.sync(); // chỉ số, quỹ ETF: ẩn ô không áp dụng
     if (!initial) window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!state.quotes[sym]) loadQuotes();
     const want = sym;
@@ -573,36 +562,6 @@ VST.auth.guard().then(function () {
     const b = state.hist[sym];
     if (b && b.length > 1) return { price: b[b.length - 1].close, pct: M.change(b, 1), at: null };
     return null;
-  }
-
-  function sparkPath(values, w, h) {
-    const v = values.filter((x) => x != null && isFinite(x));
-    if (v.length < 2) return '';
-    let lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
-    if (hi === lo) { hi += 1; lo -= 1; }
-    return v.map((x, i) => (i ? 'L' : 'M') + ((i / (v.length - 1)) * w).toFixed(1) + ' ' + ((1 - (x - lo) / (hi - lo)) * (h - 2) + 1).toFixed(1)).join('');
-  }
-  function spark(values, cls) {
-    const d = sparkPath(values, 100, 28);
-    return d ? '<svg class="fxp-spark ' + cls + '" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '"/></svg>' : '';
-  }
-
-  function renderStrip() {
-    if (!state.quotesAt && !Object.keys(state.hist).length) return;
-    $('usp-strip').innerHTML = INDEX_TILES.map(function (t) {
-      const c = quoteChange(t.id);
-      const bars = state.hist[t.id] || [];
-      const vals = bars.slice(-30).map((b) => b.close);
-      // VIX tăng là xấu: tô theo hướng thị trường.
-      const dir = !c || c.pct == null ? '' : (t.id === 'VIXUS' ? -c.pct : c.pct) >= 0 ? 'up' : 'down';
-      const sub = t.sub || '';
-      const clickable = CHART_IDX.indexOf(t.id) >= 0 ? 'Xem diễn biến ' : 'Mở biểu đồ ';
-      return '<button type="button" class="fxp-card fxp-click" data-sym="' + t.id + '" aria-label="' + clickable + esc(t.label) + '">' +
-        '<span class="fxp-card-k"><b>' + esc(t.label) + '</b><span class="dim">' + esc(sub) + '</span></span>' +
-        '<span class="fxp-card-v">' + (c ? num(c.price, 2) : '–') + '</span>' +
-        '<span class="fxp-card-x">' + (c && c.pct != null ? '<span class="' + (t.id === 'VIXUS' ? (c.pct > 0 ? 'down' : 'up') : sign(c.pct)) + '">' + pct(c.pct) + '</span> <span class="dim">1 ngày</span>' : '<span class="dim">Chưa có giá</span>') + '</span>' +
-        spark(vals, dir) + '</button>';
-    }).join('');
   }
 
   function renderChartSum() {
@@ -769,6 +728,7 @@ VST.auth.guard().then(function () {
     const list = U.sectors.map((s) => ({ id: s.id, name: s.name, etf: s.etf, v: val(sectorEtf(s)) }));
     if (!list.some((x) => x.v != null)) return;
     const bench = val('SPY');
+    state.secList = { list: list, bench: bench, text: SECTOR_P.find((x) => x[0] === p)[1].toLowerCase() };
     list.sort((a, b) => (b.v == null ? -1e9 : b.v) - (a.v == null ? -1e9 : a.v));
     const max = Math.max.apply(null, list.map((x) => Math.abs(x.v || 0)).concat([Math.abs(bench || 0), 0.1]));
     const pos = (v) => (50 + (v / max) * 50).toFixed(1);
@@ -948,7 +908,7 @@ VST.auth.guard().then(function () {
     let bars = state.symBars;
     const s = M.session(Date.now());
     if ((s.state === 'open' || s.state === 'pre') && bars.length && new Date(bars[bars.length - 1].time * 1000).toISOString().slice(0, 10) === s.nyDate) bars = bars.slice(0, -1);
-    const r = VST.consult.analyze(bars, ccfg);
+    const r = state.cs = VST.consult.analyze(bars, ccfg);
     if (!r) { el.innerHTML = '<p class="dim">Chưa đủ ' + VST.consult.MIN_BARS + ' phiên để phân tích.</p>'; return; }
     const sum = r.cards[r.cards.length - 1];
     const VC = { 'MUA': 'buy', 'THEO DÕI': 'watch', 'BÁN': 'sell' };
@@ -980,6 +940,7 @@ VST.auth.guard().then(function () {
     list.sort((x, y) => ((rowOf(y) || {}).mcap || 0) - ((rowOf(x) || {}).mcap || 0));
     const top = list.filter((s) => s !== state.sym).slice(0, me ? 10 : 12);
     if (me) top.unshift(state.sym);
+    state.peers = top.map(function (s) { const r = rowOf(s), c = r || quoteChange(s); return { s: s, pct: c ? c.pct : null }; });
     body.innerHTML = top.map(function (s) {
       const r = rowOf(s), c = r ? { price: r.price, pct: r.pct } : quoteChange(s);
       return '<tr data-sym="' + esc(s) + '" tabindex="0"' + (s === state.sym ? ' class="usp-cur"' : '') + '><td class="fxp-left"><span class="fxp-pair"><b>' + esc(shown(s)) +
@@ -1004,6 +965,7 @@ VST.auth.guard().then(function () {
     const tickRe = tick.length >= 2 ? new RegExp('(?<![\\p{L}\\p{N}.])' + tick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u') : null;
     const m = kw.length ? VST.news.matcher(null, kw) : () => false;
     const items = state.newsAll.filter((it) => m(it.title || '') || (tickRe && tickRe.test(it.title || ''))).slice(0, 10);
+    state.symNews = items;
     renderNewsList($('usp-s-news'), items, state.newsAll.length ? 'Chưa có tin nhắc tới ' + tick + ' trong 7 ngày gần nhất.' : 'Đang tải…');
   }
 
@@ -1094,5 +1056,31 @@ VST.auth.guard().then(function () {
         (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
         '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
     }).join('') : '<li class="state-msg is-empty">Chưa có cảnh báo.</li>';
+  }
+
+  // ---------- Lưới ô (js/wall.js, mặt ô ở js/us-tiles.js) ----------
+  // Thẻ nằm sẵn trong ô của nó, mặt ô chỉ đọc số trang đã tính. Bố cục người dùng xếp lưu riêng: vst.us.wall.v1 (thị trường), vst.us.symwall.v1 (từng mã, chung mọi mã).
+  function drawTiles() { const w = state.sym ? symWall : wall; if (w) w.refresh(); }
+
+  function startWalls() {
+    // Đường giá của một thẻ biểu đồ: { vals, pct (%), bench } theo khoảng đang chọn.
+    const track = function (bars, period, c) {
+      const l = sliceFor(bars, period);
+      return { vals: l.map((b) => b.close).concat(liveBar(l.length ? l : bars, c).map((b) => b.close)), pct: M.periodChange(bars, period, c && c.price) };
+    };
+    const capOf = function (row) { const c = state.sym && symQuote(); return row && row.mcap ? (c && c.price && row.price ? row.mcap * c.price / row.price : row.mcap) : null; };
+    const o = {
+      $: $, state: state, health: health, fund: fund, pat: patCard, index: INDEX_TILES, idxLabel: IDX_LABEL, periodText: PERIOD_TEXT,
+      fmt: { num: num, price: price, pct: pct, usd: usd, shown: shown, name: nameOf }, change: quoteChange, scope: scopeRows, asset: (s) => A.us(s), symQuote: symQuote, cap: capOf,
+      row: (s) => { const a = A.us(s); return a ? state.byTicker[a.ticker] || null : null; },
+      kindText: (s) => { const a = A.us(s) || {}; return a.kind === 'index' ? 'Chỉ số' : a.kind === 'etf' ? 'Quỹ ETF' : a.sectorName || 'Cổ phiếu'; },
+      indexVals: () => { const b = barsFor(state.chartIdx, state.chartP); return b ? track(b, state.chartP, quoteChange(state.chartIdx)) : null; },
+      symVals: () => { if (!state.symBars) return null; const d = track(state.symBars, state.symP, symQuote()), x = state.longHist.SPX; d.bench = x && state.sym !== 'SPX' ? M.periodChange(x, state.symP) : null; return d; },
+      news: () => state.newsAll.filter((it) => newsMatch(it.title || '')),
+      alerts: () => alerts.list.filter((a) => !a.firedAt).map((a) => { const op = pa.op(a.op); return [shown(a.symbol) + ' ' + op.label.replace(' (%)', ''), op.unit === 'pct' ? num(a.value, 2) + '%' : price(a.value) + ' $']; }),
+    };
+    const phone = () => matchMedia('(max-width: 699px)').matches, around = () => [document.querySelector('.usp-hero')];
+    wall = new VST.Wall({ root: $('usp-wall'), prefKey: 'vst.us.wall.v1', groups: VST.usTiles.GROUPS, phone: phone, around: around, even: true, tiles: VST.usTiles.build(o) });
+    symWall = new VST.Wall({ root: $('usp-s-wall'), prefKey: 'vst.us.symwall.v1', groups: VST.usTiles.SYM_GROUPS, phone: phone, around: around, even: true, tiles: VST.usTiles.symbol(o) });
   }
 });

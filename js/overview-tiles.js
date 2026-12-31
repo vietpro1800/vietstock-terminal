@@ -40,6 +40,14 @@
   function rows(list) {
     return list.length ? '<ul class="tz-rows">' + list.map((r) => '<li><span>' + esc(r[0]) + '</span><b class="' + (r[2] || '') + '">' + esc(r[1]) + '</b></li>').join('') + '</ul>' : '';
   }
+  // Danh sách tin [{ title, time (giây) }]: CSS tự hiện đủ số tin vừa chiều cao ô.
+  const newsList = (list, n) => '<ul class="tz-news">' + list.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>';
+  // Mặt ô của một thẻ tin: ô nhỏ chỉ ghi số tin. list null = đang tải.
+  function newsFace(list, size, none) {
+    if (!list) return null;
+    if (!list.length) return { none: true, sub: none || 'Chưa có tin mới' };
+    return size === 's' ? { v: String(list.length), sub: 'tin gần đây' } : { v: '', wide: true, text: true, list: true, viz: newsList(list, size === 'l' ? 14 : 8) };
+  }
   // Thanh trần / tăng / đứng / giảm / sàn của một nhóm mã.
   function split(name, b) {
     const t = b.total || 1, w = (n) => (n / t * 100).toFixed(2) + '%';
@@ -194,13 +202,7 @@
       const b = K.bulletin && K.bulletin.b;
       return b ? { v: esc(b.headline), text: true, wide: true, sub: (b.morning ? 'Trước phiên ' : b.week ? 'Tuần, đến ' : b.live ? 'Tạm tính ' : 'Phiên ') + dm(b.date) } : null;
     }, { acts: acts });
-    add('tin', 'tin-tuc', 'Tin thị trường', ['l', 'l'], 'ov-news', function (size) {
-      if (!S.news) return null;
-      if (!S.news.length) return { none: true, sub: 'Chưa có tin mới' };
-      const n = { s: 0, w: 8, l: 14 }[size];
-      return n ? { v: '', wide: true, text: true, list: true, viz: '<ul class="tz-news">' + S.news.slice(0, n).map((x) => '<li><b>' + esc(x.title) + '</b> <span>· ' + VST.news.timeAgo(x.time) + '</span></li>').join('') + '</ul>' }
-        : { v: String(S.news.length), sub: 'tin gần đây' };
-    });
+    add('tin', 'tin-tuc', 'Tin thị trường', ['l', 'l'], 'ov-news', (size) => newsFace(S.news, size));
     add('lanh-dao', 'tin-tuc', 'Lãnh đạo mua bán', ['w', 'w'], 'ov-ins', function (size) {
       const k = K.insider, l = k && k.rows;
       if (!l) return null;
@@ -210,6 +212,6 @@
     return T;
   }
 
-  VST.overviewTiles = { build: build, GROUPS: GROUPS, _: { line: line, bars: bars, rows: rows, split: split, signed: signed, ty: ty, num: num, pct: pct, dir: dir, esc: esc, dm: dm, valuation: valuation } };
+  VST.overviewTiles = { build: build, GROUPS: GROUPS, _: { line: line, bars: bars, rows: rows, split: split, signed: signed, ty: ty, num: num, pct: pct, dir: dir, esc: esc, dm: dm, valuation: valuation, newsFace: newsFace } };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.overviewTiles;
 })(typeof window !== 'undefined' ? window : globalThis);
